@@ -139,6 +139,8 @@ DEFAULT_MAX_OFFSET: Final = 3.0
 COMPENSATION_DEADBAND: Final = 1.0
 #: A room sensor that did not change for this long is treated as stale.
 ROOM_SENSOR_STALE: Final = timedelta(hours=6)
+DEFAULT_PRESENCE_DELAY: Final = 5  # minutes of presence before heating starts
+DEFAULT_ABSENCE_DELAY: Final = 30  # minutes without presence before heating stops
 CONTROL_TICK: Final = timedelta(minutes=1)
 EVENT_CONTROL_ACTION: Final = "heating_optimizer_control_action"
 

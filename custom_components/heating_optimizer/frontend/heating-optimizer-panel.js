@@ -88,7 +88,13 @@ const I18N = {
     log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
     needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
-    fromTimes: "uit tijd-entiteiten", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
+    fromTimes: "uit tijd-entiteiten", noComfortToday: "geen comforttijd (begin en eind gelijk)", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
+    presenceTitle: "Aanwezigheid", heatOnPresence: "Verwarmen als er iemand is (ook buiten de comforttijd)",
+    ecoOnAbsence: "Lager zetten als er niemand is (binnen de comforttijd)", presenceDelay: "Aanwezig na", absenceDelay: "Afwezig na",
+    occYes: "nu: iemand aanwezig", occNo: "nu: niemand aanwezig", occMaybe: "nu: net beweging gezien, nog niet zeker", occUnknown: "sensor geeft geen waarde",
+    lastSeen: "laatst gezien", presenceOnly: "Zonder schema verwarmt deze ruimte alleen als er iemand is.",
+    presenceHelp: "Aanwezig = beweging verspreid over minstens de ingestelde minuten, zodat iemand die alleen even doorloopt de verwarming niet start. Afwezig = zo lang geen beweging. Een kamer warmt niet direct op: reken op een kwartier tot een uur.",
+    sleepWarning: "Een bewegingsmelder ziet geen slapende mensen. Zet \"lager zetten als er niemand is\" niet aan voor een slaapkamer, of kies een lange afwezigheidstijd.",
     weekSchedule: "Weekschema", schedNew: "Eigen weekschema maken", schedSave: "Opslaan", schedDiscard: "Wijzigingen weggooien",
     schedRemove: "Weekschema verwijderen", schedRemoveConfirm: "Het eigen weekschema van deze ruimte verwijderen?",
     schedCopyWork: "Maandag naar alle werkdagen", schedCopyAll: "Maandag naar alle dagen", schedAdd: "+ blok", schedUnsaved: "niet opgeslagen",
@@ -200,7 +206,13 @@ const I18N = {
     log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
     needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
-    fromTimes: "from time entities", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
+    fromTimes: "from time entities", noComfortToday: "no comfort time (start equals end)", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
+    presenceTitle: "Presence", heatOnPresence: "Heat when someone is there (also outside comfort time)",
+    ecoOnAbsence: "Lower when nobody is there (within comfort time)", presenceDelay: "Present after", absenceDelay: "Absent after",
+    occYes: "now: someone present", occNo: "now: nobody present", occMaybe: "now: movement seen, not sure yet", occUnknown: "sensor gives no value",
+    lastSeen: "last seen", presenceOnly: "Without a schedule this room only heats when someone is there.",
+    presenceHelp: "Present = movement spread over at least the set minutes, so someone just walking through does not start the heating. Absent = no movement for that long. A room does not warm up at once: expect fifteen minutes to an hour.",
+    sleepWarning: "A motion sensor does not see sleeping people. Do not enable \"lower when nobody is there\" for a bedroom, or choose a long absence time.",
     weekSchedule: "Weekly schedule", schedNew: "Create own weekly schedule", schedSave: "Save", schedDiscard: "Discard changes",
     schedRemove: "Remove weekly schedule", schedRemoveConfirm: "Remove this room's own weekly schedule?",
     schedCopyWork: "Monday to all weekdays", schedCopyAll: "Monday to all days", schedAdd: "+ block", schedUnsaved: "not saved",
@@ -240,8 +252,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", daily_limit: "daglimiet bereikt" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", daily_limit: "daily limit reached" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached" },
 };
 
 const PROVENANCE = {
@@ -750,7 +762,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const c = entry.control?.rooms?.[room.room_id];
     if (!c) return "";
     if (!this._hasComfortSource(c) && !this._schedDraft[room.room_id]) {
-      return `<div class="rctl"><div class="rctlhead"><ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b></div><p class="muted">${esc(this._t("needSchedule"))}</p>${this._schedEditor(room.room_id, c)}</div>`;
+      return `<div class="rctl"><div class="rctlhead"><ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b></div><p class="muted">${esc(this._t("needSchedule"))}</p>${this._presenceBlock(room, c)}${this._schedEditor(room.room_id, c)}</div>`;
     }
     const d = c.decision;
     const mode = entry.control.mode;
@@ -781,7 +793,11 @@ class HeatingOptimizerPanel extends HTMLElement {
     let sched;
     if (c.schedule_source === "times" && c.comfort_times) {
       const [a, b] = c.comfort_times;
-      sched = `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
+      sched = a === b
+        ? `${this._t("noComfortToday")} (${this._t("fromTimes")})`
+        : `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
+    } else if (c.schedule_source === "presence") {
+      sched = this._t("presenceOnly");
     } else if (c.schedule_source === "own") {
       sched = `${this._t("fromOwn")} · ${this._t("nowWord")} ${stateWord}`;
     } else if (c.schedule_source === "schedule" && c.schedule_state) {
@@ -805,6 +821,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <p class="muted">${esc(this._t("comfortSource"))}: ${esc(sched)}${next ? ` · ${esc(this._t("nextChange"))} ${esc(next)}` : ""}</p>
         ${probLine}
         ${status}
+        ${this._presenceBlock(room, c)}
         ${this._schedEditor(room.room_id, c)}
         <div class="settings inline">
           <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
@@ -817,7 +834,34 @@ class HeatingOptimizerPanel extends HTMLElement {
 
 
   _hasComfortSource(c) {
-    return !!(c.schedule || (c.comfort_start_entity && c.comfort_end_entity) || c.own_schedule);
+    return !!(c.schedule || (c.comfort_start_entity && c.comfort_end_entity) || c.own_schedule || c.presence?.heat_on_presence);
+  }
+
+  _presenceBlock(room, c) {
+    const p = c.presence;
+    if (!p) return "";
+    const e = c.entities;
+    const occ = p.occupied === true ? this._t("occYes") : p.occupied === false ? this._t("occNo") : this._t("occMaybe");
+    const seen = p.last_seen ? new Date(p.last_seen).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
+    const st = this._hass?.states?.[p.sensor];
+    const sensorOk = st && (st.state === "on" || st.state === "off");
+    const bedroom = /slaap|bed/i.test(room.name || "") || /slaap|bed/i.test(room.area_id || "");
+    return `
+      <details class="metric" ${p.heat_on_presence || p.eco_on_absence ? "open" : ""}>
+        <summary><span class="mlabel">${esc(this._t("presenceTitle"))}</span><span class="mvalue small">${esc(sensorOk ? occ : this._t("occUnknown"))}</span></summary>
+        <div class="mhelp">
+          <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(e.heat_on_presence || "")}" ${p.heat_on_presence ? "checked" : ""}><span>${esc(this._t("heatOnPresence"))}</span></label>
+          <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(e.eco_on_absence || "")}" ${p.eco_on_absence ? "checked" : ""}><span>${esc(this._t("ecoOnAbsence"))}</span></label>
+          <div class="settings inline">
+            <label>${esc(this._t("presenceDelay"))} ${this._numInput(e.presence_delay, p.presence_delay, 1, 0, 60, "min")}</label>
+            <label>${esc(this._t("absenceDelay"))} ${this._numInput(e.absence_delay, p.absence_delay, 5, 5, 480, "min")}</label>
+          </div>
+          <p class="muted">${esc(p.sensor)}${seen ? ` · ${esc(this._t("lastSeen"))} ${esc(seen)}` : ""}</p>
+          ${p.heat_on_presence && !(c.schedule || (c.comfort_start_entity && c.comfort_end_entity) || c.own_schedule) ? `<p class="muted">${esc(this._t("presenceOnly"))}</p>` : ""}
+          <p class="muted">${esc(this._t("presenceHelp"))}</p>
+          ${bedroom ? `<p class="warnline">${esc(this._t("sleepWarning"))}</p>` : ""}
+        </div>
+      </details>`;
   }
 
   _ownSchedule(roomId) {
@@ -1646,6 +1690,7 @@ const STYLE = `
   .mname { font-weight: 500; }
   .mname.big { font-size: 17px; padding-top: 6px; }
   .live.small { margin-top: 6px; }
+  .mvalue.small { font-size: 13px; font-weight: normal; color: var(--secondary-text-color); }
   .live.small .svalue { font-size: 16px; }
   .group h4 { margin: 14px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
   .small { font-size: 12px; }

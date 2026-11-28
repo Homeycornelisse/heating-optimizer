@@ -8,6 +8,11 @@ Rules (in order):
 1. Without a usable schedule or thermostat: do nothing.
 2. Window open: the lower limit ("floor") so no heat is wasted.
 2b. Everybody away: the floor too (away mode).
+2c. Presence (optional, per room): inside a comfort block, a room that has
+    been empty for a while drops to the floor ("absent"); outside a comfort
+    block, a room that is occupied gets comfort temperature ("presence").
+    Whether the room counts as occupied (with its delays) is decided by the
+    caller, so the core stays free of timers.
 3. Inside a comfort block: comfort temperature, but switch back to the floor
    early ("coasting") when the room can drift through the rest of the block
    losing at most ``allowed_drop`` degrees.
@@ -60,6 +65,10 @@ class ControlInput:
     safe_floor: float | None = None  # lowest safe temperature (mould)
     window_open: bool = False
     away: bool = False
+    # --- presence (per room, optional) ---
+    occupied: bool | None = None  # None = no presence sensor or unavailable
+    heat_on_presence: bool = False
+    eco_on_absence: bool = False
     recovery_min_per_degree: float | None = None
     recovery_confidence: str | None = None
     cooling_rate: float | None = None  # °C/h, positive
@@ -186,6 +195,10 @@ def _decide_room(inp: ControlInput) -> Decision:
         return make(floor, "window_open")
     if inp.away:
         return make(floor, "away")
+    if inp.schedule_on and inp.eco_on_absence and inp.occupied is False:
+        return make(floor, "absent")
+    if not inp.schedule_on and inp.heat_on_presence and inp.occupied:
+        return make(comfort, "presence")
 
     if inp.schedule_on:
         coast = coast_minutes(inp)

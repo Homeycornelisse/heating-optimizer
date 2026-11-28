@@ -126,3 +126,28 @@ def test_away_goes_to_floor_but_window_rule_first():
     assert decide(base(schedule_on=True, away=True)).reason == "away"
     assert decide(base(schedule_on=True, away=True)).setpoint == 16.0
     assert decide(base(schedule_on=True, away=True, window_open=True)).reason == "window_open"
+
+
+# ------------------------------------------------------------------ presence (SYNTHETIC)
+
+
+def test_presence_rules_only_when_switched_on():
+    # switched off: presence changes nothing
+    assert decide(base(occupied=True)).reason == "eco"
+    assert decide(base(schedule_on=True, occupied=False)).reason == "comfort"
+    # outside comfort time, someone there -> comfort
+    d = decide(base(occupied=True, heat_on_presence=True))
+    assert d.reason == "presence" and d.setpoint == 19.0
+    # inside comfort time, nobody for a while -> floor
+    d = decide(base(schedule_on=True, occupied=False, eco_on_absence=True))
+    assert d.reason == "absent" and d.setpoint == 16.0
+
+
+def test_presence_not_sure_yet_changes_nothing():
+    assert decide(base(occupied=None, heat_on_presence=True)).reason == "eco"
+    assert decide(base(schedule_on=True, occupied=None, eco_on_absence=True)).reason == "comfort"
+
+
+def test_window_and_away_beat_presence():
+    assert decide(base(occupied=True, heat_on_presence=True, window_open=True)).reason == "window_open"
+    assert decide(base(occupied=True, heat_on_presence=True, away=True)).reason == "away"

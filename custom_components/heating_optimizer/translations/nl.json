@@ -396,6 +396,12 @@
       },
       "room_compensation": {
         "name": "Compenseren met kamersensor"
+      },
+      "room_heat_on_presence": {
+        "name": "Verwarmen bij aanwezigheid"
+      },
+      "room_eco_on_absence": {
+        "name": "Lager bij afwezigheid"
       }
     },
     "number": {
@@ -422,6 +428,12 @@
       },
       "max_offset": {
         "name": "Maximale sensorcompensatie"
+      },
+      "room_presence_delay": {
+        "name": "Aanwezig na"
+      },
+      "room_absence_delay": {
+        "name": "Afwezig na"
       }
     }
   },

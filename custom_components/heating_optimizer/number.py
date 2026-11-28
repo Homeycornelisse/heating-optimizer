@@ -10,7 +10,7 @@ from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import SUBENTRY_ROOM
+from .const import CONF_PRESENCE, SUBENTRY_ROOM
 from .control import ControlState, RoomControl
 from .coordinator import HeatingOptimizerConfigEntry
 from .entity import HomeEntity, RoomEntity
@@ -36,6 +36,13 @@ ROOM_NUMBERS = (
     RoomNumberDescription(key="allowed_drop", attr="allowed_drop", native_min_value=0, native_max_value=2,
                           native_step=0.1, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
 )
+# Only for rooms with a presence sensor.
+PRESENCE_NUMBERS = (
+    RoomNumberDescription(key="presence_delay", attr="presence_delay_min", native_min_value=0, native_max_value=60,
+                          native_step=1, native_unit_of_measurement=UnitOfTime.MINUTES),
+    RoomNumberDescription(key="absence_delay", attr="absence_delay_min", native_min_value=5, native_max_value=480,
+                          native_step=5, native_unit_of_measurement=UnitOfTime.MINUTES),
+)
 HOME_NUMBERS = (
     HomeNumberDescription(key="max_temperature", attr="max_temperature", native_min_value=16, native_max_value=25,
                           native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
@@ -59,7 +66,10 @@ async def async_setup_entry(
         if sub.subentry_type == SUBENTRY_ROOM:
             room_id = sub.subentry_id
             async_add_entities(
-                (RoomControlNumber(entry, room_id, sub.title, d, lambda r=room_id: control.state.room(r)) for d in ROOM_NUMBERS),
+                (
+                    RoomControlNumber(entry, room_id, sub.title, d, lambda r=room_id: control.state.room(r))
+                    for d in ROOM_NUMBERS + (PRESENCE_NUMBERS if sub.data.get(CONF_PRESENCE) else ())
+                ),
                 config_subentry_id=room_id,
             )
 

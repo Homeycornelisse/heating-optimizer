@@ -13,7 +13,7 @@ from .test_setup import make_entry, record_synthetic_history
 OUT = Path(__file__).resolve().parents[1] / "panel_payload.json"
 
 
-async def test_panel_and_websocket(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+async def test_panel_and_websocket(hass: HomeAssistant, hass_ws_client, hass_admin_user, freezer) -> None:
     hass.config.language = "nl"
     await record_synthetic_history(hass, freezer)
     entry = make_entry()
@@ -27,7 +27,9 @@ async def test_panel_and_websocket(hass: HomeAssistant, hass_ws_client, freezer)
     assert PANEL_URL in panels
     assert panels[PANEL_URL].sidebar_title == "Heating Optimizer"
 
-    client = await hass_ws_client(hass)
+    # a fresh token: the fixture's token was made before the clock was moved
+    refresh = await hass.auth.async_create_refresh_token(hass_admin_user, "https://example.test/")
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
     await client.send_json({"id": 1, "type": "heating_optimizer/result"})
     msg = await client.receive_json()
     assert msg["success"], msg

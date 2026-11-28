@@ -220,6 +220,9 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     d = control.state.room(sub).decision
     assert d.compensation == "stale" and d.command == 18.0
     assert calls[-1].data["temperature"] == 18.0
+    # ...and the frozen 16.5 °C is not used as room temperature: the thermostat's 19.6 is
+    inp = control.build_input(sub, control.rooms[sub], None)
+    assert inp.current_temperature == 19.6 and not inp.room_sensor_ok
 
     # Switching compensation off is honoured too.
     control.state.room(sub).compensate = False
@@ -381,3 +384,74 @@ async def test_own_weekly_schedule_via_websocket(hass: HomeAssistant, hass_ws_cl
     msg = await client.receive_json()
     assert msg["success"]
     assert entry.runtime_data.control.state.room(sub).decision.reason == "not_configured"
+
+
+async def test_presence_per_room(hass: HomeAssistant, freezer) -> None:
+    """Motion sensor: walking through does nothing, staying heats, leaving stops (SYNTHETIC)."""
+    freezer.move_to("2026-11-30 11:00:00+00:00")  # Monday 12:00, outside comfort time
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    hass.states.async_set("climate.living", "heat", climate_attrs(16.0))
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
+    hass.states.async_set("binary_sensor.living_motion", "off", {"device_class": "motion"})
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "living", "climate_entity": "climate.living",
+                      "presence_sensor": "binary_sensor.living_motion"},
+                subentry_type=SUBENTRY_ROOM, title="Living", unique_id="living",
+            ),
+            ConfigSubentryData(
+                data={"area_id": "bedroom", "climate_entity": "climate.bedroom"},
+                subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
+            ),
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    living = next(s for s, v in entry.subentries.items() if v.title == "Living")
+    bedroom = next(s for s, v in entry.subentries.items() if v.title == "Bedroom")
+    uids = {e.unique_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    # settings only exist for the room with a presence sensor
+    assert f"{entry.entry_id}_{living}_heat_on_presence" in uids
+    assert f"{entry.entry_id}_{living}_absence_delay" in uids
+    assert f"{entry.entry_id}_{bedroom}_heat_on_presence" not in uids
+
+    room = control.state.room(living)
+    room.heat_on_presence = True
+    room.absence_delay_min = 20
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert room.decision.reason == "eco"  # presence-only room, nobody there
+
+    async def motion(state: str, minutes: float) -> None:
+        hass.states.async_set("binary_sensor.living_motion", state, {"device_class": "motion"})
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=minutes))
+        await control.async_evaluate()
+
+    # someone walks through: one detection of 90 s, then nothing
+    await motion("on", 1.5)
+    await motion("off", 4)
+    assert room.decision.reason == "eco"
+    await motion("off", 30)  # stay ended
+
+    # someone sits on the sofa: the PIR flaps on and off for minutes
+    for _ in range(4):
+        await motion("on", 1.5)
+        await motion("off", 1)
+    assert room.occupied is True and room.decision.reason == "presence"
+    assert calls[-1].data == {"entity_id": "climate.living", "temperature": 20.0}
+    hass.states.async_set("climate.living", "heat", climate_attrs(20.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+
+    # short quiet spells keep the heating on, 20 min without motion ends it
+    await motion("off", 10)
+    assert room.decision.reason == "presence"
+    await motion("off", 11)
+    assert room.occupied is False and room.decision.reason == "eco"
+    assert calls[-1].data["temperature"] == 16.0

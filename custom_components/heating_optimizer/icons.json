@@ -134,6 +134,15 @@
       },
       "room_compensation": {
         "default": "mdi:thermometer-check"
+      },
+      "room_heat_on_presence": {
+        "default": "mdi:account-arrow-right",
+        "state": {
+          "off": "mdi:account-off-outline"
+        }
+      },
+      "room_eco_on_absence": {
+        "default": "mdi:account-clock"
       }
     },
     "number": {
@@ -160,6 +169,12 @@
       },
       "max_offset": {
         "default": "mdi:plus-minus-variant"
+      },
+      "room_presence_delay": {
+        "default": "mdi:timer-play-outline"
+      },
+      "room_absence_delay": {
+        "default": "mdi:timer-off-outline"
       }
     }
   },

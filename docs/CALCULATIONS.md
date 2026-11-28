@@ -262,7 +262,14 @@ tijd, dus een blok 01:00–09:00 eindigt ook op de dag van de zomertijd om
     comfort    = tussen ondergrens en maximum
 
 1. Thermostaat onbereikbaar of schema onbekend → niets doen.
-2. Raam open → ondergrens.
+2. Raam open → ondergrens. Iedereen weg → ondergrens.
+2a. Aanwezigheid (per ruimte, standaard uit). Een bewegingsmelder gaat bij
+   elke beweging een minuut of twee aan. Daarom telt een verblijf als
+   *aanwezig* zodra er detecties zijn verspreid over minstens "Aanwezig na"
+   minuten (eerste tot laatste detectie), en als *afwezig* na "Afwezig na"
+   minuten zonder detectie. Daartussen is het "nog niet zeker" en doen beide
+   regels niets. Binnen een comfortblok en afwezig → ondergrens ("absent").
+   Buiten een comfortblok en aanwezig → comfort ("presence").
 3. In een comfortblok → comfort, behalve in de laatste *uitlooptijd*:
    `uitlooptijd = toegestane daling / afkoelsnelheid` (alleen bij
    betrouwbaarheid middel of hoog, maximaal 2 uur) → ondergrens.

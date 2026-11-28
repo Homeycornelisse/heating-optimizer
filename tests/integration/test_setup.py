@@ -48,7 +48,12 @@ def make_entry() -> MockConfigEntry:
 
 
 async def record_synthetic_history(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    """Off at 15:00 (cooling, tau 5 h towards 12 °C), heat to 18 °C at 01:00."""
+    """Off at 15:00 (cooling, tau 5 h towards 12 °C), heat to 18 °C at 01:00.
+
+    The clock is fixed so the 14 hours always span local midnight (the
+    gas-today value needs a reading before midnight), whatever time it is.
+    """
+    freezer.move_to("2026-12-01 16:00:00+00:00")  # 08:00 in the test time zone (US/Pacific)
     start = dt_util.utcnow() - timedelta(hours=14)
     freezer.move_to(start)
     temp = 18.4

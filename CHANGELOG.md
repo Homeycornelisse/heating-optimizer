@@ -2,6 +2,42 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.8.2] - 2026-11-29
+
+### Opgelost
+- Een vastgelopen kamersensor (bijvoorbeeld een lege batterij, al uren
+  dezelfde waarde) werd nog wel als kamertemperatuur gebruikt. Bleef die op
+  een hoge waarde hangen, dan dacht de regeling dat de kamer warm was en
+  begon hij nooit met voorverwarmen. Nu gebruikt de regeling dan de meting
+  van de thermostaat.
+
+### Gewijzigd
+- Tijd-entiteiten met hetzelfde begin en eind (bijvoorbeeld een automatisering
+  die zo "vandaag geen comforttijd" aangeeft) staan in het paneel als
+  "geen comforttijd" in plaats van "10:00–10:00".
+
+## [0.8.1] - 2026-11-29
+
+### Toegevoegd
+- **Verwarmen op aanwezigheid, per ruimte.** Alleen voor ruimtes met een
+  aanwezigheidssensor, en standaard uit. Twee schakelaars:
+  "Verwarmen bij aanwezigheid" (buiten de comforttijd naar comfort als er
+  iemand is; zonder schema verwarmt de ruimte dan alleen op aanwezigheid) en
+  "Lager bij afwezigheid" (binnen de comforttijd naar de ondergrens als er
+  een tijd niemand is). Twee tijden per ruimte: "Aanwezig na" (standaard 5
+  min) en "Afwezig na" (standaard 30 min).
+- Aanwezigheid werkt met gewone bewegingsmelders die steeds kort aan en uit
+  gaan: aanwezig betekent beweging verspreid over minstens "Aanwezig na"
+  minuten, dus iemand die alleen doorloopt start de verwarming niet. Afwezig
+  betekent "Afwezig na" minuten geen beweging. Daartussen verandert er
+  niets. Raam open en iedereen weg gaan altijd voor.
+- In het paneel een blok "Aanwezigheid" per ruimte met de huidige toestand,
+  wanneer de sensor het laatst iets zag, en bij een slaapkamer de
+  waarschuwing dat een bewegingsmelder geen slapende mensen ziet.
+
+### Opgelost
+- Twee tests hingen af van het tijdstip waarop ze draaiden.
+
 ## [0.8.0] - 2026-11-29
 
 ### Toegevoegd
