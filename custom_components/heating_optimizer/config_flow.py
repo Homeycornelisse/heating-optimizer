@@ -52,6 +52,8 @@ from .const import (
     CONF_TARGET,
     CONF_TEMPERATURE,
     CONF_VALVE,
+    CONF_VENTILATION,
+    CONF_VENTILATION_TYPE,
     CONF_WINDOWS,
     DEFAULT_MAX_OVERSHOOT,
     DEFAULT_MIN_COMFORT,
@@ -64,6 +66,7 @@ from .const import (
     INSULATION_LEVELS,
     ROOM_ENTITY_KEYS,
     SUBENTRY_ROOM,
+    VENTILATION_TYPES,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -139,6 +142,10 @@ ROOM_ENTITIES_SCHEMA = vol.Schema(
         vol.Optional(CONF_ENERGY): _ent("sensor", "energy"),
         vol.Optional(CONF_FLOW_TEMP): _ent("sensor", "temperature"),
         vol.Optional(CONF_RETURN_TEMP): _ent("sensor", "temperature"),
+        vol.Optional(CONF_VENTILATION_TYPE): _select(VENTILATION_TYPES, "ventilation_type"),
+        vol.Optional(CONF_VENTILATION): _ent(
+            ["fan", "input_select", "select", "sensor", "number", "input_number", "switch", "binary_sensor"]
+        ),
     }
 )
 

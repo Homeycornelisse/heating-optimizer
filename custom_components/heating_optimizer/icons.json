@@ -1,41 +1,121 @@
 {
   "entity": {
     "sensor": {
-      "gas_today": {"default": "mdi:fire"},
-      "heating_gas_today": {"default": "mdi:radiator"},
-      "heating_cost_today": {"default": "mdi:cash"},
-      "heating_cost_month": {"default": "mdi:cash-multiple"},
-      "gas_cost_month": {"default": "mdi:cash-multiple"},
-      "heat_cost_per_kwh": {"default": "mdi:currency-eur"},
-      "breakeven_cop": {"default": "mdi:scale-balance"},
-      "house_heat_loss": {"default": "mdi:home-thermometer-outline"},
-      "season_cost": {"default": "mdi:snowflake-thermometer"},
-      "savings_potential": {"default": "mdi:piggy-bank-outline"},
-      "data_quality": {"default": "mdi:database-check-outline"},
-      "recommendations": {"default": "mdi:lightbulb-on-outline"},
-      "last_analysis": {"default": "mdi:clock-check-outline"},
-      "room_heating_rate": {"default": "mdi:thermometer-chevron-up"},
-      "room_cooling_rate": {"default": "mdi:thermometer-chevron-down"},
-      "room_heatup_time": {"default": "mdi:timer-sand"},
-      "room_recovery_per_degree": {"default": "mdi:timer-outline"},
-      "room_time_constant": {"default": "mdi:chart-bell-curve-cumulative"},
-      "room_equilibrium_offset": {"default": "mdi:home-import-outline"},
-      "room_stability": {"default": "mdi:chart-line-variant"},
-      "room_setpoint_deviation": {"default": "mdi:target"},
-      "room_overshoot": {"default": "mdi:arrow-collapse-up"},
-      "room_heating_hours": {"default": "mdi:radiator"},
-      "room_heat_loss": {"default": "mdi:home-thermometer-outline"},
-      "room_data_quality": {"default": "mdi:database-check-outline"},
-      "room_recommendations": {"default": "mdi:lightbulb-on-outline"}
+      "gas_today": {
+        "default": "mdi:fire"
+      },
+      "heating_gas_today": {
+        "default": "mdi:radiator"
+      },
+      "heating_cost_today": {
+        "default": "mdi:cash"
+      },
+      "heating_cost_month": {
+        "default": "mdi:cash-multiple"
+      },
+      "gas_cost_month": {
+        "default": "mdi:cash-multiple"
+      },
+      "heat_cost_per_kwh": {
+        "default": "mdi:currency-eur"
+      },
+      "breakeven_cop": {
+        "default": "mdi:scale-balance"
+      },
+      "house_heat_loss": {
+        "default": "mdi:home-thermometer-outline"
+      },
+      "season_cost": {
+        "default": "mdi:snowflake-thermometer"
+      },
+      "savings_potential": {
+        "default": "mdi:piggy-bank-outline"
+      },
+      "data_quality": {
+        "default": "mdi:database-check-outline"
+      },
+      "recommendations": {
+        "default": "mdi:lightbulb-on-outline"
+      },
+      "last_analysis": {
+        "default": "mdi:clock-check-outline"
+      },
+      "room_heating_rate": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "room_cooling_rate": {
+        "default": "mdi:thermometer-chevron-down"
+      },
+      "room_heatup_time": {
+        "default": "mdi:timer-sand"
+      },
+      "room_recovery_per_degree": {
+        "default": "mdi:timer-outline"
+      },
+      "room_time_constant": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
+      "room_equilibrium_offset": {
+        "default": "mdi:home-import-outline"
+      },
+      "room_stability": {
+        "default": "mdi:chart-line-variant"
+      },
+      "room_setpoint_deviation": {
+        "default": "mdi:target"
+      },
+      "room_overshoot": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "room_heating_hours": {
+        "default": "mdi:radiator"
+      },
+      "room_heat_loss": {
+        "default": "mdi:home-thermometer-outline"
+      },
+      "room_data_quality": {
+        "default": "mdi:database-check-outline"
+      },
+      "room_recommendations": {
+        "default": "mdi:lightbulb-on-outline"
+      },
+      "room_ventilation_effect": {
+        "default": "mdi:fan"
+      },
+      "room_humidity_comfort": {
+        "default": "mdi:water-percent"
+      },
+      "room_mould_risk_hours": {
+        "default": "mdi:water-alert"
+      },
+      "room_min_safe_temperature": {
+        "default": "mdi:thermometer-alert"
+      }
     },
     "binary_sensor": {
-      "heating_active": {"default": "mdi:radiator-off", "state": {"on": "mdi:radiator"}},
-      "room_heat_demand": {"default": "mdi:radiator-off", "state": {"on": "mdi:radiator"}},
-      "data_problem": {"default": "mdi:database-alert-outline"}
+      "heating_active": {
+        "default": "mdi:radiator-off",
+        "state": {
+          "on": "mdi:radiator"
+        }
+      },
+      "room_heat_demand": {
+        "default": "mdi:radiator-off",
+        "state": {
+          "on": "mdi:radiator"
+        }
+      },
+      "data_problem": {
+        "default": "mdi:database-alert-outline"
+      }
     }
   },
   "services": {
-    "refresh": {"service": "mdi:refresh"},
-    "export_report": {"service": "mdi:file-export-outline"}
+    "refresh": {
+      "service": "mdi:refresh"
+    },
+    "export_report": {
+      "service": "mdi:file-export-outline"
+    }
   }
 }

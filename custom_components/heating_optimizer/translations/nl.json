@@ -117,12 +117,15 @@
             "power_sensor": "Vermogen elektrische verwarming",
             "energy_sensor": "Energie elektrische verwarming",
             "flow_temperature_sensor": "Aanvoertemperatuur",
-            "return_temperature_sensor": "Retourtemperatuur"
+            "return_temperature_sensor": "Retourtemperatuur",
+            "ventilation_type": "Ventilatie",
+            "ventilation_entity": "Ventilatiestand (optioneel)"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
             "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
-            "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk."
+            "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk.",
+            "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling."
           }
         },
         "reconfigure": {
@@ -139,12 +142,15 @@
             "power_sensor": "Vermogen elektrische verwarming",
             "energy_sensor": "Energie elektrische verwarming",
             "flow_temperature_sensor": "Aanvoertemperatuur",
-            "return_temperature_sensor": "Retourtemperatuur"
+            "return_temperature_sensor": "Retourtemperatuur",
+            "ventilation_type": "Ventilatie",
+            "ventilation_entity": "Ventilatiestand (optioneel)"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
             "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
-            "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk."
+            "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk.",
+            "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling."
           }
         }
       },
@@ -205,6 +211,17 @@
         "json": "JSON",
         "csv": "CSV",
         "both": "JSON en CSV"
+      }
+    },
+    "ventilation_type": {
+      "options": {
+        "none": "Geen",
+        "natural": "Natuurlijk (A: roosters, ramen)",
+        "mechanical_supply": "Mechanische toevoer (B)",
+        "mechanical_exhaust": "Mechanische afzuiging (C)",
+        "balanced_hr": "Gebalanceerd met warmteterugwinning (D, WTW)",
+        "hybrid": "Mechanisch en natuurlijk (hybride)",
+        "unknown": "Onbekend"
       }
     }
   },
@@ -287,6 +304,18 @@
       },
       "room_recommendations": {
         "name": "Adviezen"
+      },
+      "room_ventilation_effect": {
+        "name": "Effect ventilatie op warmteverlies"
+      },
+      "room_humidity_comfort": {
+        "name": "Tijd met gezonde luchtvochtigheid"
+      },
+      "room_mould_risk_hours": {
+        "name": "Schimmelrisico op koude plekken"
+      },
+      "room_min_safe_temperature": {
+        "name": "Laagste veilige kamertemperatuur"
       }
     },
     "binary_sensor": {

@@ -2,6 +2,52 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.4.0] - 2026-11-28
+
+### Toegevoegd
+- **Luchtvochtigheid per ruimte.** Nieuwe sensoren: *Tijd met gezonde
+  luchtvochtigheid* (40–60 %), *Schimmelrisico op koude plekken* (uren per
+  koude dag dat het koudste oppervlak naar schatting ≥ 80 % vochtig is) en
+  *Laagste veilige kamertemperatuur* (hoe ver je kunt verlagen zonder
+  schimmelrisico). De oppervlaktetemperatuur wordt geschat uit binnen- en
+  buitentemperatuur en het isolatieniveau van de woning.
+- Adviezen: *Kans op schimmel op koude plekken*, *Vochtige lucht*,
+  *Droge lucht*. Is de lucht zo vochtig dat de veilige temperatuur boven
+  21 °C uitkomt, dan is het advies om de vochtigheid te verlagen, niet om
+  harder te stoken.
+- Tab: luchtvochtigheid en dauwpunt in de kop van elke ruimte, en in het
+  ballonnetje van de grafiek.
+
+### Gewijzigd
+- Getallen in Nederlandse adviesteksten en toelichtingen met een komma.
+
+## [0.3.0] - 2026-11-28
+
+### Toegevoegd
+- **Ventilatie per ruimte**: type (geen, natuurlijk A, mechanische toevoer B,
+  mechanische afzuiging C, gebalanceerd met WTW D, mechanisch en natuurlijk)
+  en optioneel een entiteit met de ventilatiestand (ventilator, keuzelijst,
+  getal, schakelaar). Nieuwe sensor **Effect ventilatie op warmteverlies**:
+  hoeveel sneller de ruimte afkoelt bij hoge dan bij lage ventilatie,
+  gecorrigeerd voor de buitentemperatuur.
+- Tab: per ruimte een duidelijke kop met **nu**, **ingesteld**, **status**
+  (verwarmt / verwarmt niet) en ventilatie, live bijgewerkt.
+- Tab: **interactieve grafiek** met 7 dagen historie, zoom 24 uur / 48 uur /
+  7 dagen, verschuiven door te slepen, met schuifbalk of pijltjes, en een
+  ballonnetje met tijd, kamer-, doel- en buitentemperatuur en
+  verwarmingsstatus. Warmtevraag als balk onder de grafiek.
+
+## [0.2.1] - 2026-11-28
+
+### Gewijzigd
+- De tab in de zijbalk heet nu **Heating Optimizer**.
+- Betrouwbaarheid wordt getoond als "zekerheid" met één tot drie bolletjes,
+  los van het label gemeten/berekend/geschat. Zo leest "geschat · laag"
+  naast een bedrag niet meer als "lage kosten". Betere leesbaarheid van de
+  labels, ook in het donkere thema.
+- Adviezen zijn inklapbaar (standaard ingeklapt).
+- Ruimtes staan boven de adviezen.
+
 ## [0.2.0] - 2026-11-28
 
 ### Toegevoegd

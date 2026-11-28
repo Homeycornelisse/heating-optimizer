@@ -117,12 +117,15 @@
             "power_sensor": "Electric heater power",
             "energy_sensor": "Electric heater energy",
             "flow_temperature_sensor": "Flow temperature",
-            "return_temperature_sensor": "Return temperature"
+            "return_temperature_sensor": "Return temperature",
+            "ventilation_type": "Ventilation",
+            "ventilation_entity": "Ventilation level (optional)"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
             "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
-            "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K."
+            "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K.",
+            "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling."
           }
         },
         "reconfigure": {
@@ -139,12 +142,15 @@
             "power_sensor": "Electric heater power",
             "energy_sensor": "Electric heater energy",
             "flow_temperature_sensor": "Flow temperature",
-            "return_temperature_sensor": "Return temperature"
+            "return_temperature_sensor": "Return temperature",
+            "ventilation_type": "Ventilation",
+            "ventilation_entity": "Ventilation level (optional)"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
             "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
-            "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K."
+            "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K.",
+            "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling."
           }
         }
       },
@@ -205,6 +211,17 @@
         "json": "JSON",
         "csv": "CSV",
         "both": "JSON and CSV"
+      }
+    },
+    "ventilation_type": {
+      "options": {
+        "none": "None",
+        "natural": "Natural (A: grilles, windows)",
+        "mechanical_supply": "Mechanical supply (B)",
+        "mechanical_exhaust": "Mechanical exhaust (C)",
+        "balanced_hr": "Balanced with heat recovery (D)",
+        "hybrid": "Mechanical and natural (hybrid)",
+        "unknown": "Unknown"
       }
     }
   },
@@ -287,6 +304,18 @@
       },
       "room_recommendations": {
         "name": "Recommendations"
+      },
+      "room_ventilation_effect": {
+        "name": "Ventilation effect on heat loss"
+      },
+      "room_humidity_comfort": {
+        "name": "Time with healthy humidity"
+      },
+      "room_mould_risk_hours": {
+        "name": "Mould risk on cold surfaces"
+      },
+      "room_min_safe_temperature": {
+        "name": "Lowest safe room temperature"
       }
     },
     "binary_sensor": {

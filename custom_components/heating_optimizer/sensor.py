@@ -221,6 +221,33 @@ ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
         value_fn=lambda p: p.heat_loss_coefficient,
     ),
     RoomSensorDescription(
+        key="humidity_comfort",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda p: p.humidity_comfort,
+    ),
+    RoomSensorDescription(
+        key="mould_risk_hours",
+        native_unit_of_measurement="h/d",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda p: p.mould_risk_hours,
+    ),
+    RoomSensorDescription(
+        key="min_safe_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda p: p.min_safe_temperature,
+    ),
+    RoomSensorDescription(
+        key="ventilation_effect",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
+        value_fn=lambda p: p.ventilation_effect,
+    ),
+    RoomSensorDescription(
         key="data_quality",
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,

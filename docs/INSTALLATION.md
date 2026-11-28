@@ -52,6 +52,21 @@ Liever een eigen dashboard? `frontend/dashboard_nl.yaml` gebruikt alleen
 ingebouwde kaarten. Let op: controleer de entity-ID's, Home Assistant kan er
 de naam van het gebied voor zetten.
 
+## Ventilatie
+
+Bij een ruimte (opnieuw configureren) kies je het type ventilatie en
+optioneel een entiteit die de stand laat zien, bijvoorbeeld een
+`input_select` met standen of een `fan` met percentage. Met die entiteit
+meet Heating Optimizer hoeveel sneller de ruimte afkoelt bij hoge
+ventilatie. Daarvoor zijn afkoelperiodes met zowel lage als hoge stand nodig.
+
+## Luchtvochtigheid
+
+Kies per ruimte een luchtvochtigheidssensor, of laat het veld leeg als de
+thermostaat zelf vocht meet (Tado doet dat). Vul in de woninginstellingen het
+isolatieniveau in: dat bepaalt hoe koud de koudste plekken naar schatting
+worden en daarmee het schimmelrisico.
+
 ## Warmteverlies zelf invullen
 
 Opties → "Bekend warmteverlies woning (W/K)". Bijvoorbeeld uit een

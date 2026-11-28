@@ -43,6 +43,8 @@ from .const import (
     CONF_TARGET,
     CONF_TEMPERATURE,
     CONF_VALVE,
+    CONF_VENTILATION,
+    CONF_VENTILATION_TYPE,
     CONF_WINDOWS,
     DEFAULT_MAX_OVERSHOOT,
     DEFAULT_MIN_COMFORT,
@@ -113,6 +115,8 @@ def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]
         energy=data.get(CONF_ENERGY),
         flow_temperature=data.get(CONF_FLOW_TEMP),
         return_temperature=data.get(CONF_RETURN_TEMP),
+        ventilation_type=data.get(CONF_VENTILATION_TYPE),
+        ventilation=data.get(CONF_VENTILATION),
     )
 
 

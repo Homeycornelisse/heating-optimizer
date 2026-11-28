@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from ..analytics.humidity import analyze_humidity
 from ..models.results import Confidence, DataIssue, IssueSeverity, Provenance, Value
 from ..models.timeseries import TimeSeries
 from ..validation.quality import QualityReport, clean_temperature_series, quality_score
@@ -32,6 +33,9 @@ class RoomData:
     hourly_temperature: TimeSeries | None = None  # long-term statistics (mean)
     hourly_outdoor: TimeSeries | None = None
     power: TimeSeries | None = None  # W, electric heater in this room
+    ventilation: TimeSeries | None = None  # numeric ventilation level
+    ventilation_type: str | None = None
+    insulation: str | None = None  # building insulation level, for surface temperature
     max_plausible_rate: float = 4.0  # °C/h, see CALCULATIONS.md
 
 
@@ -52,6 +56,11 @@ class RoomThermalProfile:
     window_open_heating_minutes: Value
     indoor_outdoor_slope: Value
     heat_loss_coefficient: Value
+    ventilation_effect: Value
+    humidity_comfort: Value
+    mould_risk_hours: Value
+    min_safe_temperature: Value
+    humidity_info: dict[str, Any]
     data_quality: float
     quality: QualityReport
     heating_segments: list[HeatingSegment] = field(default_factory=list)
@@ -75,6 +84,10 @@ class RoomThermalProfile:
                 "window_open_heating_minutes",
                 "indoor_outdoor_slope",
                 "heat_loss_coefficient",
+                "ventilation_effect",
+                "humidity_comfort",
+                "mould_risk_hours",
+                "min_safe_temperature",
             )
         }
         return {
@@ -82,6 +95,7 @@ class RoomThermalProfile:
             "name": self.name,
             "values": values,
             "data_quality": self.data_quality,
+            "humidity": self.humidity_info,
             "issues": [i.as_dict() for i in self.quality.issues + self.long_term_issues],
             "heating_segments": [
                 {
@@ -111,6 +125,7 @@ class RoomThermalProfile:
                     "tau_h": _r(s.fit.tau_h) if s.fit else None,
                     "equilibrium": _r(s.fit.equilibrium) if s.fit else None,
                     "r_squared": _r(s.fit.r_squared, 3) if s.fit else None,
+                    "ventilation_level": _r(s.ventilation_level),
                     "notes": s.notes,
                 }
                 for s in self.cooling_segments
@@ -429,6 +444,19 @@ def analyze_room(data: RoomData) -> RoomThermalProfile:
             )
 
     heat_loss = _electric_heat_loss(data, report)
+    ventilation_effect = _ventilation_effect(data, cooling)
+    hum = analyze_humidity(
+        clean,
+        data.humidity,
+        data.outdoor,
+        data.window_start,
+        data.window_end,
+        insulation=data.insulation,
+        excluded=report.excluded,
+    )
+    lowest = [s.end_temp for s in cooling] + [
+        float(s.value) for s in (data.setpoint.samples if data.setpoint else []) if isinstance(s.value, (int, float))
+    ]
 
     return RoomThermalProfile(
         room_id=data.room_id,
@@ -446,6 +474,18 @@ def analyze_room(data: RoomData) -> RoomThermalProfile:
         window_open_heating_minutes=window_heat,
         indoor_outdoor_slope=slope_val,
         heat_loss_coefficient=heat_loss,
+        ventilation_effect=ventilation_effect,
+        humidity_comfort=hum.comfort_share,
+        mould_risk_hours=hum.mould_risk_hours,
+        min_safe_temperature=hum.min_safe_temperature,
+        humidity_info={
+            "below_share": hum.below_share,
+            "above_share": hum.above_share,
+            "median_rh": hum.median_rh,
+            "condensation_hours_per_day": hum.condensation_hours,
+            "surface_factor": hum.surface_factor,
+            "lowest_room_temperature": round(min(lowest), 1) if lowest else None,
+        },
         data_quality=quality_score(report),
         quality=report,
         heating_segments=heating,
@@ -499,4 +539,70 @@ def _electric_heat_loss(data: RoomData, report: QualityReport) -> Value:
         low=round(ua * 0.75, 1),
         high=round(ua * 1.25, 1),
         note="Assumes the metered heater is the only heat source; ignores sun, people, neighbours",
+    )
+
+
+def _weighted_mean(series: TimeSeries, start: datetime, end: datetime) -> float | None:
+    total = weight = 0.0
+    for s, dur in series.durations(end=end):
+        if not isinstance(s.value, (int, float)) or isinstance(s.value, bool):
+            continue
+        a, b = max(s.time, start), min(s.time + dur, end)
+        if b > a:
+            w = (b - a).total_seconds()
+            total += s.value * w
+            weight += w
+    return total / weight if weight else None
+
+
+def _ventilation_effect(data: RoomData, cooling: list[CoolingSegment]) -> Value:
+    """How much faster the room loses heat with high ventilation (%).
+
+    Per free-cooling period the heat-loss rate is normalised for the
+    indoor-outdoor difference: k = cooling rate / (T_start - T_outdoor) [1/h].
+    Periods are split at the midpoint between the lowest and highest
+    ventilation level seen. Effect = mean k(high) / mean k(low) - 1.
+
+    Doors, sun and neighbouring rooms also change k, so confidence is never
+    "high" and a single period per group gives "low".
+    """
+    if data.ventilation is None:
+        note = (
+            "Choose a ventilation entity for this room to measure its effect"
+            if data.ventilation_type in ("mechanical_supply", "mechanical_exhaust", "balanced_hr", "hybrid")
+            else "No ventilation entity configured"
+        )
+        return Value.unknown("%", note)
+    levels = [v for _, v in data.ventilation.numeric()]
+    if not levels or max(levels) - min(levels) <= 0:
+        return Value.unknown("%", "Ventilation level did not change in the analysed period")
+    mid = (min(levels) + max(levels)) / 2.0
+    high: list[float] = []
+    low: list[float] = []
+    for seg in cooling:
+        seg.ventilation_level = _weighted_mean(data.ventilation, seg.start, seg.end)
+        if seg.ventilation_level is None or seg.outdoor_mean is None or seg.rate is None:
+            continue
+        dt = seg.start_temp - seg.outdoor_mean
+        if dt < 3.0 or seg.rate <= 0:
+            continue
+        k = seg.rate / dt
+        (high if seg.ventilation_level > mid else low).append(k)
+    if not high or not low:
+        return Value.unknown(
+            "%", "Needs cooling periods with both low and high ventilation (found "
+            f"{len(low)} low, {len(high)} high)"
+        )
+    ratio = (sum(high) / len(high)) / (sum(low) / len(low))
+    conf = Confidence.MEDIUM if len(high) >= 3 and len(low) >= 3 else Confidence.LOW
+    return Value(
+        round((ratio - 1.0) * 100.0, 0),
+        "%",
+        Provenance.CALCULATED,
+        conf,
+        samples=len(high) + len(low),
+        note=(
+            f"Heat-loss rate with high vs low ventilation, corrected for outdoor temperature "
+            f"({len(high)} high, {len(low)} low periods)"
+        ),
     )

@@ -111,6 +111,28 @@ def climate_series(entity_id: str, states: list[State], unit: str | None) -> dic
     }
 
 
+def ventilation_level(state: State) -> float | None:
+    """Map a ventilation entity's state to a number (higher = more ventilation)."""
+    if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
+    domain = state.entity_id.split(".", 1)[0]
+    if domain == "fan":
+        if state.state == "off":
+            return 0.0
+        pct = _float(state.attributes.get("percentage"))
+        return pct if pct is not None else 100.0
+    if domain in ("input_select", "select"):
+        options = state.attributes.get("options") or []
+        return float(options.index(state.state)) if state.state in options else None
+    if state.state in ("on", "off"):
+        return 1.0 if state.state == "on" else 0.0
+    return _float(state.state)
+
+
+def ventilation_series(name: str, states: list[State]) -> TimeSeries:
+    return TimeSeries(name, None, [Sample(_utc(st.last_changed), ventilation_level(st)) for st in states])
+
+
 def stats_series(name: str, rows: list[dict[str, Any]], key: str, unit: str | None) -> TimeSeries:
     samples = []
     for row in rows:
@@ -143,6 +165,9 @@ def build_plan(home: HomeConfig) -> FetchPlan:
             if ent:
                 plan.history_ids.add(ent)
         plan.history_ids.update(room.windows)
+        if room.ventilation:
+            # fan percentage / select options live in attributes
+            plan.attribute_ids.add(room.ventilation)
         if room.temperature:
             plan.stat_mean_ids.add(room.temperature)
         if room.heat_demand:
@@ -282,6 +307,7 @@ async def async_collect(
     lt_demand: list[TimeSeries] = []
     for rc in home.rooms:
         rooms.append(_room_data(hass, rc, states, means, outdoor, outdoor_hourly, window_start, now, issues))
+        rooms[-1].insulation = home.building.insulation
         if rooms[-1].heating_active is not None:
             demand_series.append(rooms[-1].heating_active)
         if rc.heat_demand and rc.heat_demand in means:
@@ -393,6 +419,10 @@ def _room_data(
     if rc.power and states.get(rc.power):
         power = numeric_series(rc.power, states[rc.power], _unit(hass, rc.power) or "W")
 
+    ventilation = None
+    if rc.ventilation and states.get(rc.ventilation):
+        ventilation = ventilation_series(rc.ventilation, states[rc.ventilation])
+
     return RoomData(
         room_id=rc.room_id,
         name=rc.name,
@@ -407,4 +437,6 @@ def _room_data(
         hourly_temperature=hourly_temp,
         hourly_outdoor=outdoor_hourly,
         power=power,
+        ventilation=ventilation,
+        ventilation_type=rc.ventilation_type,
     )

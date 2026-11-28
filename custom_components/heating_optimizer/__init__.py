@@ -145,9 +145,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
     if entry_settings(entry).get(CONF_SHOW_PANEL, True):
         from .panel import async_register_panel
 
-        title = "Verwarming" if hass.config.language.startswith("nl") else "Heating"
         try:
-            await async_register_panel(hass, title)
+            await async_register_panel(hass, "Heating Optimizer")
         except Exception:  # noqa: BLE001 - the panel is optional, sensors still work
             _LOGGER.exception("Could not register the Heating Optimizer panel")
 

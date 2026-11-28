@@ -48,6 +48,29 @@ TEXTS: dict[str, dict[str, dict[str, str]]] = {
             "suggestion": "Zet de open-raamdetectie van je thermostaat aan, of maak een automatisering die de doeltemperatuur verlaagt zolang het raam open is. Kort en krachtig luchten verliest minder warmte dan een raam op een kier.",
             "comfort": "Neutraal.",
         },
+        "mould_risk_setback": {
+            "title": "Kans op schimmel op koude plekken",
+            "problem": "Het koudste oppervlak (raamkozijn, hoek van een buitenmuur) komt naar schatting {hours} uur per koude dag boven 80 % luchtvochtigheid, of de kamer koelt verder af dan veilig is (laagste gemeten: {lowest} °C).",
+            "problem_alt": "Het koudste oppervlak (raamkozijn, hoek van een buitenmuur) komt naar schatting {hours} uur per koude dag boven 80 % luchtvochtigheid.",
+            "cause": "Als een kamer afkoelt, blijft het vocht in de lucht. Daardoor stijgt de luchtvochtigheid, vooral tegen koude ramen en buitenmuren.",
+            "suggestion": "Laat deze ruimte niet verder afkoelen dan ongeveer {safe} °C, of ventileer meer zolang het koeler is (rooster open, afzuiging aan). Droog geen was in deze ruimte.",
+            "suggestion_alt": "Ventileer meer zolang de ruimte koeler is (rooster open, afzuiging aan) en houd de luchtvochtigheid onder 60 %. Droog geen was in deze ruimte.",
+            "comfort": "Positief: gezondere lucht en geen schimmel. Een hogere minimumtemperatuur kost wel iets meer energie.",
+        },
+        "humidity_high": {
+            "title": "Vochtige lucht",
+            "problem": "De luchtvochtigheid lag {share} % van de tijd boven 60 % (mediaan {median} %).",
+            "cause": "Te weinig ventilatie, douchen of koken zonder afzuiging, of was drogen binnen.",
+            "suggestion": "Ventileer meer: roosters open, afzuiging hoger na douchen of koken. Droog de was buiten of in een droger. Houdt een ventilatiesysteem het niet bij, laat het dan controleren door een installateur.",
+            "comfort": "Positief: minder benauwd, minder huisstofmijt en minder kans op schimmel.",
+        },
+        "humidity_low": {
+            "title": "Droge lucht",
+            "problem": "De luchtvochtigheid lag {share} % van de tijd onder 40 % (mediaan {median} %).",
+            "cause": "Koude buitenlucht bevat weinig vocht; binnen opgewarmd wordt die droog. Veel ventileren versterkt dat.",
+            "suggestion": "Ventileer niet meer dan nodig, bijvoorbeeld een lagere stand als er niemand is. Planten helpen een beetje. Overweeg alleen een luchtbevochtiger als de lucht lang erg droog is, en houd die schoon.",
+            "comfort": "Positief: minder droge ogen en keel. Droge lucht voelt ook iets kouder aan.",
+        },
         "heat_from_neighbours": {
             "title": "Ruimte wordt warm gehouden door de rest van de woning",
             "problem": "Zonder eigen verwarming blijft de ruimte ongeveer {offset} °C warmer dan buiten.",
@@ -71,16 +94,26 @@ TEXTS: dict[str, dict[str, dict[str, str]]] = {
 def localize(rec: Recommendation, language: str) -> dict[str, Any]:
     lang = language.split("-")[0].lower()
     texts = TEXTS.get(lang, {}).get(rec.code) or TEXTS["en"].get(rec.code) or {}
-    params = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in rec.params.items()}
+    def num(v: Any) -> Any:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return v
+        v = round(float(v), 1)
+        text = str(int(v)) if v.is_integer() else f"{v:.1f}"
+        return text.replace(".", ",") if lang == "nl" else text
+
+    params = {k: num(v) for k, v in rec.params.items() if v is not None}
 
     def fmt(key: str, fallback: str) -> str:
-        template = texts.get(key)
-        if not template:
-            return fallback
-        try:
-            return template.format(**params)
-        except (KeyError, IndexError, ValueError):
-            return fallback
+        # Try the main template, then an alternative without optional numbers.
+        for candidate in (key, f"{key}_alt"):
+            template = texts.get(candidate)
+            if not template:
+                continue
+            try:
+                return template.format(**params)
+            except (KeyError, IndexError, ValueError):
+                continue
+        return fallback
 
     return {
         "code": rec.code,

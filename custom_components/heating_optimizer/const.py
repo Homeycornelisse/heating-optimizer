@@ -45,6 +45,19 @@ CONF_POWER: Final = "power_sensor"
 CONF_ENERGY: Final = "energy_sensor"
 CONF_FLOW_TEMP: Final = "flow_temperature_sensor"
 CONF_RETURN_TEMP: Final = "return_temperature_sensor"
+CONF_VENTILATION_TYPE: Final = "ventilation_type"
+CONF_VENTILATION: Final = "ventilation_entity"
+VENTILATION_TYPES: Final = (
+    "none",
+    "natural",
+    "mechanical_supply",
+    "mechanical_exhaust",
+    "balanced_hr",
+    "hybrid",
+    "unknown",
+)
+#: Types where a fan exists whose level can be measured.
+MECHANICAL_VENTILATION: Final = ("mechanical_supply", "mechanical_exhaust", "balanced_hr", "hybrid")
 
 ROOM_ENTITY_KEYS: Final = (
     CONF_TEMPERATURE,
@@ -59,6 +72,8 @@ ROOM_ENTITY_KEYS: Final = (
     CONF_ENERGY,
     CONF_FLOW_TEMP,
     CONF_RETURN_TEMP,
+    CONF_VENTILATION_TYPE,
+    CONF_VENTILATION,
 )
 
 HEAT_SOURCES: Final = (

@@ -61,7 +61,9 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
                     "temperature": rc.temperature if rc else None,
                     "heat_demand": rc.heat_demand if rc else None,
                     "humidity": rc.humidity if rc else None,
+                    "ventilation": rc.ventilation if rc else None,
                 },
+                "ventilation_type": rc.ventilation_type if rc else None,
                 "profile": None,
                 "recommendations": [],
             }

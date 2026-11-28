@@ -223,6 +223,115 @@ def room_recommendations(
                 params={"offset": round(eq.value)},
             )
         )
+    recs.extend(_humidity_recommendations(profile))
+    return recs
+
+
+def _humidity_recommendations(profile: RoomThermalProfile) -> list[Recommendation]:
+    recs: list[Recommendation] = []
+    info = profile.humidity_info
+    comfort = profile.humidity_comfort
+    if not comfort.is_known:
+        return recs
+    below = info.get("below_share") or 0
+    above = info.get("above_share") or 0
+    median = info.get("median_rh")
+
+    mould = profile.mould_risk_hours
+    safe = profile.min_safe_temperature
+    lowest = info.get("lowest_room_temperature")
+    too_cold = (
+        safe.is_known and safe.value is not None and lowest is not None and lowest < safe.value - 0.5
+    )
+    risky = mould.is_known and mould.value is not None and mould.value >= 1.0
+    # A "safe" temperature above normal comfort means the air is simply too
+    # humid: the advice is then to lower humidity, not to heat more.
+    safe_is_practical = safe.is_known and safe.value is not None and safe.value <= 21.0
+    if risky or too_cold:
+        recs.append(
+            Recommendation(
+                code="mould_risk_setback",
+                room=profile.name,
+                title="Risk of mould on cold surfaces",
+                problem=(
+                    f"The coldest surface is estimated at ≥80 % humidity for about "
+                    f"{mould.value if mould.value is not None else 0:.1f} h per cold day; the room went down to "
+                    f"{lowest if lowest is not None else '?'} °C."
+                ),
+                evidence={
+                    "mould_risk_hours": mould.as_dict(),
+                    "min_safe_temperature": safe.as_dict(),
+                    "lowest_room_temperature": lowest,
+                    "median_rh": median,
+                    "surface_factor": info.get("surface_factor"),
+                },
+                possible_cause=(
+                    "When a room cools down the moisture stays in the air, so humidity rises, "
+                    "especially against cold window frames and outer-wall corners."
+                ),
+                suggestion=(
+                    f"Do not let this room cool below about {safe.value:.0f} °C, or ventilate more "
+                    "while it is cooler (keep a grille open, run the extractor). Dry laundry elsewhere."
+                    if safe_is_practical
+                    else "Lower the humidity: ventilate more, especially while the room is cooler, "
+                    "and keep humidity below 60 %."
+                ),
+                energy_saving=_no_saving("Health advice; a higher minimum costs a little energy"),
+                financial_saving=_no_money("Health advice"),
+                confidence=Confidence.LOW if mould.confidence == Confidence.LOW else Confidence.MEDIUM,
+                comfort_impact="positive: healthier indoor air; prevents mould",
+                params={
+                    "hours": mould.value if mould.value is not None else 0,
+                    "lowest": lowest,
+                    "safe": round(safe.value) if safe_is_practical and safe.value is not None else None,
+                },
+            )
+        )
+    if above >= 30:
+        recs.append(
+            Recommendation(
+                code="humidity_high",
+                room=profile.name,
+                title="Humid air",
+                problem=f"Humidity was above 60 % for {above:.0f} % of the time (median {median} %).",
+                evidence={"above_share": above, "median_rh": median},
+                possible_cause="Too little ventilation, showering or cooking without extraction, laundry drying indoors.",
+                suggestion=(
+                    "Ventilate more (grilles open, extractor on a higher setting after showering or "
+                    "cooking) and dry laundry outside or in a tumble dryer. Have a ventilation system "
+                    "that does not keep up checked by an installer."
+                ),
+                energy_saving=_no_saving("Health advice"),
+                financial_saving=_no_money("Health advice"),
+                confidence=comfort.confidence,
+                comfort_impact="positive: less stuffy, fewer dust mites, less mould risk",
+                params={"share": round(above), "median": median},
+            )
+        )
+    elif below >= 50:
+        recs.append(
+            Recommendation(
+                code="humidity_low",
+                room=profile.name,
+                title="Dry air",
+                problem=f"Humidity was below 40 % for {below:.0f} % of the time (median {median} %).",
+                evidence={"below_share": below, "median_rh": median},
+                possible_cause=(
+                    "Cold outdoor air holds little moisture; heated indoors it becomes dry. "
+                    "Heavy ventilation makes this worse."
+                ),
+                suggestion=(
+                    "Do not ventilate more than needed (a lower ventilation setting when nobody is "
+                    "in the room). Plants help a little. Only consider a humidifier if the air is "
+                    "very dry for long periods, and keep it clean."
+                ),
+                energy_saving=_no_saving("Comfort advice"),
+                financial_saving=_no_money("Comfort advice"),
+                confidence=comfort.confidence,
+                comfort_impact="positive: fewer dry eyes and throat; dry air feels slightly cooler",
+                params={"share": round(below), "median": median},
+            )
+        )
     return recs
 
 

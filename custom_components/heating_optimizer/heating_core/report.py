@@ -39,7 +39,7 @@ def to_csv(result: HomeResult) -> dict[str, str]:
             rows.append({"scope": room["name"], "metric": key, **val})
     files["values.csv"] = table(rows, value_fields)
 
-    seg_fields = ["room", "kind", "start", "end", "setpoint", "start_temp", "end_temp", "rate", "reached", "reliable", "overshoot", "tau_h", "equilibrium", "r_squared", "outdoor_mean", "notes"]
+    seg_fields = ["room", "kind", "start", "end", "setpoint", "start_temp", "end_temp", "rate", "reached", "reliable", "overshoot", "tau_h", "equilibrium", "r_squared", "outdoor_mean", "ventilation_level", "notes"]
     seg_rows: list[dict[str, Any]] = []
     for room in home["rooms"]:
         for s in room["heating_segments"]:

@@ -25,7 +25,7 @@ async def test_panel_and_websocket(hass: HomeAssistant, hass_ws_client, freezer)
 
     panels = hass.data[frontend.DATA_PANELS]
     assert PANEL_URL in panels
-    assert panels[PANEL_URL].sidebar_title == "Verwarming"
+    assert panels[PANEL_URL].sidebar_title == "Heating Optimizer"
 
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": "heating_optimizer/result"})

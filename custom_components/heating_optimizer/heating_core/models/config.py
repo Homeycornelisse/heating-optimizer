@@ -70,6 +70,10 @@ class RoomConfig:
     energy: str | None = None
     flow_temperature: str | None = None
     return_temperature: str | None = None
+    #: none | natural | mechanical_exhaust | balanced_hr | unknown
+    ventilation_type: str | None = None
+    #: Entity showing the ventilation level (fan, select, number, sensor...).
+    ventilation: str | None = None
 
 
 @dataclass(slots=True)

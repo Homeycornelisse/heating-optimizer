@@ -9,8 +9,8 @@
 
 const I18N = {
   nl: {
-    title: "Verwarming",
-    subtitle: "Heating Optimizer",
+    title: "Heating Optimizer",
+    subtitle: "",
     refresh: "Analyse nu uitvoeren",
     refreshing: "Analyse loopt…",
     lastAnalysis: "Laatste analyse",
@@ -20,6 +20,7 @@ const I18N = {
     loadError: "Kon de gegevens niet laden",
     overview: "Overzicht",
     advice: "Adviezen",
+    adviceOne: "advies",
     noAdvice: "Geen adviezen. Er is niets gevonden dat aandacht nodig heeft, of er is nog te weinig data.",
     rooms: "Ruimtes",
     noRooms: "Nog geen ruimtes. Voeg ze toe via Instellingen → Apparaten en diensten → Heating Optimizer → Ruimte toevoegen.",
@@ -35,10 +36,11 @@ const I18N = {
     saving: "Geschatte besparing",
     notQuantified: "niet in euro's te onderbouwen met de huidige metingen",
     confidence: "Betrouwbaarheid",
+    certainty: "zekerheid",
     unknown: "Onbekend",
     why: "Waarom onbekend?",
     whatIsThis: "Wat betekent dit?",
-    chart: "Temperatuur afgelopen 48 uur",
+    chart: "Temperatuurverloop",
     chartRoom: "Kamer",
     chartSetpoint: "Doeltemperatuur",
     chartOutdoor: "Buiten",
@@ -55,10 +57,28 @@ const I18N = {
     heatingNow: "Verwarmt nu",
     notHeating: "Verwarmt niet",
     roomQuality: "Datakwaliteit ruimte",
+    current: "Nu",
+    target: "Ingesteld",
+    off: "uit",
+    status: "Status",
+    ventilation: "Ventilatie",
+    ventLevel: "stand",
+    days7: "7 dagen",
+    hoursShort: "uur",
+    earlier: "Eerder",
+    later: "Later",
+    scroll: "Verschuif de periode",
+    chartHint: "Beweeg of tik op de grafiek voor details. Sleep, gebruik de schuifbalk of de pijltjes om door de tijd te scrollen.",
+    chartDemand: "Warmtevraag",
+    humidity: "Luchtvochtigheid",
+    dry: "droog",
+    humid: "vochtig",
+    healthy: "gezond",
+    dewPoint: "dauwpunt",
   },
   en: {
-    title: "Heating",
-    subtitle: "Heating Optimizer",
+    title: "Heating Optimizer",
+    subtitle: "",
     refresh: "Run analysis now",
     refreshing: "Analysis running…",
     lastAnalysis: "Last analysis",
@@ -68,6 +88,7 @@ const I18N = {
     loadError: "Could not load data",
     overview: "Overview",
     advice: "Recommendations",
+    adviceOne: "recommendation",
     noAdvice: "No recommendations. Nothing needs attention, or there is not enough data yet.",
     rooms: "Rooms",
     noRooms: "No rooms yet. Add them via Settings → Devices & services → Heating Optimizer → Add room.",
@@ -83,10 +104,11 @@ const I18N = {
     saving: "Estimated saving",
     notQuantified: "cannot be expressed in money with the current measurements",
     confidence: "Confidence",
+    certainty: "certainty",
     unknown: "Unknown",
     why: "Why unknown?",
     whatIsThis: "What does this mean?",
-    chart: "Temperature, last 48 hours",
+    chart: "Temperature history",
     chartRoom: "Room",
     chartSetpoint: "Setpoint",
     chartOutdoor: "Outdoor",
@@ -103,7 +125,30 @@ const I18N = {
     heatingNow: "Heating now",
     notHeating: "Not heating",
     roomQuality: "Room data quality",
+    current: "Now",
+    target: "Setpoint",
+    off: "off",
+    status: "Status",
+    ventilation: "Ventilation",
+    ventLevel: "level",
+    days7: "7 days",
+    hoursShort: "h",
+    earlier: "Earlier",
+    later: "Later",
+    scroll: "Move the period",
+    chartHint: "Hover or tap the chart for details. Drag, use the slider or the arrows to scroll through time.",
+    chartDemand: "Heat demand",
+    humidity: "Humidity",
+    dry: "dry",
+    humid: "humid",
+    healthy: "healthy",
+    dewPoint: "dew point",
   },
+};
+
+const VENT_TYPES = {
+  nl: { none: "Geen", natural: "Natuurlijk (A)", mechanical_supply: "Mechanische toevoer (B)", mechanical_exhaust: "Mechanische afzuiging (C)", balanced_hr: "Gebalanceerd met WTW (D)", hybrid: "Mechanisch en natuurlijk" },
+  en: { none: "None", natural: "Natural (A)", mechanical_supply: "Mechanical supply (B)", mechanical_exhaust: "Mechanical exhaust (C)", balanced_hr: "Balanced with heat recovery (D)", hybrid: "Mechanical and natural" },
 };
 
 const PROVENANCE = {
@@ -141,6 +186,10 @@ const METRICS = {
     window_open_heating_minutes: ["Verwarmen met open raam", "Minuten waarin de kamer warmte vroeg terwijl een raam of deur openstond."],
     indoor_outdoor_slope: ["Gevoeligheid voor buitentemperatuur", "Hoeveel graden de kamer meebeweegt per graad verandering buiten. Dicht bij 0: de thermostaat houdt het goed vast."],
     heat_loss_coefficient: ["Warmteverlies ruimte", "Watt per graad temperatuurverschil. Alleen te meten als deze ruimte elektrisch verwarmd wordt met een vermogensmeter."],
+    humidity_comfort: ["Tijd met gezonde luchtvochtigheid", "Hoeveel procent van de tijd de luchtvochtigheid tussen 40 en 60 % lag. Daaronder is de lucht droog (droge ogen en keel, voelt kouder), daarboven vochtig (benauwd, huisstofmijt, schimmel)."],
+    mould_risk_hours: ["Schimmelrisico op koude plekken", "Hoeveel uur per koude dag het koudste oppervlak, zoals een raamkozijn of de hoek van een buitenmuur, naar schatting boven 80 % luchtvochtigheid komt. Blijft dat langer zo, dan kan schimmel groeien. 0 is ideaal. De oppervlaktetemperatuur wordt geschat uit binnen- en buitentemperatuur en het isolatieniveau van je woning."],
+    min_safe_temperature: ["Laagste veilige kamertemperatuur", "Hoe ver je deze kamer kunt laten afkoelen zonder schimmelrisico op koude plekken, bij het gebruikelijke vocht in deze kamer en een koude nacht. Lager besparen kan, maar ventileer dan meer."],
+    ventilation_effect: ["Effect ventilatie op warmteverlies", "Hoeveel sneller de kamer warmte verliest als de ventilatie hoog staat dan als hij laag staat, gecorrigeerd voor de buitentemperatuur. +30 % betekent: bij hoge ventilatie koelt de kamer 30 % sneller af. Deuren, zon en andere kamers spelen ook mee, daarom is de zekerheid nooit hoog."],
   },
   en: {
     gas_today: ["Gas today", "Total gas use since midnight according to your gas meter, including hot water and cooking."],
@@ -166,6 +215,10 @@ const METRICS = {
     window_open_heating_minutes: ["Heating with window open", "Minutes the room requested heat while a window or door was open."],
     indoor_outdoor_slope: ["Sensitivity to outdoor temperature", "How many degrees the room follows per degree change outside."],
     heat_loss_coefficient: ["Room heat loss", "Watts per degree difference. Only measurable for rooms heated electrically with a power meter."],
+    humidity_comfort: ["Time with healthy humidity", "Share of time humidity was between 40 and 60 %. Below is dry (dry eyes and throat, feels colder), above is humid (stuffy, dust mites, mould)."],
+    mould_risk_hours: ["Mould risk on cold surfaces", "Hours per cold day the coldest surface (window frame, outer-wall corner) is estimated above 80 % humidity. If that lasts, mould can grow. 0 is ideal. Surface temperature is estimated from indoor and outdoor temperature and your insulation level."],
+    min_safe_temperature: ["Lowest safe room temperature", "How far this room can cool without mould risk on cold surfaces, with its usual moisture on a cold night. Going lower is possible if you ventilate more."],
+    ventilation_effect: ["Ventilation effect on heat loss", "How much faster the room loses heat with high ventilation than with low ventilation, corrected for outdoor temperature. Doors, sun and other rooms also play a role, so certainty is never high."],
   },
 };
 
@@ -175,6 +228,10 @@ const UNKNOWN_HELP = {
     heat_loss_coefficient: "Bij cv-verwarming is niet te meten hoeveel warmte deze ene kamer krijgt: de gasmeter meet het hele huis. Alleen bij elektrische verwarming met een vermogensmeter in deze ruimte kan dit worden berekend.",
     season_cost: "Hiervoor is het warmteverlies van de woning nodig (gemeten of zelf ingevuld).",
     savings_potential: "Geen van de huidige adviezen heeft een besparing die met je metingen in euro's te onderbouwen is. Liever geen getal dan een verzonnen getal.",
+    humidity_comfort: "Kies bij deze ruimte een luchtvochtigheidssensor, of een thermostaat die luchtvochtigheid meet (Tado doet dat). Er is minstens 24 uur data nodig.",
+    mould_risk_hours: "Hiervoor zijn luchtvochtigheid, een buitentemperatuursensor en minstens een dag koud weer nodig.",
+    min_safe_temperature: "Hiervoor zijn luchtvochtigheid, een buitentemperatuursensor en minstens een dag koud weer nodig.",
+    ventilation_effect: "Kies bij deze ruimte (Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren) een entiteit die de ventilatiestand laat zien. Daarna zijn afkoelperiodes nodig met zowel lage als hoge ventilatie.",
     heating_rate: "Er is nog geen betrouwbare opwarmperiode gevonden. Periodes waarin de sensor onwaarschijnlijk snel stijgt (bijvoorbeeld een sensor op de radiator) tellen bewust niet mee.",
   },
   en: {
@@ -213,6 +270,18 @@ const NOTES_NL = [
   [/^Provided by the user/, "Door jou ingevuld; wordt vervangen door de gemeten waarde zodra er genoeg data is."],
   [/^1R1C model, mean R² ([\d.]+)/, "Eenvoudig thermisch model, gemiddelde fit R² $1."],
   [/^Equilibrium temperature without own heating minus outdoor temperature.*/, "Evenwichtstemperatuur zonder eigen verwarming min de buitentemperatuur."],
+  [/^Share of time with humidity between (\d+) and (\d+) %/, "Deel van de tijd met luchtvochtigheid tussen $1 en $2 %."],
+  [/^Hours per day the coldest surface is estimated at ≥(\d+) % humidity \(surface factor f=([\d.]+).*/, "Uren per dag dat het koudste oppervlak naar schatting ≥$1 % vochtig is (oppervlaktefactor f=$2, uit het isolatieniveau)."],
+  [/^Lowest room temperature that keeps the coldest surface below (\d+) % humidity on a cold night \(([-\d.]+) °C outside\) with typical moisture \(dew point ([-\d.]+) °C\), f=([\d.]+)\. Above normal comfort/, "Laagste kamertemperatuur waarbij het koudste oppervlak onder $1 % vochtigheid blijft, op een koude nacht ($2 °C buiten) met het gebruikelijke vocht (dauwpunt $3 °C), f=$4. Dat is warmer dan normaal comfort: de lucht is te vochtig om dit met stoken op te lossen, verlaag liever de luchtvochtigheid."],
+  [/^Lowest room temperature that keeps the coldest surface below (\d+) % humidity on a cold night \(([-\d.]+) °C outside\) with typical moisture \(dew point ([-\d.]+) °C\), f=([\d.]+)/, "Laagste kamertemperatuur waarbij het koudste oppervlak onder $1 % vochtigheid blijft, op een koude nacht ($2 °C buiten) met het gebruikelijke vocht (dauwpunt $3 °C), f=$4."],
+  [/^No humidity sensor for this room/, "Geen luchtvochtigheidsmeting voor deze ruimte."],
+  [/^Needs at least 24 h of humidity data/, "Vereist minstens 24 uur luchtvochtigheidsdata."],
+  [/^Needs an outdoor sensor and at least 24 h of cold weather/, "Vereist een buitentemperatuursensor en minstens 24 uur koud weer."],
+  [/^Choose a ventilation entity for this room/, "Kies een entiteit voor de ventilatiestand van deze ruimte."],
+  [/^No ventilation entity configured/, "Geen ventilatie-entiteit ingesteld."],
+  [/^Ventilation level did not change/, "De ventilatiestand veranderde niet in de geanalyseerde periode."],
+  [/^Needs cooling periods with both low and high ventilation \(found (\d+) low, (\d+) high\)/, "Vereist afkoelperiodes met zowel lage als hoge ventilatie (nu $1 laag, $2 hoog)."],
+  [/^Heat-loss rate with high vs low ventilation.*\((\d+) high, (\d+) low periods\)/, "Warmteverlies bij hoge versus lage ventilatie, gecorrigeerd voor buitentemperatuur ($1 hoog, $2 laag)."],
   [/^Too few hours without heat demand/, "Te weinig uren zonder warmtevraag om warm water en koken te scheiden."],
 ];
 
@@ -238,20 +307,24 @@ const GLOSSARY = {
   nl: [
     ["°C bij verschillen", "Waar een verschil tussen twee temperaturen staat (stabiliteit, doorschieting, afwijking), betekent bijvoorbeeld 0,3 °C: drie tiende graad verschil. In oudere versies stond hier K (kelvin); een verschil van 1 K is precies 1 °C."],
     ["Gemeten, berekend, geschat, opgegeven", "Gemeten komt rechtstreeks van een meter. Berekend is rechtstreeks afgeleid van metingen. Geschat hangt af van een model of aanname. Opgegeven heb je zelf ingevuld."],
-    ["Betrouwbaarheid", "Hoog, middel of laag, afhankelijk van hoeveel periodes of dagen de waarde onderbouwen. Bij onvoldoende data toont Heating Optimizer bewust geen getal."],
+    ["Zekerheid ●●●", "Hoe zeker de waarde is: drie bolletjes is hoge betrouwbaarheid, twee middel, één laag. Het zegt niets over of een bedrag hoog of laag is, alleen hoeveel data de waarde onderbouwt. Bij onvoldoende data toont Heating Optimizer bewust geen getal."],
     ["Bandbreedte", "De laagste en hoogste waarde die met de data verenigbaar is. Hoe smaller, hoe zekerder."],
     ["W/K", "Watt per kelvin: hoeveel vermogen een woning of kamer verliest per graad verschil tussen binnen en buiten."],
     ["COP", "Coefficient of Performance: hoeveel kWh warmte een warmtepomp of airco maakt uit 1 kWh stroom."],
     ["Tijdconstante", "Maat voor de traagheid van een ruimte. Een kamer met een tijdconstante van 10 uur koelt langzaam af; bij 3 uur gaat het snel."],
+    ["Luchtvochtigheid en dauwpunt", "Relatieve luchtvochtigheid zegt hoeveel procent van het maximale vocht de lucht bij deze temperatuur bevat. Koelt dezelfde lucht af, dan stijgt dat percentage. Bij het dauwpunt is het 100 % en condenseert water, bijvoorbeeld op een koud raam. Vocht verandert de opwarm- of afkoelsnelheid van een kamer nauwelijks: muren en meubels bevatten veel meer warmte dan de lucht."],
+    ["Schimmelgrens 80 %", "Schimmel kan groeien als een oppervlak langere tijd 80 % luchtvochtigheid of meer heeft. Koude plekken (raamkozijnen, hoeken van buitenmuren) bereiken dat eerder dan de kamerlucht."],
   ],
   en: [
     ["°C for differences", "Where a difference between temperatures is shown (stability, overshoot, deviation), 0.3 °C means three tenths of a degree difference. Earlier versions showed K (kelvin); a difference of 1 K equals 1 °C."],
     ["Measured, calculated, estimated, user-provided", "Measured comes straight from a meter. Calculated is derived directly from measurements. Estimated depends on a model or assumption. User-provided you entered yourself."],
-    ["Confidence", "High, medium or low depending on how many periods or days support the value. With insufficient data no number is shown on purpose."],
+    ["Certainty ●●●", "How sure the value is: three dots is high confidence, two medium, one low. It says nothing about whether an amount is high or low, only how much data supports it. With insufficient data no number is shown on purpose."],
     ["Range", "Lowest and highest value consistent with the data."],
     ["W/K", "Watts per kelvin: power lost per degree difference between inside and outside."],
     ["COP", "Coefficient of Performance: kWh of heat a heat pump makes from 1 kWh of electricity."],
     ["Time constant", "How slowly a room reacts. 10 hours: cools slowly; 3 hours: cools fast."],
+    ["Humidity and dew point", "Relative humidity is the share of the maximum moisture air can hold at its temperature. When the same air cools, the percentage rises; at the dew point it reaches 100 % and water condenses, e.g. on a cold window. Humidity barely changes how fast a room heats or cools: walls and furniture hold far more heat than the air."],
+    ["Mould threshold 80 %", "Mould can grow when a surface stays at 80 % humidity or more for long. Cold spots (window frames, outer-wall corners) get there sooner than the room air."],
   ],
 };
 
@@ -262,7 +335,8 @@ const HOME_ORDER = [
 const ROOM_ORDER = [
   "heating_rate", "cooling_rate", "heatup_time", "recovery_minutes_per_degree", "time_constant",
   "equilibrium_offset", "stability", "setpoint_deviation", "overshoot", "heating_hours_per_day",
-  "window_open_heating_minutes", "indoor_outdoor_slope", "heat_loss_coefficient",
+  "window_open_heating_minutes", "indoor_outdoor_slope", "heat_loss_coefficient", "ventilation_effect",
+  "humidity_comfort", "mould_risk_hours", "min_safe_temperature",
 ];
 
 function esc(value) {
@@ -290,6 +364,9 @@ class HeatingOptimizerPanel extends HTMLElement {
       this._load();
     } else {
       this._updateMenuButton();
+      // live room header (current/target temperature, heating, ventilation)
+      clearTimeout(this._liveTimer);
+      this._liveTimer = setTimeout(() => this._updateLive(), 500);
     }
   }
 
@@ -375,7 +452,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     if (unit === "min" && val >= 90) return this._lang === "nl" ? `${this._fmtNumber(val / 60, 1)} uur` : `${this._fmtNumber(val / 60, 1)} h`;
     const shown = unit === "K" ? "°C" : unit;
-    const digits = ["m³"].includes(unit) ? 3 : ["min", "W/K", "min/°C"].includes(unit) ? 0 : Math.abs(val) < 10 ? 2 : 1;
+    const digits = ["m³"].includes(unit) ? 3 : ["min", "W/K", "min/°C", "%"].includes(unit) ? 0 : Math.abs(val) < 10 ? 2 : 1;
     const display = {
       "h/d": this._lang === "nl" ? "uur per dag" : "h/day",
       "°C/h": this._lang === "nl" ? "°C per uur" : "°C/h",
@@ -396,14 +473,29 @@ class HeatingOptimizerPanel extends HTMLElement {
         }
         return part;
       })
-      .join(" ");
+      .join(" ")
+      .replace(/(\d)\.(\d)/g, "$1,$2");
+  }
+
+  /* How sure we are, shown as 1-3 dots. Deliberately no "low/high" word next
+     to a number: "estimated · low" next to a cost reads as "low cost". */
+  _certainty(level) {
+    const n = { high: 3, medium: 2, low: 1 }[level] ?? 0;
+    const c = CONFIDENCE[this._lang][level] || level;
+    const dots = [1, 2, 3].map((i) => `<i class="dot ${i <= n ? `on ${esc(level)}` : ""}"></i>`).join("");
+    return `<span class="cert" title="${esc(this._t("confidence"))}: ${esc(c)}">${esc(this._t("certainty"))} ${dots}</span>`;
   }
 
   _badge(v) {
     if (!v) return "";
     const p = PROVENANCE[this._lang][v.provenance] || v.provenance;
-    const c = CONFIDENCE[this._lang][v.confidence] || v.confidence;
-    return `<span class="badge ${esc(v.confidence)}" title="${esc(this._t("confidence"))}: ${esc(c)}">${esc(p)} · ${esc(c)}</span>`;
+    return `<span class="tags"><span class="prov">${esc(p)}</span>${this._certainty(v.confidence)}</span>`;
+  }
+
+  _samplesText(key, n) {
+    const hoursKeys = ["humidity_comfort", "mould_risk_hours"];
+    if (hoursKeys.includes(key)) return `${this._t("samples")} ${n} ${this._lang === "nl" ? "uur data" : "hours of data"}`;
+    return `${this._t("samples")} ${n} ${this._t("periods")}`;
   }
 
   _metricRow(key, v, currency) {
@@ -414,7 +506,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (known && v.low !== null && v.high !== null && v.low !== undefined && v.low !== v.high) {
       extra.push(`${this._t("range")}: ${esc(this._fmtValue(key, { ...v, value: v.low }, currency))} – ${esc(this._fmtValue(key, { ...v, value: v.high }, currency))}`);
     }
-    if (known && v.samples) extra.push(`${this._t("samples")} ${v.samples} ${this._t("periods")}`);
+    if (known && v.samples) extra.push(this._samplesText(key, v.samples));
     const why = !known ? (UNKNOWN_HELP[this._lang][key] || UNKNOWN_HELP.en[key] || "") : "";
     return `
       <details class="metric">
@@ -436,17 +528,17 @@ class HeatingOptimizerPanel extends HTMLElement {
     const sav = rec.financial_saving?.value != null
       ? this._fmtValue("savings", rec.financial_saving, currency)
       : this._t("notQuantified");
-    const conf = CONFIDENCE[this._lang][rec.confidence] || rec.confidence;
     return `
-      <div class="advice">
-        <div class="ahead">
+      <details class="advice">
+        <summary class="ahead">
           <ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>
           <div>
             <div class="atitle">${esc(rec.title)}</div>
             ${rec.room ? `<div class="muted">${esc(this._t("room"))}: ${esc(rec.room)}</div>` : ""}
           </div>
-          <span class="badge ${esc(rec.confidence)}">${esc(this._t("confidence"))}: ${esc(conf)}</span>
-        </div>
+          ${this._certainty(rec.confidence)}
+          <span class="chev">▾</span>
+        </summary>
         <dl>
           <dt>${esc(this._t("problem"))}</dt><dd>${esc(rec.problem)}</dd>
           <dt>${esc(this._t("cause"))}</dt><dd>${esc(rec.cause)}</dd>
@@ -456,7 +548,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         </dl>
         ${rec.requires_installer ? `<div class="warn"><ha-icon icon="mdi:account-hard-hat"></ha-icon> ${esc(this._t("installer"))}</div>` : ""}
         <details class="evidence"><summary>${esc(this._t("evidence"))}</summary><pre>${esc(JSON.stringify(rec.evidence, null, 2))}</pre></details>
-      </div>`;
+      </details>`;
   }
 
   _issueList(issues) {
@@ -471,27 +563,85 @@ class HeatingOptimizerPanel extends HTMLElement {
       .join("")}</ul>`;
   }
 
+  _roomState(room) {
+    const st = (id) => (id ? this._hass.states[id] : null);
+    const climate = st(room.sources.climate);
+    const tempSensor = st(room.sources.temperature);
+    let now = tempSensor ? parseFloat(tempSensor.state) : NaN;
+    if (!Number.isFinite(now)) now = parseFloat(climate?.attributes?.current_temperature);
+    let target = null;
+    let off = false;
+    if (climate) {
+      off = climate.state === "off";
+      target = off ? null : parseFloat(climate.attributes.temperature);
+    }
+    let heating = null;
+    const demand = st(room.sources.heat_demand);
+    if (demand && !["unavailable", "unknown"].includes(demand.state)) {
+      heating = Number(demand.state) > 0 || demand.state === "on";
+    } else if (climate?.attributes?.hvac_action) {
+      heating = ["heating", "preheating"].includes(climate.attributes.hvac_action);
+    }
+    const vent = st(room.sources.ventilation);
+    const humSensor = st(room.sources.humidity);
+    let rh = humSensor ? parseFloat(humSensor.state) : NaN;
+    if (!Number.isFinite(rh)) rh = parseFloat(climate?.attributes?.current_humidity);
+    return { now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, vent, rh: Number.isFinite(rh) ? rh : null };
+  }
+
+  _dew(t, rh) {
+    const es = 6.112 * Math.exp((17.62 * t) / (243.12 + t));
+    const g = Math.log((Math.max(rh, 0.1) / 100) * es / 6.112);
+    return (243.12 * g) / (17.62 - g);
+  }
+
+  _liveHtml(room) {
+    const s = this._roomState(room);
+    const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
+    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? (VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] : null;
+    const ventState = s.vent && !["unavailable", "unknown"].includes(s.vent.state)
+      ? (s.vent.attributes?.percentage != null && s.vent.state === "on" ? `${s.vent.attributes.percentage} %` : this._hass.formatEntityState ? this._hass.formatEntityState(s.vent) : s.vent.state)
+      : null;
+    return `
+      <div class="stat"><div class="slabel">${esc(this._t("current"))}</div><div class="svalue">${esc(deg(s.now))}</div></div>
+      <div class="stat"><div class="slabel">${esc(this._t("target"))}</div><div class="svalue">${s.off ? esc(this._t("off")) : esc(deg(s.target))}</div></div>
+      <div class="stat ${s.heating ? "heating" : ""}"><div class="slabel">${esc(this._t("status"))}</div>
+        <div class="svalue"><ha-icon icon="${s.heating ? "mdi:radiator" : "mdi:radiator-off"}"></ha-icon> ${esc(s.heating === null ? "–" : s.heating ? this._t("heatingNow") : this._t("notHeating"))}</div></div>
+      ${s.rh != null ? `<div class="stat ${s.rh < 40 || s.rh > 60 ? "hum-warn" : ""}"><div class="slabel">${esc(this._t("humidity"))}</div><div class="svalue">${esc(this._fmtNumber(s.rh, 0))} %</div><div class="slabel">${esc(s.rh < 40 ? this._t("dry") : s.rh > 60 ? this._t("humid") : this._t("healthy"))}${s.now != null ? ` · ${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C` : ""}</div></div>` : ""}
+      ${ventType || ventState ? `<div class="stat"><div class="slabel">${esc(this._t("ventilation"))}</div><div class="svalue small">${esc(ventType || "")}${ventState ? `<br>${esc(this._t("ventLevel"))}: ${esc(ventState)}` : ""}</div></div>` : ""}`;
+  }
+
+  _updateLive() {
+    if (!this.shadowRoot || !this._data) return;
+    const entry = this._data.entries?.[0];
+    if (!entry) return;
+    for (const room of entry.rooms) {
+      const el = this.shadowRoot.getElementById(`live-${room.room_id}`);
+      if (el) {
+        const html = this._liveHtml(room);
+        if (el._last !== html) {
+          el.innerHTML = html;
+          el._last = html;
+        }
+      }
+    }
+  }
+
   _roomCard(room, currency) {
     const p = room.profile;
     const open = this._openRooms.has(room.room_id);
-    const demandEntity = room.sources.heat_demand || room.sources.climate;
-    let heating = null;
-    if (demandEntity && this._hass.states[demandEntity]) {
-      const st = this._hass.states[demandEntity];
-      heating = room.sources.heat_demand ? Number(st.state) > 0 || st.state === "on" : st.attributes.hvac_action === "heating";
-    }
-    const climate = room.sources.climate ? this._hass.states[room.sources.climate] : null;
-    const tempNow = climate?.attributes?.current_temperature;
-    const target = climate?.state === "off" ? null : climate?.attributes?.temperature;
+    const s = this._roomState(room);
     const issues = p ? p.issues.filter((i) => i.severity !== "info") : [];
     return `
       <details class="room card" data-room="${esc(room.room_id)}" ${open ? "open" : ""}>
         <summary class="rhead">
-          <ha-icon icon="mdi:door"></ha-icon>
-          <span class="rname">${esc(room.name)}</span>
-          ${tempNow != null ? `<span class="now">${esc(this._fmtNumber(tempNow, 1))} °C${target != null ? ` → ${esc(this._fmtNumber(target, 1))} °C` : ""}</span>` : ""}
-          ${heating === null ? "" : `<span class="chip ${heating ? "on" : ""}">${esc(heating ? this._t("heatingNow") : this._t("notHeating"))}</span>`}
-          ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(this._t("advice").toLowerCase())}</span>` : ""}
+          <div class="rtitle">
+            <ha-icon icon="mdi:door"></ha-icon>
+            <span class="rname">${esc(room.name)}</span>
+            ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(room.recommendations.length === 1 ? this._t("adviceOne") : this._t("advice").toLowerCase())}</span>` : ""}
+            <span class="chev">▾</span>
+          </div>
+          <div class="live" id="live-${esc(room.room_id)}">${this._liveHtml(room)}</div>
         </summary>
         <div class="rbody">
           <div class="chartbox" id="chart-${esc(room.room_id)}">${open ? this._chartHtml(room) : ""}</div>
@@ -503,6 +653,8 @@ class HeatingOptimizerPanel extends HTMLElement {
       </details>`;
   }
 
+  /* ------------------------------------------------------------------ chart */
+
   _chartHtml(room) {
     const c = this._charts[room.room_id];
     if (!c) {
@@ -510,17 +662,54 @@ class HeatingOptimizerPanel extends HTMLElement {
       return `<p class="muted">${esc(this._t("loading"))}</p>`;
     }
     if (c.error || !c.series.room.length) return `<p class="muted">${esc(c.error || this._t("chartNoData"))}</p>`;
-    return this._svg(room, c);
+    const zoom = [24, 48, 168]
+      .map((h) => `<button class="zbtn ${c.view === h ? "act" : ""}" data-zoom="${h}">${esc(h === 168 ? this._t("days7") : `${h} ${this._t("hoursShort")}`)}</button>`)
+      .join("");
+    return `
+      <div class="chartbar">
+        <span class="charttitle">${esc(this._t("chart"))}</span>
+        <span class="zooms">${zoom}</span>
+      </div>
+      <div class="chartwrap">
+        <div class="svgbox">${this._svg(room, c)}</div>
+        <div class="tip" hidden></div>
+      </div>
+      <div class="pan">
+        <button class="pbtn" data-pan="-1" aria-label="${esc(this._t("earlier"))}">◀</button>
+        <input type="range" min="0" max="1000" step="1" value="${Math.round(this._sliderPos(c) * 1000)}" aria-label="${esc(this._t("scroll"))}">
+        <button class="pbtn" data-pan="1" aria-label="${esc(this._t("later"))}">▶</button>
+      </div>
+      <div class="muted hint">${esc(this._t("chartHint"))}</div>
+      <div class="legend">
+        <span><i class="lg roomline"></i>${esc(this._t("chartRoom"))}</span>
+        <span><i class="lg setpoint"></i>${esc(this._t("chartSetpoint"))}</span>
+        <span><i class="lg outdoor"></i>${esc(this._t("chartOutdoor"))}</span>
+        <span><i class="lg heatbar"></i>${esc(this._t("chartDemand"))}</span>
+        <span><i class="lg heat"></i>${esc(this._t("chartHeating"))}</span>
+        <span><i class="lg bad"></i>${esc(this._t("chartUnreliable"))}</span>
+        <span><i class="lg cool"></i>${esc(this._t("chartCooling"))}</span>
+      </div>`;
+  }
+
+  _sliderPos(c) {
+    const span = c.view * 3600e3;
+    const range = c.dataEnd - c.dataStart - span;
+    return range <= 0 ? 1 : Math.min(1, Math.max(0, (c.viewEnd - span - c.dataStart) / range));
+  }
+
+  _clampView(c) {
+    const span = c.view * 3600e3;
+    c.viewEnd = Math.min(c.dataEnd, Math.max(c.dataStart + span, c.viewEnd));
   }
 
   async _loadChart(room) {
     if (this._charts[room.room_id] !== undefined) return;
     this._charts[room.room_id] = null;
     const end = new Date();
-    const start = new Date(end.getTime() - 48 * 3600 * 1000);
+    const start = new Date(end.getTime() - 7 * 24 * 3600e3);
     const outdoor = this._data?.entries?.[0]?.settings?.outdoor_temperature;
-    const ids = [room.sources.temperature, room.sources.climate, outdoor].filter(Boolean);
-    const series = { room: [], setpoint: [], outdoor: [] };
+    const ids = [room.sources.temperature, room.sources.climate, room.sources.heat_demand, room.sources.humidity, outdoor].filter(Boolean);
+    const series = { room: [], setpoint: [], outdoor: [], heating: [], humidity: [] };
     try {
       const res = await this._hass.callWS({
         type: "history/history_during_period",
@@ -539,83 +728,234 @@ class HeatingOptimizerPanel extends HTMLElement {
           return { t, s: r.s ?? r.state, a: attrs };
         });
       };
-      if (room.sources.temperature) {
-        for (const r of rows(room.sources.temperature)) series.room.push([r.t, parseFloat(r.s)]);
-      }
+      const num = (v) => (v === null || v === undefined || v === "" ? NaN : parseFloat(v));
+      if (room.sources.temperature) for (const r of rows(room.sources.temperature)) series.room.push([r.t, num(r.s)]);
       if (room.sources.climate) {
         for (const r of rows(room.sources.climate)) {
-          if (!room.sources.temperature) series.room.push([r.t, parseFloat(r.a.current_temperature)]);
-          series.setpoint.push([r.t, r.s === "off" ? NaN : parseFloat(r.a.temperature)]);
+          if (!room.sources.temperature) series.room.push([r.t, num(r.a.current_temperature)]);
+          if (!room.sources.humidity && r.a.current_humidity != null) series.humidity.push([r.t, num(r.a.current_humidity)]);
+          series.setpoint.push([r.t, r.s === "off" ? NaN : num(r.a.temperature)]);
+          if (!room.sources.heat_demand) series.heating.push([r.t, r.a.hvac_action === "heating" || r.a.hvac_action === "preheating" ? 1 : 0]);
         }
       }
-      if (outdoor) for (const r of rows(outdoor)) series.outdoor.push([r.t, parseFloat(r.s)]);
-      const box0 = this.shadowRoot.getElementById(`chart-${room.room_id}`);
-      this._charts[room.room_id] = { start: start.getTime(), end: end.getTime(), series, width: box0?.clientWidth };
+      if (room.sources.heat_demand) {
+        for (const r of rows(room.sources.heat_demand)) series.heating.push([r.t, r.s === "on" || num(r.s) > 0 ? 1 : 0]);
+      }
+      if (outdoor) for (const r of rows(outdoor)) series.outdoor.push([r.t, num(r.s)]);
+      if (room.sources.humidity) for (const r of rows(room.sources.humidity)) series.humidity.push([r.t, num(r.s)]);
+      for (const k of Object.keys(series)) series[k].sort((a, b) => a[0] - b[0]);
+      const first = Math.min(...Object.values(series).filter((s) => s.length).map((s) => s[0][0]), end.getTime());
+      this._charts[room.room_id] = {
+        dataStart: Math.max(start.getTime(), first),
+        dataEnd: end.getTime(),
+        view: 48,
+        viewEnd: end.getTime(),
+        series,
+      };
     } catch (err) {
       this._charts[room.room_id] = { error: `${this._t("loadError")}: ${err?.message || err}`, series: { room: [] } };
     }
     const box = this.shadowRoot.getElementById(`chart-${room.room_id}`);
-    if (box) box.innerHTML = this._chartHtml(room);
+    if (box) {
+      box.innerHTML = this._chartHtml(room);
+      this._bindChart(room);
+    }
+  }
+
+  _at(series, t) {
+    let lo = 0, hi = series.length - 1, idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (series[mid][0] <= t) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return idx < 0 ? NaN : series[idx][1];
+  }
+
+  _geom(c, box) {
+    const W = Math.max(300, Math.round(box?.clientWidth || c.width || 800));
+    c.width = W;
+    const H = 250, L = 34, R = 8, T = 10, B = 40;
+    const vs = c.viewEnd - c.view * 3600e3, ve = c.viewEnd;
+    return { W, H, L, R, T, B, vs, ve, x: (t) => L + ((t - vs) / (ve - vs)) * (W - L - R) };
   }
 
   _svg(room, c) {
-    const W = Math.max(300, Math.round(c.width || 800)), H = 240, L = 34, R = 8, T = 10, B = 26;
-    const all = [...c.series.room, ...c.series.setpoint, ...c.series.outdoor].map((p) => p[1]).filter((v) => Number.isFinite(v));
+    const box = this.shadowRoot?.getElementById(`chart-${room.room_id}`);
+    const g = this._geom(c, box);
+    const { W, H, L, R, T, B, vs, ve, x } = g;
+    const inView = (s) => s.filter(([t, v]) => t >= vs && t <= ve && Number.isFinite(v)).map((p) => p[1]);
+    const all = [...inView(c.series.room), ...inView(c.series.setpoint), ...inView(c.series.outdoor),
+      this._at(c.series.room, vs), this._at(c.series.outdoor, vs)].filter((v) => Number.isFinite(v));
     if (!all.length) return `<p class="muted">${esc(this._t("chartNoData"))}</p>`;
     let lo = Math.floor(Math.min(...all) - 1), hi = Math.ceil(Math.max(...all) + 1);
     if (hi - lo < 4) hi = lo + 4;
-    const x = (t) => L + ((t - c.start) / (c.end - c.start)) * (W - L - R);
-    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    c.lo = lo; c.hi = hi;
+    const plotB = H - B;
+    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (plotB - T);
     const step = (pts) => {
-      let d = "";
-      let prev = null;
+      let d = "", prev = null;
+      const startV = this._at(pts, vs);
+      if (Number.isFinite(startV)) { d = `M${L},${y(startV).toFixed(1)}`; prev = startV; }
       for (const [t, v] of pts) {
-        if (t < c.start) continue;
-        if (!Number.isFinite(v)) { prev = null; continue; }
+        if (t <= vs || t > ve) continue;
+        if (!Number.isFinite(v)) { if (prev !== null) d += `H${x(t).toFixed(1)}`; prev = null; continue; }
         d += prev === null ? `M${x(t).toFixed(1)},${y(v).toFixed(1)}` : `H${x(t).toFixed(1)}V${y(v).toFixed(1)}`;
         prev = v;
       }
-      if (prev !== null) d += `H${x(c.end).toFixed(1)}`;
+      if (prev !== null) d += `H${x(ve).toFixed(1)}`;
       return d;
     };
+    const clip = (a, b) => [Math.max(a, vs), Math.min(b, ve)];
     const p = room.profile;
-    const bands = [];
+    let bands = "";
     if (p) {
-      for (const s of p.cooling_segments) bands.push([Date.parse(s.start), Date.parse(s.end), "cool"]);
-      for (const s of p.heating_segments) bands.push([Date.parse(s.start), Date.parse(s.end), s.reliable ? "heat" : "bad"]);
+      const seg = (list, cls) => list.forEach((s) => {
+        const [a, b] = clip(Date.parse(s.start), Date.parse(s.end));
+        if (b > a) bands += `<rect class="band ${cls(s)}" x="${x(a).toFixed(1)}" y="${T}" width="${Math.max(2, x(b) - x(a)).toFixed(1)}" height="${plotB - T}"></rect>`;
+      });
+      seg(p.cooling_segments, () => "cool");
+      seg(p.heating_segments, (s) => (s.reliable ? "heat" : "bad"));
     }
-    const bandSvg = bands
-      .filter(([a, b]) => b > c.start)
-      .map(([a, b, cls]) => `<rect class="band ${cls}" x="${x(Math.max(a, c.start)).toFixed(1)}" y="${T}" width="${Math.max(2, x(b) - x(Math.max(a, c.start))).toFixed(1)}" height="${H - T - B}"></rect>`)
-      .join("");
+    // heat demand strip under the plot
+    let strip = "";
+    const hs = c.series.heating;
+    for (let i = 0; i < hs.length; i++) {
+      if (hs[i][1] !== 1) continue;
+      const [a, b] = clip(hs[i][0], i + 1 < hs.length ? hs[i + 1][0] : c.dataEnd);
+      if (b > a) strip += `<rect class="demand" x="${x(a).toFixed(1)}" y="${plotB + 2}" width="${Math.max(1, x(b) - x(a)).toFixed(1)}" height="6"></rect>`;
+    }
     let grid = "";
     const stepV = hi - lo > 12 ? 4 : 2;
     for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) {
       grid += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"></line><text class="axis" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}°</text>`;
     }
-    const every = W < 520 ? 24 : 12;
-    for (let h = 0; h <= 48; h += every) {
-      const t = c.start + h * 3600 * 1000;
-      const label = new Date(t).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-      const anchor = h === 0 ? "start" : h === 48 ? "end" : "middle";
-      grid += `<text class="axis" x="${x(t)}" y="${H - 8}" text-anchor="${anchor}">${esc(label)}</text>`;
+    const spanH = c.view;
+    const every = spanH <= 24 ? (W < 520 ? 6 : 3) : spanH <= 48 ? (W < 520 ? 12 : 6) : 24;
+    const first = Math.ceil(vs / (every * 3600e3)) * every * 3600e3;
+    for (let t = first; t <= ve; t += every * 3600e3) {
+      const d = new Date(t);
+      const label = spanH > 48 || d.getHours() === 0
+        ? d.toLocaleDateString(this._lang, { weekday: "short", day: "numeric" })
+        : d.toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+      const xx = x(t);
+      const anchor = xx < L + 30 ? "start" : xx > W - R - 30 ? "end" : "middle";
+      grid += `<line class="tick" x1="${xx}" x2="${xx}" y1="${T}" y2="${plotB}"></line><text class="axis" x="${xx}" y="${H - 6}" text-anchor="${anchor}">${esc(label)}</text>`;
     }
     return `
-      <div class="charttitle">${esc(this._t("chart"))}</div>
       <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(this._t("chart"))}">
-        ${bandSvg}${grid}
+        ${bands}${grid}${strip}
         <path class="line outdoor" d="${step(c.series.outdoor)}"></path>
         <path class="line setpoint" d="${step(c.series.setpoint)}"></path>
         <path class="line roomline" d="${step(c.series.room)}"></path>
-      </svg>
-      <div class="legend">
-        <span><i class="lg roomline"></i>${esc(this._t("chartRoom"))}</span>
-        <span><i class="lg setpoint"></i>${esc(this._t("chartSetpoint"))}</span>
-        <span><i class="lg outdoor"></i>${esc(this._t("chartOutdoor"))}</span>
-        <span><i class="lg heat"></i>${esc(this._t("chartHeating"))}</span>
-        <span><i class="lg bad"></i>${esc(this._t("chartUnreliable"))}</span>
-        <span><i class="lg cool"></i>${esc(this._t("chartCooling"))}</span>
-      </div>`;
+        <line class="cursor" x1="0" x2="0" y1="${T}" y2="${plotB}" visibility="hidden"></line>
+        <rect class="hit" x="${L}" y="0" width="${W - L - R}" height="${H}"></rect>
+      </svg>`;
+  }
+
+  _bindChart(room) {
+    const box = this.shadowRoot.getElementById(`chart-${room.room_id}`);
+    const c = this._charts[room.room_id];
+    if (!box || !c || c.error) return;
+    const svgBox = box.querySelector(".svgbox");
+    const tip = box.querySelector(".tip");
+    const slider = box.querySelector('input[type="range"]');
+    let raf = 0;
+    const redraw = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        svgBox.innerHTML = this._svg(room, c);
+        if (slider) slider.value = Math.round(this._sliderPos(c) * 1000);
+      });
+    };
+    box.querySelectorAll(".zbtn").forEach((b) => b.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      const center = c.viewEnd - (c.view * 3600e3) / 2;
+      c.view = Number(b.dataset.zoom);
+      c.viewEnd = center + (c.view * 3600e3) / 2;
+      this._clampView(c);
+      box.innerHTML = this._chartHtml(room);
+      this._bindChart(room);
+    }));
+    box.querySelectorAll(".pbtn").forEach((b) => b.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      c.viewEnd += Number(b.dataset.pan) * c.view * 3600e3 * 0.5;
+      this._clampView(c);
+      redraw();
+    }));
+    slider?.addEventListener("input", () => {
+      const span = c.view * 3600e3;
+      c.viewEnd = c.dataStart + span + (Number(slider.value) / 1000) * (c.dataEnd - c.dataStart - span);
+      this._clampView(c);
+      redraw();
+    });
+    const showTip = (clientX) => {
+      const svg = svgBox.querySelector("svg");
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const g = this._geom(c, box);
+      const px = ((clientX - rect.left) / rect.width) * g.W;
+      if (px < g.L || px > g.W - g.R) return hideTip();
+      const t = g.vs + ((px - g.L) / (g.W - g.L - g.R)) * (g.ve - g.vs);
+      const roomV = this._at(c.series.room, t), sp = this._at(c.series.setpoint, t), out = this._at(c.series.outdoor, t);
+      const heat = c.series.heating.length ? this._at(c.series.heating, t) : NaN;
+      const rh = c.series.humidity.length ? this._at(c.series.humidity, t) : NaN;
+      const deg = (v) => (Number.isFinite(v) ? `${this._fmtNumber(v, 1)} °C` : "–");
+      const when = new Date(t).toLocaleString(this._lang, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      tip.innerHTML = `<div class="twhen">${esc(when)}</div>
+        <div><i class="lg roomline"></i>${esc(this._t("chartRoom"))}: <b>${esc(deg(roomV))}</b></div>
+        ${c.series.setpoint.length ? `<div><i class="lg setpoint"></i>${esc(this._t("chartSetpoint"))}: <b>${esc(Number.isFinite(sp) ? deg(sp) : this._t("off"))}</b></div>` : ""}
+        ${c.series.outdoor.length ? `<div><i class="lg outdoor"></i>${esc(this._t("chartOutdoor"))}: <b>${esc(deg(out))}</b></div>` : ""}
+        ${Number.isFinite(rh) ? `<div><i class="lg humid"></i>${esc(this._t("humidity"))}: <b>${esc(this._fmtNumber(rh, 0))} %</b></div>` : ""}
+        ${Number.isFinite(heat) ? `<div><i class="lg heatbar"></i>${esc(heat ? this._t("heatingNow") : this._t("notHeating"))}</div>` : ""}`;
+      tip.hidden = false;
+      const cur = svg.querySelector(".cursor");
+      cur.setAttribute("x1", px); cur.setAttribute("x2", px); cur.setAttribute("visibility", "visible");
+      const left = clientX - box.querySelector(".chartwrap").getBoundingClientRect().left;
+      const wrapW = box.querySelector(".chartwrap").clientWidth;
+      tip.style.left = `${Math.min(Math.max(left + 12, 4), wrapW - tip.offsetWidth - 4)}px`;
+      if (left + 12 + tip.offsetWidth > wrapW) tip.style.left = `${Math.max(4, left - tip.offsetWidth - 12)}px`;
+    };
+    const hideTip = () => {
+      tip.hidden = true;
+      svgBox.querySelector(".cursor")?.setAttribute("visibility", "hidden");
+    };
+    let drag = null;
+    svgBox.addEventListener("pointerdown", (ev) => {
+      drag = { x: ev.clientX, end: c.viewEnd, moved: false, type: ev.pointerType };
+      svgBox.setPointerCapture?.(ev.pointerId);
+    });
+    svgBox.addEventListener("pointermove", (ev) => {
+      if (drag) {
+        const dx = ev.clientX - drag.x;
+        if (Math.abs(dx) > 6) drag.moved = true;
+        if (drag.moved) {
+          const svg = svgBox.querySelector("svg");
+          const g = this._geom(c, box);
+          const plotPx = ((g.W - g.L - g.R) / g.W) * (svg?.getBoundingClientRect().width || g.W);
+          c.viewEnd = drag.end - (dx / plotPx) * c.view * 3600e3;
+          this._clampView(c);
+          hideTip();
+          redraw();
+          return;
+        }
+      }
+      if (ev.pointerType === "mouse" || drag) showTip(ev.clientX);
+    });
+    svgBox.addEventListener("pointerup", (ev) => {
+      if (drag && !drag.moved) showTip(ev.clientX);
+      drag = null;
+    });
+    svgBox.addEventListener("pointercancel", () => { drag = null; });
+    svgBox.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse" && !drag) hideTip(); });
+    svgBox.addEventListener("wheel", (ev) => {
+      if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) || ev.shiftKey) {
+        ev.preventDefault();
+        const d = ev.shiftKey ? ev.deltaY : ev.deltaX;
+        c.viewEnd += (d / 800) * c.view * 3600e3;
+        this._clampView(c);
+        redraw();
+      }
+    }, { passive: false });
   }
 
   _updateMenuButton() {
@@ -665,12 +1005,12 @@ class HeatingOptimizerPanel extends HTMLElement {
           <div class="card">${HOME_ORDER.map((k) => this._metricRow(k, v[k], currency)).join("")}</div>
         </section>
         <section>
-          <h2>${esc(this._t("advice"))} (${recs.length})</h2>
-          ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
-        </section>
-        <section>
           <h2>${esc(this._t("rooms"))} (${entry.rooms.length})</h2>
           ${entry.rooms.length ? entry.rooms.map((r) => this._roomCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}
+        </section>
+        <section>
+          <h2>${esc(this._t("advice"))} (${recs.length})</h2>
+          ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
         </section>
         <section>
           <h2>${esc(this._t("dataQuality"))} (${allIssues.length} ${esc(this._t("issueCount"))})</h2>
@@ -694,6 +1034,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>
       <div class="content">${body}</div>`;
     this._updateMenuButton();
+    for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
     this.shadowRoot.querySelector(".refresh")?.addEventListener("click", () => this._refresh());
     this.shadowRoot.querySelectorAll("details.room").forEach((el) => {
       el.addEventListener("toggle", () => {
@@ -702,7 +1043,10 @@ class HeatingOptimizerPanel extends HTMLElement {
           this._openRooms.add(id);
           const room = entry.rooms.find((r) => r.room_id === id);
           const box = this.shadowRoot.getElementById(`chart-${id}`);
-          if (room && box && !box.innerHTML.trim()) box.innerHTML = this._chartHtml(room);
+          if (room && box && !box.innerHTML.trim()) {
+            box.innerHTML = this._chartHtml(room);
+            this._bindChart(room);
+          }
         } else {
           this._openRooms.delete(id);
         }
@@ -740,12 +1084,19 @@ const STYLE = `
   .mhelp { padding: 0 0 10px 23px; font-size: 14px; line-height: 1.45; }
   .mhelp p { margin: 4px 0; }
   .muted { color: var(--secondary-text-color); font-size: 13px; }
-  .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); color: var(--secondary-text-color); white-space: nowrap; }
-  .badge.high { background: rgba(76,175,80,.15); color: var(--success-color, #2e7d32); }
-  .badge.medium { background: rgba(255,152,0,.15); color: var(--warning-color, #ef6c00); }
-  .badge.low { background: rgba(244,67,54,.12); color: var(--error-color, #c62828); }
+  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .prov { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); color: var(--primary-text-color); white-space: nowrap; }
+  .cert { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--secondary-text-color); box-sizing: border-box; }
+  .dot.on { border: none; }
+  .dot.on.high { background: var(--success-color, #2e7d32); }
+  .dot.on.medium { background: var(--warning-color, #ef6c00); }
+  .dot.on.low { background: var(--error-color, #c62828); }
   .advice { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-left: 4px solid var(--primary-color); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; }
-  .ahead { display: flex; gap: 10px; align-items: flex-start; }
+  .ahead { display: flex; gap: 10px; align-items: center; cursor: pointer; list-style: none; }
+  .ahead::-webkit-details-marker { display: none; }
+  .chev { color: var(--secondary-text-color); transition: transform .15s; }
+  details.advice[open] .chev { transform: rotate(180deg); }
   .ahead > div { flex: 1; }
   .atitle { font-weight: 500; font-size: 16px; }
   .advice dl { margin: 10px 0 0; display: grid; grid-template-columns: 170px 1fr; gap: 6px 12px; font-size: 14px; line-height: 1.45; }
@@ -755,7 +1106,32 @@ const STYLE = `
   .evidence summary { cursor: pointer; font-size: 13px; color: var(--secondary-text-color); margin-top: 8px; }
   .evidence pre { font-size: 11px; overflow: auto; max-height: 220px; background: var(--secondary-background-color, #f5f5f5); padding: 8px; border-radius: 6px; }
   .room { padding: 0; }
-  .rhead { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; list-style: none; flex-wrap: wrap; }
+  .rhead { display: block; padding: 14px 16px; cursor: pointer; list-style: none; }
+  .rtitle { display: flex; align-items: center; gap: 10px; }
+  details.room[open] > .rhead .chev { transform: rotate(180deg); }
+  .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+  .stat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 8px 12px; }
+  .stat.heating { background: rgba(245,124,0,.14); }
+  .stat.heating ha-icon { color: #f57c00; }
+  .stat.hum-warn { background: rgba(3,169,244,.12); }
+  .slabel { font-size: 12px; color: var(--secondary-text-color); }
+  .svalue { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .svalue.small { font-size: 14px; font-weight: 400; display: block; }
+  .chartbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+  .zooms { display: inline-flex; gap: 4px; }
+  .zbtn, .pbtn { font: inherit; font-size: 12px; border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 14px; padding: 3px 10px; cursor: pointer; }
+  .zbtn.act { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+  .chartwrap { position: relative; }
+  .svgbox { touch-action: pan-y; cursor: crosshair; user-select: none; }
+  .hit { fill: transparent; }
+  .cursor { stroke: var(--primary-text-color); stroke-width: 1; stroke-dasharray: 3 3; }
+  .tick { stroke: var(--divider-color); stroke-width: 1; opacity: .5; }
+  .demand { fill: #f57c00; opacity: .8; }
+  .tip { position: absolute; top: 8px; background: var(--card-background-color, #fff); color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.2); padding: 8px 10px; font-size: 13px; line-height: 1.5; pointer-events: none; white-space: nowrap; z-index: 1; }
+  .tip .twhen { font-weight: 500; margin-bottom: 2px; }
+  .pan { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .pan input { flex: 1; accent-color: var(--primary-color); }
+  .hint { margin-top: 2px; }
   .rhead::-webkit-details-marker { display: none; }
   .rname { font-size: 17px; font-weight: 500; flex: 1; }
   .now { color: var(--secondary-text-color); }
@@ -778,6 +1154,8 @@ const STYLE = `
   .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; }
   .lg { display: inline-block; width: 14px; height: 10px; margin-right: 4px; vertical-align: middle; border-radius: 2px; }
   .lg.roomline { background: #f57c00; } .lg.setpoint { background: #009688; } .lg.outdoor { background: #1e88e5; }
+  .lg.heatbar { background: #f57c00; height: 5px; }
+  .lg.humid { background: #26a69a; height: 5px; }
   .lg.heat { background: rgba(245,124,0,.3); } .lg.bad { background: rgba(158,158,158,.5); } .lg.cool { background: rgba(30,136,229,.25); }
   .issues { padding-left: 18px; margin: 8px 0; font-size: 14px; line-height: 1.4; }
   .issues li { margin-bottom: 8px; }

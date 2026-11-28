@@ -87,6 +87,8 @@ class CoolingSegment:
     outdoor_mean: float | None = None
     fit: RCFit | None = None
     notes: list[str] = field(default_factory=list)
+    #: Time-weighted mean ventilation level during the segment, if known.
+    ventilation_level: float | None = None
 
     @property
     def hours(self) -> float:

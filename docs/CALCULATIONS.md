@@ -194,7 +194,57 @@ niet. Configureer daarom alle verwarmde kamers. Gasverbruik wordt nooit aan
 Standaard 2900 graaddagen (Nederland, basis 18 °C, instelbaar). Gratis
 warmte (intercept) wordt genegeerd, dus dit is een bovengrens.
 
-## 6. Adviezen (`recommendations/rules.py`)
+## 6. Effect van ventilatie
+
+Per vrije afkoelperiode wordt het warmteverlies genormaliseerd voor het
+temperatuurverschil met buiten:
+
+    k = afkoelsnelheid / (T_start − T_buiten)   [1/u]
+
+De ventilatiestand wordt omgezet naar een getal (ventilator: percentage of
+0/100; keuzelijst: positie in de lijst; schakelaar: 0/1; anders de numerieke
+waarde) en tijdgewogen gemiddeld over de periode. Periodes boven het midden
+tussen de laagste en hoogste stand tellen als "hoog".
+
+    effect = gemiddelde k(hoog) / gemiddelde k(laag) − 1   [%]
+
+Betrouwbaarheid is maximaal "middel" (≥ 3 periodes per groep), want deuren,
+zon en buurkamers beïnvloeden k ook.
+
+## 7. Luchtvochtigheid
+
+Luchtvochtigheid verandert de opwarm- of afkoelsnelheid nauwelijks: lucht is
+een fractie van de warmtecapaciteit van een kamer (muren, vloer, meubels).
+Het verschil in soortelijke warmte tussen 35 % en 60 % vochtigheid is
+minder dan 1 % van de lucht, dus minder dan 0,01 % van de kamer. Daarom
+wordt vocht gebruikt voor comfort en schimmelrisico.
+
+**Comfort.** Tijdgewogen aandeel met relatieve vochtigheid 40–60 %
+(gemeten). Minimaal 24 uur data.
+
+**Oppervlak.** Dampspanning `e = RH/100 · e_s(T_lucht)` (Magnus). Het koudste
+oppervlak (raamkozijn, hoek buitenmuur):
+
+    T_opp = T_buiten + f · (T_binnen − T_buiten)
+    RH_opp = 100 · e / e_s(T_opp)
+
+Temperatuurfactor `f` uit het isolatieniveau: slecht 0,5, matig 0,6, goed 0,7,
+zeer goed 0,8, onbekend 0,6. Het Bouwbesluit vraagt f ≥ 0,65 voor
+nieuwbouw. Alleen momenten met ≥ 3 °C verschil tussen binnen en buiten tellen.
+
+**Schimmelrisico** = uren met RH_opp ≥ 80 % per dag koud weer (geschat).
+
+**Laagste veilige kamertemperatuur.** Met de 75e percentiel van de
+dampspanning (vochtige momenten) en de 10e percentiel van de
+buitentemperatuur (koude nacht): de oppervlaktetemperatuur moet minstens
+`T_s` zijn waar `e_s(T_s) = e / 0,8`, dus
+
+    T_binnen,min = T_buiten + (T_s − T_buiten) / f
+
+Komt dit boven 21 °C, dan is de lucht te vochtig om met stoken op te lossen
+en adviseert Heating Optimizer de vochtigheid te verlagen.
+
+## 8. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |
 |---|---|---|

@@ -164,3 +164,55 @@ def test_implausible_heatup_is_never_published_as_rate():
     assert profile.heatup_time.value is None
     assert profile.overshoot.value is None
     assert "sensor_near_heat_source" in {r.code for r in room_recommendations(profile)}
+
+
+def _ventilation_room(levels_by_night):
+    """SYNTHETIC: each night the heating is off 18:00-06:00; ventilation level
+    per night given; higher ventilation = shorter time constant."""
+    import math
+
+    from heating_core.models.timeseries import TimeSeries
+
+    temps, sps, vents, outs = [], [], [], []
+    for night, level in enumerate(levels_by_night):
+        tau = 8.0 if level == 0 else 5.0
+        base = T0 + timedelta(days=night)
+        for k in range(0, 24 * 60, 10):
+            t = base + timedelta(minutes=k)
+            h = k / 60
+            if 6 <= h < 18:
+                temps.append((t, 19.0))
+                sps.append((t, 19.0))
+            else:
+                hours_off = h - 18 if h >= 18 else h + 6
+                temps.append((t, round(5.0 + 14.0 * math.exp(-hours_off / tau), 2)))
+                sps.append((t, None))
+            outs.append((t, 2.0))
+        vents.append((base + timedelta(hours=12), float(level)))  # whole night at this level
+    return RoomData(
+        "v", "V", T0, T0 + timedelta(days=len(levels_by_night)),
+        TimeSeries.from_pairs("t", temps), TimeSeries.from_pairs("s", sps),
+        outdoor=TimeSeries.from_pairs("o", outs),
+        ventilation=TimeSeries.from_pairs("vent", vents),
+        ventilation_type="balanced_hr",
+    )
+
+
+def test_ventilation_effect_on_cooling():
+    from heating_core.models.results import Provenance
+
+    profile = analyze_room(_ventilation_room([0, 2, 0, 2, 0, 2]))
+    v = profile.ventilation_effect
+    assert v.value is not None and v.value > 20  # tau 8 h -> 5 h: clearly faster
+    assert v.provenance == Provenance.CALCULATED
+    assert v.confidence.value == "medium"
+    assert {s.ventilation_level for s in profile.cooling_segments} >= {0.0, 2.0}
+
+
+def test_ventilation_effect_unknown_without_variation_or_entity():
+    profile = analyze_room(_ventilation_room([1, 1, 1]))
+    assert profile.ventilation_effect.value is None
+    data = _ventilation_room([0, 2])
+    data.ventilation = None
+    v = analyze_room(data).ventilation_effect
+    assert v.value is None and "ventilation entity" in v.note
