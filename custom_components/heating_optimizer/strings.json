@@ -388,6 +388,14 @@
           "shadow": "Shadow (show only)",
           "active": "Active"
         }
+      },
+      "season_mode": {
+        "name": "Season",
+        "state": {
+          "auto": "Automatic (outdoor temperature)",
+          "heating": "Heating season",
+          "summer": "Summer"
+        }
       }
     },
     "switch": {

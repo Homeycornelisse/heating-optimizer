@@ -126,6 +126,14 @@
           "shadow": "mdi:eye-outline",
           "active": "mdi:robot"
         }
+      },
+      "season_mode": {
+        "default": "mdi:weather-partly-snowy",
+        "state": {
+          "auto": "mdi:thermometer-auto",
+          "heating": "mdi:snowflake",
+          "summer": "mdi:weather-sunny"
+        }
       }
     },
     "switch": {

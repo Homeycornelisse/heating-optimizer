@@ -308,7 +308,37 @@ Voorwaarden: ≥ 10 basisdagen, ≥ 7 dagen met regeling, R² ≥ 0,5.
 Betrouwbaarheid "middel" bij ≥ 20 basisdagen, ≥ 14 dagen erna en R² ≥ 0,7,
 anders "laag". Andere veranderingen in huis tellen mee in het resultaat.
 
-## 10. Adviezen (`recommendations/rules.py`)
+## 10. Stookoordeel, seizoen en kosten van warmte (`analytics/assessment.py`)
+
+**Seizoen.** Boven een gemiddelde buitentemperatuur van ongeveer 16 °C houdt
+een gemiddeld huis zichzelf warm met zon, mensen en apparaten (dat is ook de
+basis van graaddagen). Gebruikt wordt het gemiddelde over 72 uur. Boven
+16,5 °C wordt het zomer, onder 14,5 °C stookseizoen; daartussen blijft de
+vorige stand (hysterese), zodat één warme dag de verwarming niet uitzet.
+Zonder buitentemperatuur blijft het stookseizoen.
+
+**Verbruik per graaddag.** Gas per dag gedeeld door graaddagen corrigeert
+voor het weer. Dagen met minder dan 1 graaddag tellen niet mee (dan
+overheerst warm water). De afgelopen 7 dagen (minstens 4 dagen en 10
+graaddagen) worden vergeleken met alle eerdere dagen (minstens 10).
+
+**Kosten van warmte nu.** Warmteverlies is evenredig met het verschil
+binnen-buiten: `P = UA × (20 − T_buiten)`. Met UA = 68,5 W/K en 5 °C buiten
+is dat ongeveer 1 kW; bij 0,144 € per kWh warmte ongeveer € 0,15 per uur.
+Eén graad lager scheelt `UA × 24 × 30 / 1000 × prijs` per maand.
+
+**Score.** Start op 100. Aftrek: regeling uit 15, schaduw 8; per ruimte
+zonder comforttijd 5 (maximaal 15); deze week ≥ 15 % meer gas per graaddag
+dan normaal 10; per open verbeterpunt: verwarmen met open raam 15,
+doorschieten 8, schimmelrisico door te laag stoken 8, doel niet gehaald 4,
+vochtige lucht 3, droge lucht 2. Sensor- en informatiepunten tellen niet
+mee, net als punten die de gebruiker heeft verborgen. 80 of hoger is
+"slim", 60 tot 80 "redelijk", daaronder "hier lekt geld weg".
+
+Het referentiegetal "gemiddeld Nederlands huishouden rond 1.100 m³ per jaar,
+inclusief warm water en koken" is alleen een indicatie op het scherm.
+
+## 11. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |
 |---|---|---|

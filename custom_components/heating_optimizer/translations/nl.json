@@ -388,6 +388,14 @@
           "shadow": "Schaduw (alleen tonen)",
           "active": "Actief"
         }
+      },
+      "season_mode": {
+        "name": "Seizoen",
+        "state": {
+          "auto": "Automatisch (buitentemperatuur)",
+          "heating": "Stookseizoen",
+          "summer": "Zomer"
+        }
       }
     },
     "switch": {

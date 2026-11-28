@@ -45,6 +45,7 @@ from .const import (
     ROOM_SENSOR_STALE,
     WINDOW_ALERT_AFTER,
 )
+from .heating_core.analytics.assessment import season_from_outdoor
 from .heating_core.control.controller import ControlInput, Decision, decide
 from .heating_core.control.timewindow import comfort_window, parse_time_of_day, weekly_state
 from .heating_core.models.config import RoomConfig
@@ -81,6 +82,8 @@ class RoomControl:
 @dataclass
 class ControlState:
     mode: str = "off"
+    season_mode: str = "auto"  # auto / heating / summer
+    season_active: str | None = None  # last automatic answer, for hysteresis
     max_temperature: float = DEFAULT_MAX_TEMPERATURE
     min_interval_min: float = DEFAULT_MIN_INTERVAL_MIN
     max_changes_per_day: float = DEFAULT_MAX_CHANGES_PER_DAY
@@ -93,6 +96,23 @@ class ControlState:
 
     def room(self, room_id: str) -> RoomControl:
         return self.rooms.setdefault(room_id, RoomControl())
+
+
+def _frozen_in_analysis(profile, entity_id: str, now: datetime) -> bool:
+    """True when the latest analysis found this sensor stuck on one value until now.
+
+    ``last_changed`` alone is not enough: Home Assistant resets it at every
+    restart, so a dead sensor looks fresh again for hours. The analysis looks
+    at the recorded values themselves.
+    """
+    quality = getattr(profile, "quality", None)
+    for issue in getattr(quality, "issues", None) or []:
+        if issue.code != "flatline" or issue.source != entity_id or not issue.end:
+            continue
+        end = issue.end if isinstance(issue.end, datetime) else dt_util.parse_datetime(str(issue.end))
+        if end is not None and now - end < timedelta(hours=2):
+            return True
+    return False
 
 
 def _float(value: Any) -> float | None:
@@ -357,7 +377,11 @@ class ControlManager:
             ts = self.hass.states.get(rc.temperature)
             temp = _float(ts.state) if ts else None
             # A sensor stuck on one value (e.g. empty battery) must not steer.
-            room_sensor_ok = ts is not None and now - ts.last_changed < ROOM_SENSOR_STALE
+            room_sensor_ok = (
+                ts is not None
+                and now - ts.last_changed < ROOM_SENSOR_STALE
+                and not _frozen_in_analysis(profile, rc.temperature, now)
+            )
         thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
         has_room_sensor = temp is not None
         if not room_sensor_ok and thermostat_temp is not None:
@@ -391,6 +415,7 @@ class ControlManager:
             window_open=window_open,
             away=self.away,
             occupied=occupied,
+            summer=self.season == "summer",
             heat_on_presence=room.heat_on_presence,
             eco_on_absence=room.eco_on_absence,
             recovery_min_per_degree=rec.value if rec is not None and rec.is_known else None,
@@ -414,6 +439,16 @@ class ControlManager:
         if data is None:
             return None
         return next((p for p in data.rooms if p.room_id == room_id), None)
+
+    @property
+    def season(self) -> str:
+        """The season the control acts on: 'heating' or 'summer'."""
+        if self.state.season_mode in ("heating", "summer"):
+            return self.state.season_mode
+        data = self.entry.runtime_data.coordinator.data
+        mean = getattr(getattr(data, "outdoor_mean_72h", None), "value", None)
+        self.state.season_active = season_from_outdoor(mean, self.state.season_active)
+        return self.state.season_active
 
     async def async_evaluate(self, urgent_room: str | None = None) -> None:
         """Decide for every room. ``urgent_room`` skips the minimum interval
@@ -440,7 +475,7 @@ class ControlManager:
                 continue
             # Window opened/closed or everybody left/came home: act at once.
             urgent = room_id == urgent_room or bool(
-                {"window_open", "away", "presence", "absent"} & {decision.reason, previous}
+                {"window_open", "away", "presence", "absent", "summer"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)
         self._notify()

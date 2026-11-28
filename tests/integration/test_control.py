@@ -224,6 +224,22 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     inp = control.build_input(sub, control.rooms[sub], None)
     assert inp.current_temperature == 19.6 and not inp.room_sensor_ok
 
+    # After a restart last_changed is fresh again, but the analysis still saw
+    # the value frozen until just now: keep treating the sensor as dead.
+    from types import SimpleNamespace
+
+    from custom_components.heating_optimizer.heating_core.models.results import DataIssue, IssueSeverity
+
+    hass.states.async_set("sensor.bedroom_room", "16.6", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    hass.states.async_set("sensor.bedroom_room", "16.5", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    assert control.build_input(sub, control.rooms[sub], None).room_sensor_ok
+    flat = DataIssue("flatline", "sensor.bedroom_room", IssueSeverity.WARNING, "stuck",
+                     start=(dt_util.utcnow() - timedelta(days=60)).isoformat(),
+                     end=(dt_util.utcnow() - timedelta(minutes=20)).isoformat())
+    profile = SimpleNamespace(quality=SimpleNamespace(issues=[flat]))
+    inp = control.build_input(sub, control.rooms[sub], profile)
+    assert not inp.room_sensor_ok and inp.current_temperature == 19.6
+
     # Switching compensation off is honoured too.
     control.state.room(sub).compensate = False
     await control.async_evaluate()
@@ -455,3 +471,23 @@ async def test_presence_per_room(hass: HomeAssistant, freezer) -> None:
     await motion("off", 11)
     assert room.occupied is False and room.decision.reason == "eco"
     assert calls[-1].data["temperature"] == 16.0
+
+
+async def test_summer_season_keeps_heating_down(hass: HomeAssistant) -> None:
+    """Season: summer sends the floor even inside a comfort block (SYNTHETIC)."""
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert control.state.room(sub).decision.reason == "comfort"
+    assert control.season == "heating"  # no outdoor data: never assume summer
+
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+    ids = {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": ids[f"{entry.entry_id}_season_mode"], "option": "summer"}, blocking=True
+    )
+    d = control.state.room(sub).decision
+    assert d.reason == "summer" and calls[-1].data["temperature"] == 16.0
+    assert hass.states.get(ids[f"{entry.entry_id}_season_mode"]).attributes["active_season"] == "summer"
