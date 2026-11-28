@@ -4,7 +4,7 @@
   "after_dependencies": [
     "energy"
   ],
-  "codeowners": [],
+  "codeowners": ["@Homeycornelisse"],
   "config_flow": true,
   "dependencies": [
     "recorder"
