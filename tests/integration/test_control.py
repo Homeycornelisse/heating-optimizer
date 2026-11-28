@@ -471,3 +471,23 @@ async def test_presence_per_room(hass: HomeAssistant, freezer) -> None:
     await motion("off", 11)
     assert room.occupied is False and room.decision.reason == "eco"
     assert calls[-1].data["temperature"] == 16.0
+
+
+async def test_summer_season_keeps_heating_down(hass: HomeAssistant) -> None:
+    """Season: summer sends the floor even inside a comfort block (SYNTHETIC)."""
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert control.state.room(sub).decision.reason == "comfort"
+    assert control.season == "heating"  # no outdoor data: never assume summer
+
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+    ids = {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": ids[f"{entry.entry_id}_season_mode"], "option": "summer"}, blocking=True
+    )
+    d = control.state.room(sub).decision
+    assert d.reason == "summer" and calls[-1].data["temperature"] == 16.0
+    assert hass.states.get(ids[f"{entry.entry_id}_season_mode"]).attributes["active_season"] == "summer"

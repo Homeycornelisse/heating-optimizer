@@ -16,7 +16,7 @@ STORAGE_VERSION = 1
 class HeatingStore:
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
-        self.data: dict[str, Any] = {"activated": None, "alerts": {}, "schedules": {}}
+        self.data: dict[str, Any] = {"activated": None, "alerts": {}, "schedules": {}, "dismissed": {}}
 
     async def async_load(self) -> None:
         loaded = await self._store.async_load()
@@ -24,6 +24,7 @@ class HeatingStore:
             self.data.update(loaded)
             self.data.setdefault("alerts", {})
             self.data.setdefault("schedules", {})
+            self.data.setdefault("dismissed", {})
 
     def save(self) -> None:
         self._store.async_delay_save(lambda: self.data, 5)
@@ -60,4 +61,31 @@ class HeatingStore:
             self.data["schedules"].pop(room_id, None)
         else:
             self.data["schedules"][room_id] = week
+        await self._store.async_save(self.data)
+
+    # ------------------------------------------------------------ dismissed advice
+
+    def is_dismissed(self, key: str, now: datetime) -> bool:
+        """Hidden for good ("forever") or snoozed until a moment in the future."""
+        value = self.data["dismissed"].get(key)
+        if value is None:
+            return False
+        if value == "forever":
+            return True
+        try:
+            return datetime.fromisoformat(value) > now
+        except ValueError:
+            return False
+
+    def dismissed_until(self, key: str) -> str | None:
+        return self.data["dismissed"].get(key)
+
+    async def async_dismiss(self, key: str, until: datetime | None, forever: bool = False) -> None:
+        """Hide advice ``key`` until ``until`` (or for good); with neither, show it again."""
+        if forever:
+            self.data["dismissed"][key] = "forever"
+        elif until is not None:
+            self.data["dismissed"][key] = until.isoformat()
+        else:
+            self.data["dismissed"].pop(key, None)
         await self._store.async_save(self.data)

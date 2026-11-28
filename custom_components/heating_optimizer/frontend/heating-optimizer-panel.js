@@ -3,12 +3,44 @@
  *
  * Plain web component: no build step, no external libraries, no network
  * access outside Home Assistant. Data comes from the `heating_optimizer/result`
- * WebSocket command and Home Assistant's own history API. Read only: the only
- * action it can trigger is the integration's own `refresh` service.
+ * WebSocket command and Home Assistant's own history API. It only changes the
+ * integration's own entities (control mode, season, room settings) and its own
+ * stored data (weekly schedules, hidden advice); never devices directly.
  */
 
 const I18N = {
   nl: {
+    seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
+    season_auto: "Automatisch", season_heating: "Stookseizoen", season_summer: "Zomer",
+    seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer", outdoor72: "buiten gemiddeld (3 dagen)",
+    mtab_temps: "Temperaturen", mtab_schedule: "Weekschema", mtab_presence: "Aanwezigheid", mtab_info: "Status",
+    sourceOrder: "Heeft deze ruimte ook tijd-entiteiten (bijvoorbeeld van een slaapcoach), dan gaan die voor op het weekschema.",
+    thermostat: "Thermostaat", roomSensor: "kamersensor",
+    reconfigureHint: "Sensoren, ramen en tijd-entiteiten kies je via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
+    tempHelp: "Comfort: als je er bent. Eco: de rest van de tijd; nooit lager dan nodig tegen vocht en schimmel. Toegestane daling: hoeveel de kamer aan het eind van een comfortblok mag zakken, zodat de verwarming eerder terug kan.",
+    why_control_active: "De automatische regeling is actief.", why_control_shadow: "De regeling staat op schaduw: hij laat zien wat hij zou doen, maar stuurt nog niet.",
+    why_control_off: "De automatische regeling staat uit.", why_rooms_without_comfort: "{n} ruimte(s) zonder comforttijd: die verwarmen op de eigen thermostaat.",
+    why_use_up: "Deze week {pct}% meer gas per graaddag dan normaal.", why_use_down: "Deze week {pct}% minder gas per graaddag dan normaal.",
+    why_use_same: "Je verbruik per graaddag is normaal.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
+    verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
+    verdictSub_good: "Er is niets gevonden dat energie verspilt.", verdictSub_fair: "", verdictSub_poor: "",
+    verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
+    whyScore: "Waarom deze score?", scoreHelp: "De score begint op 100. Alles wat energie of comfort kost, gaat eraf. Sensorproblemen tellen niet mee: een kapotte sensor is geen slecht stookgedrag. Verborgen punten tellen ook niet mee.",
+    dataShaky: "sommige sensoren onbetrouwbaar",
+    kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
+    kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
+    kpiUse: "Verbruik deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseMore: "{pct}% meer dan normaal", kpiUseLess: "{pct}% minder dan normaal", ddShort: "graaddag",
+    kpiMonth: "Stookkosten deze maand", kpiToday: "vandaag {v}", kpiSaved: "Gemeten besparing",
+    reassureTitle: "Moet de verwarming uit om geld te besparen?",
+    reassure1: "Nee. Je hele huis op 20 °C kost bij dit weer ongeveer {hour} per uur; een warme avond van vijf uur dus zo'n {evening}.",
+    reassure2: "Helemaal uitzetten spaart minder dan het lijkt: een koude kamer moet je later weer opwarmen, en onder ongeveer 15 °C groeit het risico op vocht en schimmel. Slim lager zetten als je er niet bent, doet de regeling al voor je.",
+    reassure3: "Je huis heeft voor een heel stookseizoen ongeveer {m3} m³ gas nodig voor verwarming. Ter vergelijking: een gemiddeld Nederlands huishouden gebruikt rond {ref} m³ per jaar, inclusief warm water en koken.",
+    todoTitle: "Wat kun je verbeteren", todoEmpty: "Niets te verbeteren gevonden. Goed bezig.",
+    kind_energy: "energie", kind_health: "gezondheid", kind_comfort: "comfort", kind_data: "sensor", kind_info: "info",
+    whatToDo: "Wat kun je doen:", installerNote: "Laat dit door een installateur doen.",
+    showAgain: "Weer tonen", snoozeWeek: "Over een week weer tonen", hideForever: "Niet meer tonen",
+    showHidden: "Toon verborgen ({n})", hideHidden: "Verberg verborgen ({n})",
     title: "Heating Optimizer",
     subtitle: "",
     refresh: "Analyse nu uitvoeren",
@@ -127,6 +159,37 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
+    seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
+    season_auto: "Automatic", season_heating: "Heating season", season_summer: "Summer",
+    seasonNow_heating: "heating season", seasonNow_summer: "summer", outdoor72: "outdoor mean (3 days)",
+    mtab_temps: "Temperatures", mtab_schedule: "Weekly schedule", mtab_presence: "Presence", mtab_info: "Status",
+    sourceOrder: "If this room also has time entities (e.g. from a sleep coach), they come before the weekly schedule.",
+    thermostat: "Thermostat", roomSensor: "room sensor",
+    reconfigureHint: "Pick sensors, windows and time entities via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
+    tempHelp: "Comfort: when you are there. Eco: the rest of the time; never lower than needed against damp and mould. Allowed drop: how much the room may cool at the end of a comfort block, so heating can stop earlier.",
+    why_control_active: "Automatic control is active.", why_control_shadow: "Control is in shadow mode: it shows what it would do but does not steer yet.",
+    why_control_off: "Automatic control is off.", why_rooms_without_comfort: "{n} room(s) without a comfort time: they heat on their own thermostat.",
+    why_use_up: "This week {pct}% more gas per degree day than usual.", why_use_down: "This week {pct}% less gas per degree day than usual.",
+    why_use_same: "Your use per degree day is normal.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
+    verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
+    verdictSub_good: "Nothing found that wastes energy.", verdictSub_fair: "", verdictSub_poor: "",
+    verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
+    whyScore: "Why this score?", scoreHelp: "The score starts at 100. Everything that costs energy or comfort is deducted. Sensor problems do not count: a broken sensor is not bad heating. Hidden items do not count either.",
+    dataShaky: "some sensors unreliable",
+    kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
+    kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
+    kpiUse: "Use this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseMore: "{pct}% more than usual", kpiUseLess: "{pct}% less than usual", ddShort: "degree day",
+    kpiMonth: "Heating cost this month", kpiToday: "today {v}", kpiSaved: "Measured saving",
+    reassureTitle: "Do you need to switch the heating off to save money?",
+    reassure1: "No. Your whole house at 20 °C costs about {hour} per hour in this weather; a warm five-hour evening about {evening}.",
+    reassure2: "Switching off completely saves less than it seems: a cold room has to be heated again later, and below about 15 °C the risk of damp and mould grows. Turning down smartly when you are away is what the control already does.",
+    reassure3: "Your house needs about {m3} m³ of gas for a whole heating season. For comparison: an average Dutch household uses around {ref} m³ a year, including hot water and cooking.",
+    todoTitle: "What you can improve", todoEmpty: "Nothing to improve found. Well done.",
+    kind_energy: "energy", kind_health: "health", kind_comfort: "comfort", kind_data: "sensor", kind_info: "info",
+    whatToDo: "What you can do:", installerNote: "Have an installer do this.",
+    showAgain: "Show again", snoozeWeek: "Show again in a week", hideForever: "Don't show again",
+    showHidden: "Show hidden ({n})", hideHidden: "Hide hidden ({n})",
     title: "Heating Optimizer",
     subtitle: "",
     refresh: "Run analysis now",
@@ -252,8 +315,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting" },
 };
 
 const PROVENANCE = {
@@ -523,10 +586,18 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   connectedCallback() {
     this._timer = setInterval(() => this._load(), 60000);
+    this._onKey = (e) => { if (e.key === "Escape" && this._modal) this._closeModal(); };
+    window.addEventListener("keydown", this._onKey);
+  }
+
+  _closeModal() {
+    this._modal = null;
+    this._render();
   }
 
   disconnectedCallback() {
     clearInterval(this._timer);
+    if (this._onKey) window.removeEventListener("keydown", this._onKey);
   }
 
   get _lang() {
@@ -719,58 +790,14 @@ class HeatingOptimizerPanel extends HTMLElement {
     return `<span class="numwrap"><input class="num" type="number" data-act="num" data-entity="${esc(entity)}" value="${esc(value)}" step="${step}" min="${min}" max="${max}"><span class="unit">${esc(unit || "")}</span></span>`;
   }
 
-  _controlSection(entry) {
-    const c = entry.control;
-    if (!c) return "";
-    const modes = ["off", "shadow", "active"]
-      .map((m) => `<button class="seg ${c.mode === m ? "act " + m : ""}" data-act="mode" data-val="${m}" data-entity="${esc(c.entities.mode || "")}">${esc(this._t("mode_" + m))}</button>`)
-      .join("");
-    const explain = this._t(`modeHelp_${c.mode}`);
-    const log = (c.log || []).slice(0, 15).map((l) => {
-      const when = new Date(l.time).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-      const what = l.action === "set" ? `→ ${this._fmtNumber(l.setpoint, 1)} °C` : this._t("log_" + l.action);
-      return `<li><span class="muted">${esc(when)}</span> <b>${esc(l.room)}</b> ${esc(what)} <span class="muted">(${esc(this._reasonText(l.reason))})</span></li>`;
-    }).join("");
-    const configured = Object.values(c.rooms).filter((r) => this._hasComfortSource(r)).length;
-    return `
-      <section>
-        <h2>${esc(this._t("control"))}</h2>
-        <div class="card ctl">
-          <div class="segs">${modes}</div>
-          <p class="muted">${esc(explain)}</p>
-          ${c.away ? `<p class="warnline">${esc(this._t("awayActive"))}</p>` : ""}
-          ${configured === 0 ? `<p class="warnline">${esc(this._t("noSchedules"))}</p>` : ""}
-          <details class="metric"><summary><span class="mlabel">${esc(this._t("controlSettings"))}</span></summary>
-            <div class="mhelp settings">
-              <label>${esc(this._t("maxTemp"))} ${this._numInput(c.entities.max_temperature, c.max_temperature, 0.5, 16, 25, "°C")}</label>
-              <label>${esc(this._t("minInterval"))} ${this._numInput(c.entities.min_interval_min, c.min_interval_min, 5, 5, 120, "min")}</label>
-              <label>${esc(this._t("maxChanges"))} ${this._numInput(c.entities.max_changes_per_day, c.max_changes_per_day, 5, 5, 500, "")}</label>
-              <label>${esc(this._t("defaultPreheat"))} ${this._numInput(c.entities.default_preheat_min, c.default_preheat_min, 5, 0, 360, "min")}</label>
-              <label>${esc(this._t("maxOffset"))} ${this._numInput(c.entities.max_offset, c.max_offset, 0.5, 0, 5, "°C")}</label>
-              <p class="muted">${esc(this._t("tadoNote"))}</p>
-            </div>
-          </details>
-          <div class="metric static"><span class="mlabel">${esc(this._t("changesToday"))}</span><span class="mvalue">${c.changes_today} / ${Math.round(c.max_changes_per_day)}</span></div>
-          <details class="metric"><summary><span class="mlabel">${esc(this._t("actionLog"))} (${(c.log || []).length})</span></summary>
-            <div class="mhelp">${log ? `<ul class="log">${log}</ul>` : `<p class="muted">${esc(this._t("noActions"))}</p>`}</div>
-          </details>
-        </div>
-      </section>`;
+  _pauseLine(room, c) {
+    if (!c.paused_until) return "";
+    const until = new Date(c.paused_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    return `<p class="warnline">${esc(this._t("pausedUntil"))} ${esc(until)} (${esc(this._reasonText(c.pause_reason))}) <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
   }
 
-  _roomControl(room, entry) {
-    const c = entry.control?.rooms?.[room.room_id];
-    if (!c) return "";
-    if (!this._hasComfortSource(c) && !this._schedDraft[room.room_id]) {
-      return `<div class="rctl"><div class="rctlhead"><ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b></div><p class="muted">${esc(this._t("needSchedule"))}</p>${this._presenceBlock(room, c)}${this._schedEditor(room.room_id, c)}</div>`;
-    }
+  _decisionHtml(c, mode) {
     const d = c.decision;
-    const mode = entry.control.mode;
-    let status = "";
-    if (c.paused_until) {
-      const until = new Date(c.paused_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-      status = `<p class="warnline">${esc(this._t("pausedUntil"))} ${esc(until)} (${esc(this._reasonText(c.pause_reason))}) <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
-    }
     let decision = mode === "off" ? this._t("noDecisionOff") : this._t("noDecision");
     if (d && d.setpoint != null) {
       const verb = mode === "active" && c.enabled ? this._t("setsNow") : this._t("wouldSet");
@@ -789,55 +816,188 @@ class HeatingOptimizerPanel extends HTMLElement {
     } else if (d) {
       decision = esc(this._reasonText(d.reason));
     }
+    return decision;
+  }
+
+  _sourceText(c) {
     const stateWord = c.schedule_state === "on" ? this._t("schedOn") : c.schedule_state === "off" ? this._t("schedOff") : this._t("schedUnknown");
-    let sched;
     if (c.schedule_source === "times" && c.comfort_times) {
       const [a, b] = c.comfort_times;
-      sched = a === b
-        ? `${this._t("noComfortToday")} (${this._t("fromTimes")})`
-        : `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
-    } else if (c.schedule_source === "presence") {
-      sched = this._t("presenceOnly");
-    } else if (c.schedule_source === "own") {
-      sched = `${this._t("fromOwn")} · ${this._t("nowWord")} ${stateWord}`;
-    } else if (c.schedule_source === "schedule" && c.schedule_state) {
-      sched = `${this._t("fromSchedule")} ${c.schedule_name || c.schedule} · ${this._t("nowWord")} ${stateWord}`;
-    } else if (!c.schedule_source) {
-      sched = this._t("noSource");
-    } else {
-      sched = stateWord;
+      return a === b ? `${this._t("noComfortToday")} (${this._t("fromTimes")})` : `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
     }
+    if (c.schedule_source === "presence") return this._t("presenceOnly");
+    if (c.schedule_source === "own") return `${this._t("fromOwn")} · ${this._t("nowWord")} ${stateWord}`;
+    if (c.schedule_source === "schedule" && c.schedule_state) return `${this._t("fromSchedule")} ${c.schedule_name || c.schedule} · ${this._t("nowWord")} ${stateWord}`;
+    if (!c.schedule_source) return this._t("noSource");
+    return stateWord;
+  }
+
+  _probLine(c) {
     const probs = (c.comfort_problems || []).map((p) => this._t("prob_" + p));
     if (probs.length) probs.push(c.schedule_state ? this._t("probFallback") : this._t("probNone"));
-    const next = c.schedule_next ? new Date(c.schedule_next).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
-    const probLine = probs.length ? `<p class="warnline">${esc(probs.join(" "))}</p>` : "";
+    return probs.length ? `<p class="warnline">${esc(probs.join(" "))}</p>` : "";
+  }
+
+  _nextText(c) {
+    return c.schedule_next ? new Date(c.schedule_next).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  }
+
+  _tempSettings(c) {
     return `
-      <div class="rctl">
-        <div class="rctlhead">
-          <ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b>
-          <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span>${esc(c.enabled ? this._t("on") : this._t("offWord"))}</span></label>
+      <div class="settings">
+        <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
+        <label>${esc(this._t("ecoTemp"))} ${this._numInput(c.entities.eco, c.eco, 0.5, 10, 21, "°C")}</label>
+        <label>${esc(this._t("allowedDrop"))} ${this._numInput(c.entities.allowed_drop, c.allowed_drop, 0.1, 0, 2, "°C")}</label>
+      </div>
+      ${c.room_sensor ? `<label class="tgl comptgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.compensate || "")}" ${c.compensate ? "checked" : ""}><span>${esc(this._t("compensateLabel"))}</span></label>` : `<p class="muted">${esc(this._t("noRoomSensor"))}</p>`}
+      <p class="muted">${esc(this._t("tempHelp"))}</p>`;
+  }
+
+  /* --------------------------------------------------- control: room card */
+
+  _statusWord(room, s) {
+    if (s.off) return { text: this._t("off"), cls: "off", icon: "mdi:radiator-off" };
+    if (s.heating) {
+      const holding = s.pct != null && s.pct < 35 && s.now != null && s.target != null && s.now >= s.target - 0.3;
+      const pct = s.pct != null ? ` (${Math.round(s.pct)} %)` : "";
+      return holding
+        ? { text: this._t("holdingWarm") + pct, cls: "hold", icon: "mdi:radiator" }
+        : { text: this._t("heatingNow") + pct, cls: "heat", icon: "mdi:radiator" };
+    }
+    if (s.heating === false) return { text: this._t("notHeating"), cls: "idle", icon: "mdi:radiator-disabled" };
+    return { text: "–", cls: "idle", icon: "mdi:radiator-disabled" };
+  }
+
+  _roomCtlCard(room, entry) {
+    const c = entry.control?.rooms?.[room.room_id];
+    if (!c) return "";
+    const s = this._roomState(room);
+    const st = this._statusWord(room, s);
+    const d = c.decision;
+    const mode = entry.control.mode;
+    const reason = d ? this._reasonText(d.reason) : this._t("noDecision");
+    const next = this._nextText(c);
+    const icons = [];
+    const srcIcon = { times: "mdi:clock-outline", own: "mdi:calendar-week", schedule: "mdi:calendar-clock", presence: "mdi:account-clock" }[c.schedule_source];
+    if (srcIcon) icons.push(`<ha-icon icon="${srcIcon}" title="${esc(this._sourceText(c))}"></ha-icon>`);
+    if (c.presence) {
+      const on = c.presence.heat_on_presence || c.presence.eco_on_absence;
+      const occ = c.presence.occupied === true ? "mdi:account" : c.presence.occupied === false ? "mdi:account-off-outline" : "mdi:account-question-outline";
+      if (on) icons.push(`<ha-icon icon="${occ}" title="${esc(this._t("presenceTitle"))}"></ha-icon>`);
+    }
+    if (d?.reason === "window_open") icons.push(`<ha-icon class="warnicon" icon="mdi:window-open-variant" title="${esc(this._reasonText("window_open"))}"></ha-icon>`);
+    if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
+    if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
+    const unconfigured = !this._hasComfortSource(c);
+    const warn = c.paused_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
+    return `
+      <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
+        <div class="rchead">
+          <span class="rcname">${esc(room.name)}</span>
+          <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
+          <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
         </div>
-        <p>${decision}</p>
-        <p class="muted">${esc(this._t("comfortSource"))}: ${esc(sched)}${next ? ` · ${esc(this._t("nextChange"))} ${esc(next)}` : ""}</p>
-        ${probLine}
-        ${status}
-        ${this._presenceBlock(room, c)}
-        ${this._schedEditor(room.room_id, c)}
-        <div class="settings inline">
-          <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
-          <label>${esc(this._t("ecoTemp"))} ${this._numInput(c.entities.eco, c.eco, 0.5, 10, 21, "°C")}</label>
-          <label>${esc(this._t("allowedDrop"))} ${this._numInput(c.entities.allowed_drop, c.allowed_drop, 0.1, 0, 2, "°C")}</label>
+        <div class="rcbody">
+          <div class="rctemp">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small>°C</small></div>
+          <div class="rcside">
+            <div class="rctarget">${esc(this._t("target"))} <b>${s.off ? esc(this._t("off")) : s.target == null ? "–" : esc(this._fmtNumber(s.target, 1)) + " °C"}</b></div>
+            <div class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</div>
+          </div>
         </div>
-        ${c.room_sensor ? `<label class="tgl comptgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.compensate || "")}" ${c.compensate ? "checked" : ""}><span>${esc(this._t("compensateLabel"))}</span></label>` : `<p class="muted">${esc(this._t("noRoomSensor"))}</p>`}
+        ${unconfigured
+          ? `<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button>`
+          : `<div class="rcfoot"><span class="chip ${d?.reason || ""}">${esc(reason)}</span>${next ? `<span class="muted">${esc(this._t("nextChange"))} ${esc(next)}</span>` : ""}<span class="rcicons">${icons.join("")}</span></div>`}
+        ${warn}
       </div>`;
   }
 
+  _controlTab(entry) {
+    const c = entry.control;
+    if (!c) return "";
+    const modes = ["off", "shadow", "active"]
+      .map((m) => `<button class="seg ${c.mode === m ? "act " + m : ""}" data-act="mode" data-val="${m}" data-entity="${esc(c.entities.mode || "")}">${esc(this._t("mode_" + m))}</button>`).join("");
+    const a = entry.assessment || {};
+    const seasonEntity = c.entities.season_mode || "";
+    const seasons = ["auto", "heating", "summer"]
+      .map((m) => `<button class="seg ${a.season_mode === m ? "act active" : ""}" data-act="mode" data-val="${m}" data-entity="${esc(seasonEntity)}">${esc(this._t("season_" + m))}</button>`).join("");
+    const out = entry.result?.values?.outdoor_mean_72h;
+    const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}`;
+    return `
+      <div class="card ctl">
+        <div class="ctlrow">
+          <div><div class="clabel">${esc(this._t("control"))}</div><div class="segs">${modes}</div></div>
+          <div><div class="clabel">${esc(this._t("season"))}</div><div class="segs">${seasons}</div></div>
+          <button class="iconbtn big" data-modal="home" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
+        </div>
+        <p class="muted">${esc(this._t(`modeHelp_${c.mode}`))}</p>
+        <p class="muted">${seasonNow}</p>
+        ${c.away ? `<p class="warnline">${esc(this._t("awayActive"))}</p>` : ""}
+      </div>
+      <div class="rcards">${entry.rooms.map((r) => this._roomCtlCard(r, entry)).join("")}</div>`;
+  }
+
+  /* ------------------------------------------------------------- modals */
+
+  _modalHtml(entry) {
+    const m = this._modal;
+    if (!m || !entry?.control) return "";
+    const c = entry.control;
+    let title;
+    let body;
+    let tabs = "";
+    if (m.kind === "home") {
+      title = this._t("controlSettings");
+      const log = (c.log || []).slice(0, 25).map((l) => {
+        const when = new Date(l.time).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+        const what = l.action === "set" ? `→ ${this._fmtNumber(l.setpoint, 1)} °C` : this._t("log_" + l.action);
+        return `<li><span class="muted">${esc(when)}</span> <b>${esc(l.room)}</b> ${esc(what)} <span class="muted">(${esc(this._reasonText(l.reason))})</span></li>`;
+      }).join("");
+      body = `
+        <div class="settings">
+          <label>${esc(this._t("maxTemp"))} ${this._numInput(c.entities.max_temperature, c.max_temperature, 0.5, 16, 25, "°C")}</label>
+          <label>${esc(this._t("minInterval"))} ${this._numInput(c.entities.min_interval_min, c.min_interval_min, 5, 5, 120, "min")}</label>
+          <label>${esc(this._t("maxChanges"))} ${this._numInput(c.entities.max_changes_per_day, c.max_changes_per_day, 5, 5, 500, "")}</label>
+          <label>${esc(this._t("defaultPreheat"))} ${this._numInput(c.entities.default_preheat_min, c.default_preheat_min, 5, 0, 360, "min")}</label>
+          <label>${esc(this._t("maxOffset"))} ${this._numInput(c.entities.max_offset, c.max_offset, 0.5, 0, 5, "°C")}</label>
+        </div>
+        <p class="muted">${esc(this._t("tadoNote"))}</p>
+        <h4>${esc(this._t("changesToday"))}: ${c.changes_today} / ${Math.round(c.max_changes_per_day)}</h4>
+        <h4>${esc(this._t("actionLog"))}</h4>
+        ${log ? `<ul class="log">${log}</ul>` : `<p class="muted">${esc(this._t("noActions"))}</p>`}`;
+    } else {
+      const room = entry.rooms.find((r) => r.room_id === m.room);
+      const rc = c.rooms?.[m.room];
+      if (!room || !rc) return "";
+      title = room.name;
+      const names = ["temps", "schedule", ...(rc.presence ? ["presence"] : []), "info"];
+      const tab = names.includes(m.tab) ? m.tab : "temps";
+      tabs = `<nav class="mtabs">${names.map((t) => `<button class="mtab ${t === tab ? "act" : ""}" data-mtab-switch="${t}">${esc(this._t("mtab_" + t))}</button>`).join("")}</nav>`;
+      if (tab === "temps") body = this._tempSettings(rc);
+      else if (tab === "schedule") body = `${this._schedEditor(room.room_id, rc, true)}<p class="muted">${esc(this._t("sourceOrder"))}</p>`;
+      else if (tab === "presence") body = this._presenceBlock(room, rc, true);
+      else body = `
+        <p>${this._decisionHtml(rc, c.mode)}</p>
+        <p class="muted">${esc(this._t("comfortSource"))}: ${esc(this._sourceText(rc))}${this._nextText(rc) ? ` · ${esc(this._t("nextChange"))} ${esc(this._nextText(rc))}` : ""}</p>
+        ${this._probLine(rc)}
+        ${this._pauseLine(room, rc)}
+        <p class="muted">${esc(this._t("thermostat"))}: ${esc(room.sources.climate || "–")}${rc.room_sensor ? ` · ${esc(this._t("roomSensor"))}: ${esc(rc.room_sensor)}` : ""}</p>
+        <p class="muted">${esc(this._t("reconfigureHint"))}</p>`;
+    }
+    return `
+      <div class="backdrop" data-close-modal="1">
+        <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+          <div class="mhead"><b>${esc(title)}</b><button class="iconbtn" data-close-modal="1" aria-label="close"><ha-icon icon="mdi:close"></ha-icon></button></div>
+          ${tabs}
+          <div class="mbody">${body}</div>
+        </div>
+      </div>`;
+  }
 
   _hasComfortSource(c) {
     return !!(c.schedule || (c.comfort_start_entity && c.comfort_end_entity) || c.own_schedule || c.presence?.heat_on_presence);
   }
 
-  _presenceBlock(room, c) {
+  _presenceBlock(room, c, inModal = false) {
     const p = c.presence;
     if (!p) return "";
     const e = c.entities;
@@ -846,10 +1006,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const st = this._hass?.states?.[p.sensor];
     const sensorOk = st && (st.state === "on" || st.state === "off");
     const bedroom = /slaap|bed/i.test(room.name || "") || /slaap|bed/i.test(room.area_id || "");
-    return `
-      <details class="metric" ${p.heat_on_presence || p.eco_on_absence ? "open" : ""}>
-        <summary><span class="mlabel">${esc(this._t("presenceTitle"))}</span><span class="mvalue small">${esc(sensorOk ? occ : this._t("occUnknown"))}</span></summary>
-        <div class="mhelp">
+    const inner = `
           <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(e.heat_on_presence || "")}" ${p.heat_on_presence ? "checked" : ""}><span>${esc(this._t("heatOnPresence"))}</span></label>
           <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(e.eco_on_absence || "")}" ${p.eco_on_absence ? "checked" : ""}><span>${esc(this._t("ecoOnAbsence"))}</span></label>
           <div class="settings inline">
@@ -860,7 +1017,12 @@ class HeatingOptimizerPanel extends HTMLElement {
           ${p.heat_on_presence && !(c.schedule || (c.comfort_start_entity && c.comfort_end_entity) || c.own_schedule) ? `<p class="muted">${esc(this._t("presenceOnly"))}</p>` : ""}
           <p class="muted">${esc(this._t("presenceHelp"))}</p>
           ${bedroom ? `<p class="warnline">${esc(this._t("sleepWarning"))}</p>` : ""}
-        </div>
+        `;
+    if (inModal) return `<p><b>${esc(sensorOk ? occ : this._t("occUnknown"))}</b></p>${inner}`;
+    return `
+      <details class="metric" ${p.heat_on_presence || p.eco_on_absence ? "open" : ""}>
+        <summary><span class="mlabel">${esc(this._t("presenceTitle"))}</span><span class="mvalue small">${esc(sensorOk ? occ : this._t("occUnknown"))}</span></summary>
+        <div class="mhelp">${inner}</div>
       </details>`;
   }
 
@@ -898,10 +1060,10 @@ class HeatingOptimizerPanel extends HTMLElement {
     return `<div class="sbar">${ticks}${segs.map(([a, b]) => `<b style="left:${(a / 1440) * 100}%;width:${((b - a) / 1440) * 100}%"></b>`).join("")}</div>`;
   }
 
-  _schedEditor(roomId, c) {
+  _schedEditor(roomId, c, inModal = false) {
     const week = this._schedWeek(roomId);
     if (!week) {
-      return `<p><button class="zbtn" data-act="sched-new" data-room="${esc(roomId)}">${esc(this._t("schedNew"))}</button></p>`;
+      return `${inModal ? `<p class="muted">${esc(this._t("schedHelp"))}</p>` : ""}<p><button class="zbtn" data-act="sched-new" data-room="${esc(roomId)}">${esc(this._t("schedNew"))}</button></p>`;
     }
     const names = this._t("days").split(",");
     const r = esc(roomId);
@@ -916,10 +1078,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`).join("");
     const dirty = this._schedDirty(roomId);
     const timesFirst = c.comfort_start_entity && c.comfort_end_entity;
-    return `
-      <details class="metric sched" data-sched-room="${r}" ${this._openSched.has(roomId) || dirty ? "open" : ""}>
-        <summary><span class="mlabel">${esc(this._t("weekSchedule"))}${dirty ? ` · <span class="warnline">${esc(this._t("schedUnsaved"))}</span>` : ""}</span></summary>
-        <div class="mhelp">
+    const inner = `
           <p class="muted">${esc(this._t("schedHelp"))}</p>
           ${timesFirst ? `<p class="warnline">${esc(this._t("schedTimesFirst"))}</p>` : ""}
           ${rows}
@@ -931,8 +1090,12 @@ class HeatingOptimizerPanel extends HTMLElement {
             <button class="zbtn act" data-act="sched-save" data-room="${r}" ${dirty ? "" : "disabled"}>${esc(this._t("schedSave"))}</button>
             ${dirty ? `<button class="zbtn" data-act="sched-discard" data-room="${r}">${esc(this._t("schedDiscard"))}</button>` : ""}
             <button class="zbtn" data-act="sched-remove" data-room="${r}">${esc(this._t("schedRemove"))}</button>
-          </div>
-        </div>
+          </div>`;
+    if (inModal) return `${dirty ? `<p class="warnline">${esc(this._t("schedUnsaved"))}</p>` : ""}${inner}`;
+    return `
+      <details class="metric sched" data-sched-room="${r}" ${this._openSched.has(roomId) || dirty ? "open" : ""}>
+        <summary><span class="mlabel">${esc(this._t("weekSchedule"))}${dirty ? ` · <span class="warnline">${esc(this._t("schedUnsaved"))}</span>` : ""}</span></summary>
+        <div class="mhelp">${inner}</div>
       </details>`;
   }
 
@@ -1031,9 +1194,11 @@ class HeatingOptimizerPanel extends HTMLElement {
       target = off ? null : parseFloat(climate.attributes.temperature);
     }
     let heating = null;
+    let pct = null;
     const demand = st(room.sources.heat_demand);
     if (demand && !["unavailable", "unknown"].includes(demand.state)) {
       heating = Number(demand.state) > 0 || demand.state === "on";
+      if (Number.isFinite(Number(demand.state)) && demand.attributes?.unit_of_measurement === "%") pct = Number(demand.state);
     } else if (climate?.attributes?.hvac_action) {
       heating = ["heating", "preheating"].includes(climate.attributes.hvac_action);
     }
@@ -1041,7 +1206,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const humSensor = st(room.sources.humidity);
     let rh = humSensor ? parseFloat(humSensor.state) : NaN;
     if (!Number.isFinite(rh)) rh = parseFloat(climate?.attributes?.current_humidity);
-    return { now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, vent, rh: Number.isFinite(rh) ? rh : null };
+    return { now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
   }
 
   _dew(t, rh) {
@@ -1050,8 +1215,14 @@ class HeatingOptimizerPanel extends HTMLElement {
     return (243.12 * g) / (17.62 - g);
   }
 
-  _liveHtml(room) {
+  _liveHtml(room, compact = false) {
     const s = this._roomState(room);
+    if (compact) {
+      const st = this._statusWord(room, s);
+      return `<span class="cnow">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1)) + "°"}</span>
+        <span class="ctarget">${s.off ? esc(this._t("off")) : s.target == null ? "" : "→ " + esc(this._fmtNumber(s.target, 1)) + "°"}</span>
+        <span class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</span>`;
+    }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
     const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? (VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] : null;
     const ventState = s.vent && !["unavailable", "unknown"].includes(s.vent.state)
@@ -1061,7 +1232,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <div class="stat"><div class="slabel">${esc(this._t("current"))}</div><div class="svalue">${esc(deg(s.now))}</div></div>
       <div class="stat"><div class="slabel">${esc(this._t("target"))}</div><div class="svalue">${s.off ? esc(this._t("off")) : esc(deg(s.target))}</div></div>
       <div class="stat ${s.heating ? "heating" : ""}"><div class="slabel">${esc(this._t("status"))}</div>
-        <div class="svalue"><ha-icon icon="${s.heating ? "mdi:radiator" : "mdi:radiator-off"}"></ha-icon> ${esc(s.heating === null ? "–" : s.heating ? this._t("heatingNow") : this._t("notHeating"))}</div></div>
+        <div class="svalue"><ha-icon icon="${this._statusWord(room, s).icon}"></ha-icon> ${esc(this._statusWord(room, s).text)}</div></div>
       ${s.rh != null ? `<div class="stat ${s.rh < 40 || s.rh > 60 ? "hum-warn" : ""}"><div class="slabel">${esc(this._t("humidity"))}</div><div class="svalue">${esc(this._fmtNumber(s.rh, 0))} %</div><div class="slabel">${esc(s.rh < 40 ? this._t("dry") : s.rh > 60 ? this._t("humid") : this._t("healthy"))}${s.now != null ? ` · ${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C` : ""}</div></div>` : ""}
       ${ventType || ventState ? `<div class="stat"><div class="slabel">${esc(this._t("ventilation"))}</div><div class="svalue small">${esc(ventType || "")}${ventState ? `<br>${esc(this._t("ventLevel"))}: ${esc(ventState)}` : ""}</div></div>` : ""}`;
   }
@@ -1073,7 +1244,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     for (const room of entry.rooms) {
       const el = this.shadowRoot.getElementById(`live-${room.room_id}`);
       if (el) {
-        const html = this._liveHtml(room);
+        const html = this._liveHtml(room, el.dataset.compact === "1");
         if (el._last !== html) {
           el.innerHTML = html;
           el._last = html;
@@ -1437,53 +1608,145 @@ class HeatingOptimizerPanel extends HTMLElement {
     return groups.join("");
   }
 
-  _attention(entry) {
-    const items = [];
-    const result = entry.result;
-    for (const i of result?.issues || []) if (i.severity !== "info") items.push(ISSUE_TEXT[this._lang]?.[i.code] || i.message);
-    for (const r of entry.rooms) {
-      for (const i of r.profile?.issues || []) {
-        if (i.severity === "info") continue;
-        const recent = i.end && Date.now() - Date.parse(i.end) < 6 * 3600e3;
-        if (i.code === "flatline" && recent) items.push(`${r.name}: ${ISSUE_TEXT[this._lang]?.flatline || i.message}`);
+  _money(v, currency, digits = 2) {
+    if (v == null) return "–";
+    return new Intl.NumberFormat(this._lang, { style: "currency", currency: currency || "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+  }
+
+  _reasonLine(r, entry) {
+    const t = (k) => this._t("why_" + k);
+    if (r.code === "finding") {
+      const rec = (entry.recommendations || []).find((x) => x.code === r.finding && (x.room || null) === (r.room || null));
+      return `${r.room ? r.room + ": " : ""}${rec ? rec.title : r.finding}`;
+    }
+    return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "");
+  }
+
+  _hero(entry, currency) {
+    const a = entry.assessment || {};
+    const verdict = a.verdict || "unknown";
+    const score = a.score;
+    const reasons = a.reasons || [];
+    const neg = reasons.filter((r) => r.sign < 0);
+    const pos = reasons.filter((r) => r.sign > 0);
+    const sub = neg.length ? this._reasonLine(neg[0], entry) : pos.length ? this._reasonLine(pos[0], entry) : this._t("verdictSub_" + verdict);
+    const ring = score == null
+      ? `<div class="ring ${verdict}"><ha-icon icon="${verdict === "summer" ? "mdi:weather-sunny" : "mdi:help-circle-outline"}"></ha-icon></div>`
+      : `<div class="ring ${verdict}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" class="trk"/><circle cx="18" cy="18" r="15.9" class="val" stroke-dasharray="${score} 100"/></svg><span>${score}</span></div>`;
+    const list = reasons.filter((r) => r.code !== "summer" && r.code !== "no_rooms").slice(0, 5)
+      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}</span>${r.points ? `<em>−${r.points}</em>` : ""}</li>`).join("");
+    const out = entry.result?.values?.outdoor_now;
+    const quality = entry.result?.data_quality;
+    const chips = [
+      `<span class="hchip" data-tab="control"><ha-icon icon="${a.season === "summer" ? "mdi:weather-sunny" : "mdi:snowflake"}"></ha-icon>${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C` : ""}</span>`,
+      entry.control ? `<span class="hchip" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: ${esc(this._t("mode_" + entry.control.mode))}${entry.control.away ? " · " + esc(this._t("awayNow")) : ""}</span>` : "",
+      quality != null && quality < 70 ? `<span class="hchip warn" data-tab="details"><ha-icon icon="mdi:database-alert-outline"></ha-icon>${esc(this._t("dataShaky"))}</span>` : "",
+    ].join("");
+    return `
+      <div class="hero ${verdict}">
+        <div class="htop">
+          ${ring}
+          <div class="htext">
+            <div class="hverdict">${esc(this._t("verdict_" + verdict))}</div>
+            <div class="hsub">${esc(sub)}</div>
+            <div class="hchips">${chips}</div>
+          </div>
+        </div>
+        ${list ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul><p class="muted">${esc(this._t("scoreHelp"))}</p></details>` : ""}
+      </div>`;
+  }
+
+  _kpis(entry, currency) {
+    const v = entry.result?.values || {};
+    const hc = entry.result?.heat_cost_now || {};
+    const summer = entry.assessment?.season === "summer";
+    const tile = (icon, label, value, sub, cls = "") => `<div class="kpi ${cls}"><div class="klabel"><ha-icon icon="${icon}"></ha-icon>${esc(label)}</div><div class="kvalue">${value}</div>${sub ? `<div class="ksub">${sub}</div>` : ""}</div>`;
+    const tiles = [];
+    if (hc.per_hour != null && !summer) {
+      tiles.push(tile("mdi:home-thermometer-outline", this._t("kpiCostNow"), `${esc(this._money(hc.per_hour, currency))}<small> / ${esc(this._t("hourShort"))}</small>`,
+        esc(this._t("kpiCostNowSub").replace("{day}", this._money(hc.per_day, currency)))));
+      tiles.push(tile("mdi:thermometer-minus", this._t("kpiDegree"), `${esc(this._money(hc.per_degree_month, currency, 0))}<small> / ${esc(this._t("monthShort"))}</small>`, esc(this._t("kpiDegreeSub"))));
+    }
+    const w = v.gas_per_dd_week;
+    const b = v.gas_per_dd_baseline;
+    if (w && w.value != null) {
+      let sub = esc(this._t("kpiUseNoBase"));
+      let cls = "";
+      if (b && b.value) {
+        const pct = Math.round(((w.value - b.value) / b.value) * 100);
+        cls = pct >= 15 ? "bad" : pct <= -5 ? "good" : "";
+        sub = esc((pct > 0 ? this._t("kpiUseMore") : this._t("kpiUseLess")).replace("{pct}", Math.abs(pct)));
       }
-      const c = entry.control?.rooms?.[r.room_id];
-      if (c?.paused_until && entry.control.mode === "active") items.push(`${r.name}: ${this._t("pausedUntil").toLowerCase()} ${new Date(c.paused_until).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" })}`);
+      tiles.push(tile("mdi:fire", this._t("kpiUse"), `${esc(this._fmtNumber(w.value, 2))}<small> m³/${esc(this._t("ddShort"))}</small>`, sub, cls));
     }
-    for (const rec of entry.recommendations || []) {
-      if (["mould_risk_setback", "heating_window_open", "sensor_flatline", "sensor_near_heat_source"].includes(rec.code)) items.push(`${rec.room ? rec.room + ": " : ""}${rec.title}`);
+    if (this._known(v.heating_cost_month)) {
+      tiles.push(tile("mdi:cash", this._t("kpiMonth"), esc(this._money(v.heating_cost_month.value, currency)),
+        this._known(v.heating_cost_today) ? esc(this._t("kpiToday").replace("{v}", this._money(v.heating_cost_today.value, currency))) : ""));
     }
-    return [...new Set(items)];
+    if (this._known(v.measured_savings_percent)) {
+      tiles.push(tile("mdi:trending-down", this._t("kpiSaved"), `${esc(this._fmtNumber(v.measured_savings_percent.value, 0))} %`, this._known(v.measured_savings_cost) ? esc(this._money(v.measured_savings_cost.value, currency)) : "", "good"));
+    }
+    return tiles.length ? `<div class="kpis">${tiles.join("")}</div>` : "";
+  }
+
+  _reassure(entry, currency) {
+    const hc = entry.result?.heat_cost_now || {};
+    const v = entry.result?.values || {};
+    if (entry.assessment?.season === "summer") return "";
+    const parts = [];
+    if (hc.per_hour != null) {
+      parts.push(this._t("reassure1").replace("{hour}", this._money(hc.per_hour, currency)).replace("{evening}", this._money(hc.per_hour * 5, currency)));
+    }
+    parts.push(this._t("reassure2"));
+    if (this._known(v.annual_heating_gas)) {
+      parts.push(this._t("reassure3").replace("{m3}", this._fmtNumber(v.annual_heating_gas.value, 0)).replace("{ref}", this._fmtNumber(entry.assessment?.reference_household_gas || 1100, 0)));
+    }
+    return `<div class="card reassure"><div class="rtitle2"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><b>${esc(this._t("reassureTitle"))}</b></div>${parts.map((t) => `<p>${esc(t)}</p>`).join("")}</div>`;
+  }
+
+  _todoList(entry, currency) {
+    const recs = entry.recommendations || [];
+    const open = recs.filter((r) => !r.dismissed);
+    const hidden = recs.filter((r) => r.dismissed);
+    const show = this._showHidden ? recs : open;
+    const kindIcon = { energy: "mdi:lightning-bolt", health: "mdi:water-alert-outline", comfort: "mdi:sofa-outline", data: "mdi:database-alert-outline", info: "mdi:information-outline" };
+    const items = show.map((r) => `
+      <details class="todo ${r.kind} ${r.dismissed ? "hidden" : ""}">
+        <summary>
+          <ha-icon icon="${kindIcon[r.kind] || "mdi:information-outline"}"></ha-icon>
+          <span class="ttitle">${r.room ? `<span class="troom">${esc(r.room)}</span>` : ""}${esc(r.title)}</span>
+          <span class="tkind">${esc(this._t("kind_" + r.kind))}</span>
+        </summary>
+        <div class="tbody">
+          <p>${esc(r.problem)}</p>
+          <p><b>${esc(this._t("whatToDo"))}</b> ${esc(r.suggestion)}</p>
+          ${r.requires_installer ? `<p class="muted">${esc(this._t("installerNote"))}</p>` : ""}
+          <div class="sactions">
+            ${r.dismissed
+              ? `<button class="zbtn" data-dismiss="${esc(r.key)}" data-days="0">${esc(this._t("showAgain"))}</button>`
+              : `<button class="zbtn" data-dismiss="${esc(r.key)}" data-days="7">${esc(this._t("snoozeWeek"))}</button><button class="zbtn" data-dismiss="${esc(r.key)}" data-forever="1">${esc(this._t("hideForever"))}</button>`}
+          </div>
+        </div>
+      </details>`).join("");
+    return `
+      <div class="sechead"><h2>${esc(this._t("todoTitle"))}${open.length ? ` <span class="count">${open.length}</span>` : ""}</h2>
+        ${hidden.length ? `<button class="linkbtn" data-toggle-hidden="1">${esc((this._showHidden ? this._t("hideHidden") : this._t("showHidden")).replace("{n}", hidden.length))}</button>` : ""}</div>
+      <div class="card todos">${items || `<p class="muted">${esc(this._t("todoEmpty"))}</p>`}</div>`;
   }
 
   _overviewTab(entry, currency) {
-    const v = entry.result?.values || {};
-    const attention = this._attention(entry);
-    const status = attention.length
-      ? `<div class="status warn"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><div><b>${attention.length} ${esc(attention.length === 1 ? this._t("needsAttentionOne") : this._t("needsAttention"))}</b><ul>${attention.slice(0, 5).map((a) => `<li>${esc(a)}</li>`).join("")}</ul></div></div>`
-      : `<div class="status ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${esc(this._t("allGood"))}</b></div>`;
-    const tile = (k) => {
-      const m = METRICS[this._lang][k] || METRICS.en[k];
-      if (!this._known(v[k])) return "";
-      return `<div class="tile"><div class="tlabel">${esc(m[0])}</div><div class="tvalue">${esc(this._fmtValue(k, v[k], currency))}</div>${this._badge(v[k])}</div>`;
-    };
-    const tiles = ["heating_cost_today", "heating_cost_month", "measured_savings_percent", "gas_today"].map(tile).join("");
-    const c = entry.control;
-    const ctl = c ? `<div class="ctlline" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: <b>${esc(this._t("mode_" + c.mode))}</b>${c.away ? ` · <b>${esc(this._t("awayNow"))}</b>` : ""}<span class="chev">›</span></div>` : "";
     const rooms = entry.rooms.map((r) => `
       <div class="mini" data-room-link="${esc(r.room_id)}">
         <div class="mname">${esc(r.name)}</div>
-        <div class="live small" id="live-${esc(r.room_id)}">${this._liveHtml(r)}</div>
+        <div class="live small" id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div>
       </div>`).join("");
-    const recs = (entry.recommendations || []).slice(0, 3)
-      .map((r) => `<li data-tab="rooms" data-room-link="${esc(r.room_id || "")}">${esc(r.room ? r.room + ": " : "")}${esc(r.title)}</li>`).join("");
     return `
-      ${status}
-      ${ctl}
-      ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
+      ${this._hero(entry, currency)}
+      ${this._kpis(entry, currency)}
+      ${this._reassure(entry, currency)}
+      ${this._todoList(entry, currency)}
       <h2>${esc(this._t("rooms"))}</h2>
-      ${rooms ? `<div class="minis">${rooms}</div>` : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}
-      ${recs ? `<h2>${esc(this._t("advice"))}</h2><div class="card"><ul class="toprecs">${recs}</ul>${(entry.recommendations || []).length > 3 ? `<p class="muted small" data-tab="details">${esc(this._t("moreAdvice"))}</p>` : ""}</div>` : ""}`;
+      ${rooms ? `<div class="minis">${rooms}</div>` : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}`;
   }
 
   _roomsTab(entry, currency) {
@@ -1491,13 +1754,6 @@ class HeatingOptimizerPanel extends HTMLElement {
     return `
       <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
       ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
-  }
-
-  _controlTab(entry) {
-    if (!entry.control) return "";
-    return `${this._controlSection(entry)}
-      <h2>${esc(this._t("rooms"))}</h2>
-      ${entry.rooms.map((r) => `<div class="card"><div class="mname big">${esc(r.name)}</div>${this._roomControl(r, entry)}</div>`).join("")}`;
   }
 
   _detailsTab(entry, currency) {
@@ -1559,7 +1815,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
       <nav class="tabs">${["overview", "rooms", "control", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
-      <div class="content">${body}</div>`;
+      <div class="content">${body}</div>
+      ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
     this.shadowRoot.querySelector(".refresh")?.addEventListener("click", () => this._refresh());
@@ -1587,6 +1844,37 @@ class HeatingOptimizerPanel extends HTMLElement {
         this._act(el);
       });
     });
+    const root = this.shadowRoot;
+    root.querySelectorAll("[data-modal]").forEach((el) => el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._modal = { kind: el.dataset.modal, room: el.dataset.room, tab: el.dataset.mtab || "temps" };
+      this._render();
+    }));
+    root.querySelectorAll("[data-mtab-switch]").forEach((el) => el.addEventListener("click", () => {
+      this._modal = { ...this._modal, tab: el.dataset.mtabSwitch };
+      this._render();
+    }));
+    root.querySelectorAll("[data-close-modal]").forEach((el) => el.addEventListener("click", (e) => {
+      if (e.target !== el && !el.matches("button")) return; // clicks inside the dialog do not close it
+      this._closeModal();
+    }));
+    root.querySelectorAll("[data-dismiss]").forEach((el) => el.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const msg = { type: "heating_optimizer/dismiss", key: el.dataset.dismiss };
+      if (el.dataset.forever) msg.forever = true;
+      else if (Number(el.dataset.days) > 0) msg.days = Number(el.dataset.days);
+      try {
+        await this._hass.callWS(msg);
+      } catch (err) {
+        this._error = err?.message || String(err);
+      }
+      this._dataKey = null;
+      await this._load();
+    }));
+    root.querySelectorAll("[data-toggle-hidden]").forEach((el) => el.addEventListener("click", () => {
+      this._showHidden = !this._showHidden;
+      this._render();
+    }));
     this.shadowRoot.querySelectorAll("details.sched").forEach((el) => {
       el.addEventListener("toggle", () => {
         if (el.open) this._openSched.add(el.dataset.schedRoom);
@@ -1781,6 +2069,118 @@ const STYLE = `
     .last { display: none; }
     .content { padding: 8px; }
   }
+
+  /* ---------- 0.9 dashboard ---------- */
+  .hero { border-radius: 16px; padding: 16px; margin: 8px 0 12px; border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); }
+  .hero.good { background: linear-gradient(135deg, rgba(76,175,80,.16), rgba(76,175,80,.04)); }
+  .hero.fair { background: linear-gradient(135deg, rgba(255,152,0,.16), rgba(255,152,0,.04)); }
+  .hero.poor { background: linear-gradient(135deg, rgba(244,67,54,.16), rgba(244,67,54,.04)); }
+  .hero.summer { background: linear-gradient(135deg, rgba(255,193,7,.18), rgba(255,193,7,.04)); }
+  .htop { display: flex; gap: 16px; align-items: center; }
+  .ring { position: relative; width: 76px; height: 76px; flex: none; display: grid; place-items: center; }
+  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 3.2; }
+  .ring .trk { stroke: var(--divider-color); }
+  .ring .val { stroke-linecap: round; stroke: var(--primary-color); }
+  .ring.good .val { stroke: var(--success-color, #2e7d32); }
+  .ring.fair .val { stroke: var(--warning-color, #ef6c00); }
+  .ring.poor .val { stroke: var(--error-color, #c62828); }
+  .ring span { font-size: 24px; font-weight: 600; }
+  .ring ha-icon { --mdc-icon-size: 40px; color: var(--secondary-text-color); }
+  .ring.summer ha-icon { color: #f9a825; }
+  .htext { min-width: 0; }
+  .hverdict { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .hsub { margin-top: 4px; font-size: 14px; color: var(--secondary-text-color); }
+  .hchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .hchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); cursor: pointer; }
+  .hchip ha-icon { --mdc-icon-size: 16px; }
+  .hchip.warn { color: var(--warning-color, #ef6c00); }
+  .hwhy { margin-top: 12px; font-size: 14px; }
+  .hwhy summary { cursor: pointer; color: var(--primary-color); }
+  .hwhy ul { list-style: none; padding: 0; margin: 8px 0; }
+  .hwhy li { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+  .hwhy li span { flex: 1; }
+  .hwhy li em { font-style: normal; color: var(--secondary-text-color); font-size: 12px; }
+  .hwhy li ha-icon { --mdc-icon-size: 18px; }
+  .hwhy li.neg ha-icon { color: var(--warning-color, #ef6c00); }
+  .hwhy li.pos ha-icon { color: var(--success-color, #2e7d32); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; }
+  .klabel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); }
+  .klabel ha-icon { --mdc-icon-size: 16px; }
+  .kvalue { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
+  .kvalue small { font-size: 13px; font-weight: normal; color: var(--secondary-text-color); }
+  .ksub { font-size: 12px; color: var(--secondary-text-color); }
+  .kpi.good .ksub { color: var(--success-color, #2e7d32); }
+  .kpi.bad .ksub { color: var(--error-color, #c62828); }
+  .reassure { border-left: 4px solid var(--primary-color); font-size: 14px; line-height: 1.5; }
+  .reassure p { margin: 6px 0; }
+  .rtitle2 { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .sechead h2 { margin-bottom: 10px; }
+  .count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary-color); color: #fff; font-size: 13px; text-align: center; }
+  .linkbtn { font: inherit; font-size: 13px; border: none; background: none; color: var(--primary-color); cursor: pointer; padding: 4px 0; }
+  .todos { padding: 4px 12px; }
+  .todo { border-bottom: 1px solid var(--divider-color); }
+  .todo:last-child { border-bottom: none; }
+  .todo summary { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
+  .todo summary::-webkit-details-marker { display: none; }
+  .todo summary ha-icon { --mdc-icon-size: 20px; flex: none; }
+  .todo.energy summary ha-icon { color: var(--warning-color, #ef6c00); }
+  .todo.health summary ha-icon { color: #0288d1; }
+  .todo.data summary ha-icon, .todo.info summary ha-icon { color: var(--secondary-text-color); }
+  .todo.hidden { opacity: .55; }
+  .ttitle { flex: 1; font-size: 14px; }
+  .troom { font-weight: 600; margin-right: 6px; }
+  .tkind { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
+  .tbody { padding: 0 0 12px 30px; font-size: 14px; line-height: 1.45; }
+  .tbody p { margin: 4px 0; }
+  .minis { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .live[data-compact] { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; font-size: 14px; flex-wrap: wrap; }
+  .live[data-compact] .cnow { font-size: 24px; font-weight: 300; }
+  .live[data-compact] .ctarget { color: var(--secondary-text-color); }
+  .live[data-compact] .rcstatus { margin-left: auto; }
+  .ctlrow { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-end; }
+  .ctlrow .iconbtn.big { margin-left: auto; }
+  .clabel { font-size: 12px; color: var(--secondary-text-color); margin-top: 6px; }
+  .iconbtn { border: none; background: none; color: var(--secondary-text-color); cursor: pointer; padding: 4px; border-radius: 50%; display: inline-grid; place-items: center; }
+  .iconbtn:hover { background: var(--secondary-background-color, #eee); color: var(--primary-text-color); }
+  .rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+  .rcard { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .rcard.dim { opacity: .7; }
+  .rchead { display: flex; align-items: center; gap: 8px; }
+  .rcname { flex: 1; font-weight: 600; font-size: 16px; }
+  .rcbody { display: flex; align-items: center; gap: 14px; }
+  .rctemp { font-size: 34px; font-weight: 300; line-height: 1; }
+  .rctemp small { font-size: 15px; margin-left: 2px; color: var(--secondary-text-color); }
+  .rcside { display: grid; gap: 4px; font-size: 13px; }
+  .rcstatus { display: inline-flex; align-items: center; gap: 4px; color: var(--secondary-text-color); }
+  .rcstatus ha-icon { --mdc-icon-size: 18px; }
+  .rcstatus.heat { color: #e65100; }
+  .rcstatus.hold { color: #f57c00; }
+  .rcfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; }
+  .rcfoot .chip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); font-size: 12px; }
+  .rcfoot .chip.comfort, .rcfoot .chip.presence { background: rgba(76,175,80,.18); }
+  .rcfoot .chip.preheat { background: rgba(255,152,0,.2); }
+  .rcfoot .chip.window_open, .rcfoot .chip.thermostat_unavailable { background: rgba(244,67,54,.16); }
+  .rcicons { margin-left: auto; display: inline-flex; gap: 4px; color: var(--secondary-text-color); }
+  .rcicons ha-icon { --mdc-icon-size: 18px; }
+  .warnicon { color: var(--warning-color, #ef6c00); }
+  .sw { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw span { position: absolute; inset: 0; border-radius: 10px; background: var(--divider-color); transition: .2s; cursor: pointer; }
+  .sw span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .sw input:checked + span { background: var(--primary-color); }
+  .sw input:checked + span::before { transform: translateX(16px); }
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 10; display: grid; place-items: center; padding: 16px; }
+  .modal { background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 16px; width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,.3); }
+  .mhead { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; font-size: 18px; }
+  .mtabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--divider-color); overflow-x: auto; }
+  .mtab { font: inherit; font-size: 14px; border: none; background: none; color: var(--secondary-text-color); padding: 10px 10px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .mtab.act { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+  .mbody { padding: 12px 16px 18px; overflow-y: auto; font-size: 14px; }
+  .mbody .tgl { margin: 6px 0; display: flex; }
+  @media (max-width: 480px) { .modal { width: 100%; max-height: 92vh; align-self: end; border-radius: 16px 16px 0 0; } .backdrop { padding: 0; } .hverdict { font-size: 19px; } .ring { width: 64px; height: 64px; } }
 `;
 
 if (!customElements.get("heating-optimizer-panel")) {

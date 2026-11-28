@@ -1,20 +1,24 @@
 """WebSocket API for the Heating Optimizer sidebar panel.
 
 Reads the analysis and control state; the only writes are resuming a paused
-room and saving a room's own weekly schedule (admins only).
+room, saving a room's own weekly schedule (admins only) and hiding or
+snoozing advice.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_AREA, DOMAIN, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
+from .heating_core.analytics.assessment import REFERENCE_HOUSEHOLD_GAS, Finding, assess
 from .heating_core.control.timewindow import normalize_week
 from .recommendation_texts import localize
 
@@ -24,6 +28,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_result)
     websocket_api.async_register_command(hass, ws_resume)
     websocket_api.async_register_command(hass, ws_set_schedule)
+    websocket_api.async_register_command(hass, ws_dismiss)
 
 
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
@@ -96,6 +101,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
         "max_offset": st.max_offset,
         "entities": {
             "mode": eid("control_mode"),
+            "season_mode": eid("season_mode"),
             "max_temperature": eid("max_temperature"),
             "min_interval_min": eid("min_interval"),
             "max_changes_per_day": eid("max_changes_per_day"),
@@ -108,7 +114,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
 
 
 def _platform(suffix: str) -> str:
-    if suffix == "control_mode":
+    if suffix in ("control_mode", "season_mode"):
         return "select"
     if suffix.endswith(("control_enabled", "compensation", "heat_on_presence", "eco_on_absence")):
         return "switch"
@@ -154,6 +160,28 @@ async def ws_set_schedule(
             connection.send_result(msg["id"], {"week": week})
             return
     connection.send_error(msg["id"], "not_found", "Unknown room")
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/dismiss",
+        vol.Required("key"): vol.All(str, vol.Length(min=3, max=200)),
+        # days: hide for that many days; null with forever=false: show again
+        vol.Optional("days"): vol.Any(None, vol.All(int, vol.Range(min=1, max=365))),
+        vol.Optional("forever", default=False): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    days = msg.get("days")
+    until = dt_util.utcnow() + timedelta(days=days) if days else None
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        control = getattr(getattr(entry, "runtime_data", None), "control", None)
+        if control is not None and control.store is not None:
+            await control.store.async_dismiss(msg["key"], until, forever=msg["forever"])
+            connection.send_result(msg["id"], {"key": msg["key"]})
+            return
+    connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
 
 
 def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
@@ -215,17 +243,58 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
         "data_quality": data["data_quality"],
         "values": data["values"],
         "issues": data["issues"],
+        "heat_cost_now": data["heat_cost_now"],
     }
     profiles = {r["room_id"]: r for r in data["rooms"]}
     for room in payload["rooms"]:
         room["profile"] = profiles.get(room["room_id"])
+    store = entry.runtime_data.control.store if entry.runtime_data.control else None
+    now = dt_util.utcnow()
+    findings: list[Finding] = []
     for rec in result.recommendations:
         item = localize(rec, lang)
         target = next((r for r in payload["rooms"] if r["name"] == rec.room), None)
+        item["room_id"] = target["room_id"] if target else None
+        key = f"{rec.code}:{item['room_id'] or '-'}"
+        dismissed = bool(store and store.is_dismissed(key, now))
+        finding = Finding(key, rec.code, rec.room, dismissed)
+        findings.append(finding)
+        item.update(
+            key=key,
+            kind=finding.kind,
+            weight=finding.weight,
+            dismissed=dismissed,
+            dismissed_until=store.dismissed_until(key) if dismissed and store else None,
+        )
         if target is not None:
             target["recommendations"].append(item)
         payload["recommendations"].append(item)
+    # biggest impact first; dismissed ones last
+    payload["recommendations"].sort(key=lambda r: (r["dismissed"], -r["weight"]))
+    payload["assessment"] = _assessment(entry, result, findings)
     return payload
+
+
+def _assessment(entry: HeatingOptimizerConfigEntry, result, findings: list[Finding]) -> dict[str, Any]:
+    control = entry.runtime_data.control
+    rooms = list(control.rooms.values()) if control else []
+    without = sum(1 for rc in rooms if rc.climate and not control.has_comfort_source(rc))
+    season = control.season if control else "heating"
+    a = assess(
+        findings,
+        control_mode=control.state.mode if control else None,
+        rooms_total=len(rooms),
+        rooms_without_comfort=without,
+        week=result.gas_per_dd_week,
+        baseline=result.gas_per_dd_baseline,
+        season=season,
+    )
+    return {
+        **a.as_dict(),
+        "season": season,
+        "season_mode": control.state.season_mode if control else "auto",
+        "reference_household_gas": REFERENCE_HOUSEHOLD_GAS,
+    }
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/result"})

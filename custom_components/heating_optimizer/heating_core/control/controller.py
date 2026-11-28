@@ -6,6 +6,8 @@ should have *now*. It never touches boiler or safety settings.
 Rules (in order):
 
 1. Without a usable schedule or thermostat: do nothing.
+1b. Summer: the floor, so the thermostat does not heat (it would not need
+    to anyway, but a schedule could still ask for comfort on a cool evening).
 2. Window open: the lower limit ("floor") so no heat is wasted.
 2b. Everybody away: the floor too (away mode).
 2c. Presence (optional, per room): inside a comfort block, a room that has
@@ -65,6 +67,7 @@ class ControlInput:
     safe_floor: float | None = None  # lowest safe temperature (mould)
     window_open: bool = False
     away: bool = False
+    summer: bool = False
     # --- presence (per room, optional) ---
     occupied: bool | None = None  # None = no presence sensor or unavailable
     heat_on_presence: bool = False
@@ -191,6 +194,8 @@ def _decide_room(inp: ControlInput) -> Decision:
         value = _round_step(min(max(target, floor), inp.max_temperature), inp.step)
         return Decision(value, reason, floor=_round_step(floor, inp.step), **kw)
 
+    if inp.summer:
+        return make(floor, "summer")
     if inp.window_open:
         return make(floor, "window_open")
     if inp.away:

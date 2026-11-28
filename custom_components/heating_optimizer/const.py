@@ -126,6 +126,7 @@ SERVICE_REFRESH: Final = "refresh"
 
 # --- automatic control -------------------------------------------------------
 CONTROL_MODES: Final = ("off", "shadow", "active")
+SEASON_MODES: Final = ("auto", "heating", "summer")
 DEFAULT_COMFORT: Final = 20.0
 DEFAULT_ECO: Final = 16.0
 DEFAULT_ALLOWED_DROP: Final = 0.5

@@ -2,6 +2,33 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.0] - 2026-11-29
+
+### Toegevoegd
+- **Stookoordeel.** Bovenaan het overzicht een score van 0 tot 100 met een
+  oordeel: "Je stookt slim", "Redelijk, maar het kan slimmer" of "Hier lekken
+  warmte en geld weg", plus de redenen erachter. De score begint op 100;
+  alles wat energie of comfort kost gaat eraf (verwarmen met open raam,
+  doorschieten, regeling uit, ruimtes zonder comforttijd, meer verbruik dan
+  normaal). Sensorproblemen tellen niet mee.
+- **Verbruik eerlijk vergeleken**: gas per graaddag deze week tegenover je
+  eigen gemiddelde, zodat een koude week geen "slechte" week is.
+- **Wat kost warmte nu**: je hele huis op 20 °C kost bij het huidige weer
+  ongeveer € x per uur, en wat één graad lager per maand scheelt. Met een
+  uitleg waarom helemaal uitzetten minder oplevert dan het lijkt.
+- **Seizoen**: Automatisch (72-uursgemiddelde van de buitentemperatuur, met
+  een marge tussen 14,5 en 16,5 °C), Stookseizoen of Zomer. In de zomer
+  stuurt de regeling de ondergrens en is er geen stookoordeel.
+- **Eén lijst "Wat kun je verbeteren"** in plaats van aandachtspunten en
+  adviezen apart. Gesorteerd op impact; elk punt kun je een week verbergen
+  of niet meer tonen, en weer terughalen.
+- **Regeling: compacte kaarten** per ruimte met temperatuur, doel, status en
+  de volgende wissel. Een tandwiel opent een venster met de tabbladen
+  Temperaturen, Weekschema, Aanwezigheid en Status. De algemene
+  instellingen en het logboek zitten achter het tandwiel bovenaan.
+- Status "houdt warm (12 %)" als een thermostaat met een klein vermogen de
+  temperatuur vasthoudt, in plaats van "verwarmt".
+
 ## [0.8.3] - 2026-11-29
 
 ### Opgelost

@@ -42,6 +42,25 @@ async def test_panel_and_websocket(hass: HomeAssistant, hass_ws_client, hass_adm
     assert isinstance(entry_data["recommendations"], list)
     assert entry_data["control"]["mode"] == "off"
     assert entry_data["control"]["entities"]["mode"].startswith("select.")
+    a = entry_data["assessment"]
+    assert a["season"] in ("heating", "summer") and a["season_mode"] == "auto"
+    assert a["verdict"] in ("good", "fair", "poor", "summer", "unknown")
+    # control off costs points and is named as a reason
+    if a["score"] is not None:
+        assert any(r["code"] == "control_off" for r in a["reasons"])
+    assert "heat_cost_now" in entry_data["result"]
+    for rec in entry_data["recommendations"]:
+        assert rec["key"].startswith(rec["code"] + ":") and rec["dismissed"] is False
+
+    # hide advice for a week, then show it again
+    key = entry_data["recommendations"][0]["key"] if entry_data["recommendations"] else "overshoot:-"
+    await client.send_json({"id": 2, "type": "heating_optimizer/dismiss", "key": key, "days": 7})
+    assert (await client.receive_json())["success"]
+    store = entry.runtime_data.control.store
+    assert store.is_dismissed(key, __import__("homeassistant.util.dt", fromlist=["x"]).utcnow())
+    await client.send_json({"id": 3, "type": "heating_optimizer/dismiss", "key": key})
+    assert (await client.receive_json())["success"]
+    assert store.dismissed_until(key) is None
     if __import__("os").environ.get("WRITE_PANEL_PAYLOAD"):
         OUT.write_text(json.dumps(msg["result"], indent=1))
 

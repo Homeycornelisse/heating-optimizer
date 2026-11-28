@@ -69,6 +69,13 @@ class HomeResult:
     measured_savings_percent: Value = field(default_factory=lambda: Value.unknown("%", "Not calculated"))
     measured_savings_gas: Value = field(default_factory=lambda: Value.unknown("m³", "Not calculated"))
     measured_savings_cost: Value = field(default_factory=lambda: Value.unknown("EUR", "Not calculated"))
+    outdoor_mean_72h: Value = field(default_factory=lambda: Value.unknown("°C", "Not calculated"))
+    outdoor_now: Value = field(default_factory=lambda: Value.unknown("°C", "Not calculated"))
+    gas_per_dd_week: Value = field(default_factory=lambda: Value.unknown("m³/DD", "Not calculated"))
+    gas_per_dd_baseline: Value = field(default_factory=lambda: Value.unknown("m³/DD", "Not calculated"))
+    annual_heating_gas: Value = field(default_factory=lambda: Value.unknown("m³", "Not calculated"))
+    #: What a warm house (20 °C) costs right now: per_hour, per_day, per_degree_month, kw.
+    heat_cost_now: dict[str, float | None] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -91,8 +98,14 @@ class HomeResult:
                     "measured_savings_percent",
                     "measured_savings_gas",
                     "measured_savings_cost",
+                    "outdoor_mean_72h",
+                    "outdoor_now",
+                    "gas_per_dd_week",
+                    "gas_per_dd_baseline",
+                    "annual_heating_gas",
                 )
             },
+            "heat_cost_now": self.heat_cost_now,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
             "recommendations": [r.as_dict() for r in self.recommendations],
@@ -328,7 +341,38 @@ def analyze_home(data: HomeData) -> HomeResult:
 
     sav_pct, sav_gas, sav_cost = _measured_savings(data, gas_price_now)
 
+    from .analytics.assessment import (
+        annual_heating_gas,
+        gas_per_degree_day,
+        heat_cost_now,
+        outdoor_mean,
+    )
+
+    outdoor_pairs = list(data.outdoor_hourly.numeric()) if data.outdoor_hourly is not None else []
+    out_mean = outdoor_mean(outdoor_pairs, data.now)
+    recent = [v for t, v in outdoor_pairs if data.now - t <= timedelta(hours=3)]
+    out_now = (
+        Value(round(recent[-1], 1), "°C", Provenance.MEASURED, Confidence.HIGH)
+        if recent
+        else Value.unknown("°C", "No outdoor value in the last 3 hours")
+    )
+    dd_week, dd_base = gas_per_degree_day(daily_gas_and_degree_days(data), data.now.astimezone(data.tz).date())
+    annual = (
+        annual_heating_gas(
+            loss.ua.value, data.season_degree_days, cfg.heat_source.effective_efficiency, 9.769
+        )
+        if gas_source
+        else Value.unknown("m³", "Only for gas heating")
+    )
+    cost_now = heat_cost_now(loss.ua.value, out_now.value, hc)
+
     return HomeResult(
+        outdoor_mean_72h=out_mean,
+        outdoor_now=out_now,
+        gas_per_dd_week=dd_week,
+        gas_per_dd_baseline=dd_base,
+        annual_heating_gas=annual,
+        heat_cost_now=cost_now,
         measured_savings_percent=sav_pct,
         measured_savings_gas=sav_gas,
         measured_savings_cost=sav_cost,
