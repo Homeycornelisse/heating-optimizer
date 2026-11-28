@@ -246,7 +246,17 @@ en adviseert Heating Optimizer de vochtigheid te verlagen.
 
 ## 8. Automatische regeling
 
-Per ruimte, elke minuut en bij een wijziging van schema, raam of thermostaat:
+Per ruimte, elke minuut en bij een wijziging van schema, raam of thermostaat.
+
+**Comforttijd.** De bron is, in deze volgorde: twee tijd-entiteiten
+(bijvoorbeeld bedtijd en opstaantijd), het eigen weekschema uit het paneel,
+een Schema-helper van Home Assistant. Geeft een bron geen bruikbaar antwoord,
+dan geldt de volgende. Een weekschema bestaat uit blokken per dag (maandag =
+0). Een blok waarvan het einde niet na het begin ligt (22:00–07:00) loopt
+door in de volgende dag. Aansluitende blokken worden samengevoegd, ook over
+middernacht, zodat er geen onnodige wissel ontstaat. Tijden zijn lokale
+tijd, dus een blok 01:00–09:00 eindigt ook op de dag van de zomertijd om
+09:00.
 
     ondergrens = max(eco, laagste veilige temperatuur)   (die laatste alleen als ≤ 21 °C)
     comfort    = tussen ondergrens en maximum

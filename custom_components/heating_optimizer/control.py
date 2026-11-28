@@ -44,7 +44,7 @@ from .const import (
     WINDOW_ALERT_AFTER,
 )
 from .heating_core.control.controller import ControlInput, Decision, decide
-from .heating_core.control.timewindow import comfort_window, parse_time_of_day
+from .heating_core.control.timewindow import comfort_window, parse_time_of_day, weekly_state
 from .heating_core.models.config import RoomConfig
 
 _LOGGER = logging.getLogger(__name__)
@@ -228,10 +228,10 @@ class ControlManager:
     def comfort_state(self, rc: RoomConfig) -> tuple[bool | None, datetime | None, str | None]:
         """(comfort now, next change, source) from time entities or a schedule.
 
-        Time entities come first: they are the more specific choice (for
-        example a sleep coach that moves the bedtime every day). A source that
-        gives no usable answer does not block the next one, so a deleted or
-        unavailable schedule falls back to the times and vice versa.
+        Order: time entities (the most specific choice, for example a sleep
+        coach that moves the bedtime every day), then the room's own weekly
+        schedule made in the panel, then a Home Assistant schedule helper. A
+        source that gives no usable answer does not block the next one.
         """
         info = self.comfort_info(rc)
         return info["on"], info["next"], info["source"]
@@ -253,6 +253,11 @@ class ControlManager:
                 )
                 return info
             info["problems"].append("times_unreadable")
+        week = self.own_schedule(rc.room_id)
+        if week is not None:
+            on, nxt = weekly_state(dt_util.now(), week)
+            info.update(on=on, next=dt_util.as_utc(nxt) if nxt else None, source="own")
+            return info
         if rc.schedule:
             sched = self.hass.states.get(rc.schedule)
             if sched is not None and sched.state in ("on", "off"):
@@ -264,7 +269,19 @@ class ControlManager:
         return info
 
     def has_comfort_source(self, rc: RoomConfig) -> bool:
-        return bool(rc.schedule or (rc.comfort_start and rc.comfort_end))
+        return bool(
+            rc.schedule or (rc.comfort_start and rc.comfort_end) or self.own_schedule(rc.room_id) is not None
+        )
+
+    def own_schedule(self, room_id: str) -> list[list[list[str]]] | None:
+        return self.store.schedule(room_id) if self.store is not None else None
+
+    async def async_set_own_schedule(self, room_id: str, week: list[list[list[str]]] | None) -> None:
+        """Save (or remove, with None) a room's own weekly schedule and act on it."""
+        if self.store is None:
+            raise RuntimeError("No store")
+        await self.store.async_set_schedule(room_id, week)
+        await self.async_evaluate(urgent_room=room_id)
 
     def _next_schedule_change(self, rc: RoomConfig) -> datetime | None:
         return self.comfort_info(rc)["next"]
@@ -340,7 +357,9 @@ class ControlManager:
             return None
         return next((p for p in data.rooms if p.room_id == room_id), None)
 
-    async def async_evaluate(self) -> None:
+    async def async_evaluate(self, urgent_room: str | None = None) -> None:
+        """Decide for every room. ``urgent_room`` skips the minimum interval
+        for that room, for an explicit user action such as a schedule edit."""
         now = dt_util.utcnow()
         today = dt_util.as_local(now).date()
         if self.state.changes_day != today:
@@ -362,7 +381,7 @@ class ControlManager:
             if room.paused_until:
                 continue
             # Window opened/closed or everybody left/came home: act at once.
-            urgent = bool({"window_open", "away"} & {decision.reason, previous})
+            urgent = room_id == urgent_room or bool({"window_open", "away"} & {decision.reason, previous})
             await self._apply(room_id, rc, room, inp, decision, urgent)
         self._notify()
 
