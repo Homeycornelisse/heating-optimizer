@@ -1,4 +1,8 @@
-"""WebSocket API for the Heating Optimizer sidebar panel (read only)."""
+"""WebSocket API for the Heating Optimizer sidebar panel.
+
+Reads the analysis and control state; the only writes are resuming a paused
+room and saving a room's own weekly schedule (admins only).
+"""
 
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_AREA, DOMAIN, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
+from .heating_core.control.timewindow import normalize_week
 from .recommendation_texts import localize
 
 
@@ -18,6 +23,7 @@ from .recommendation_texts import localize
 def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_result)
     websocket_api.async_register_command(hass, ws_resume)
+    websocket_api.async_register_command(hass, ws_set_schedule)
 
 
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
@@ -49,6 +55,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "comfort_end_entity": rc.comfort_end,
             "comfort_times": [ci["start"], ci["end"]] if ci["start"] else None,
             "comfort_problems": ci["problems"],
+            "own_schedule": control.own_schedule(room_id),
             "schedule_state": None if on is None else ("on" if on else "off"),
             "schedule_next": nxt.isoformat() if nxt else None,
             "decision": room.decision.as_dict() if room.decision else None,
@@ -103,6 +110,33 @@ def ws_resume(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         if control is not None and msg["room_id"] in control.rooms:
             control.resume(msg["room_id"])
             connection.send_result(msg["id"], {"resumed": True})
+            return
+    connection.send_error(msg["id"], "not_found", "Unknown room")
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_schedule",
+        vol.Required("room_id"): str,
+        # None removes the room's own schedule
+        vol.Required("week"): vol.Any(None, list),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_schedule(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    try:
+        week = None if msg["week"] is None else normalize_week(msg["week"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        control = getattr(getattr(entry, "runtime_data", None), "control", None)
+        if control is not None and msg["room_id"] in control.rooms:
+            await control.async_set_own_schedule(msg["room_id"], week)
+            connection.send_result(msg["id"], {"week": week})
             return
     connection.send_error(msg["id"], "not_found", "Unknown room")
 

@@ -80,15 +80,21 @@ const I18N = {
     modeHelp_off: "De regeling doet niets. Heating Optimizer leest en adviseert alleen.",
     modeHelp_shadow: "De regeling rekent alles uit en laat per ruimte zien wat hij zou doen, maar verandert niets aan je thermostaten.",
     modeHelp_active: "De regeling stelt de doeltemperatuur van ruimtes met een comfortschema zelf in. Verander je zelf de temperatuur, dan pauzeert die ruimte tot het volgende schemamoment.",
-    noSchedules: "Nog geen ruimte heeft een comfortschema. Maak een Schema-helper aan en kies die bij de ruimte (opnieuw configureren).",
+    noSchedules: "Nog geen ruimte heeft een comforttijd. Maak hieronder per ruimte een weekschema.",
     controlSettings: "Instellingen regeling",
     maxTemp: "Maximumtemperatuur", minInterval: "Minimale tijd tussen wijzigingen per ruimte", maxChanges: "Maximaal aantal wijzigingen per dag (hele woning)", defaultPreheat: "Standaard voorverwarmtijd zolang er niets is geleerd",
     tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
     changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
     log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
-    needSchedule: "Kies bij deze ruimte een comfortschema, of twee tijd-entiteiten (comfort vanaf en tot, bijvoorbeeld bedtijd en opstaantijd), via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
+    needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
-    fromTimes: "uit tijd-entiteiten", fromSchedule: "uit schema", comfortSource: "Comforttijd",
+    fromTimes: "uit tijd-entiteiten", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
+    weekSchedule: "Weekschema", schedNew: "Eigen weekschema maken", schedSave: "Opslaan", schedDiscard: "Wijzigingen weggooien",
+    schedRemove: "Weekschema verwijderen", schedRemoveConfirm: "Het eigen weekschema van deze ruimte verwijderen?",
+    schedCopyWork: "Maandag naar alle werkdagen", schedCopyAll: "Maandag naar alle dagen", schedAdd: "+ blok", schedUnsaved: "niet opgeslagen",
+    schedHelp: "Teken de blokken waarin de ruimte op comforttemperatuur moet zijn. Een blok dat over middernacht loopt (22:00–07:00) mag. Buiten de blokken geldt de ecotemperatuur. Voorverwarmen en uitlopen gaan automatisch.",
+    schedTimesFirst: "Let op: deze ruimte heeft ook tijd-entiteiten. Die gaan voor; het weekschema is de terugval.",
+    days: "ma,di,wo,do,vr,za,zo", comfortSource: "Comforttijd",
     noSource: "geen comforttijd ingesteld", nowWord: "nu",
     prob_times_unreadable: "De tijd-entiteiten geven geen geldige tijd (verwacht bijvoorbeeld 01:00).",
     prob_schedule_missing: "Het gekozen schema bestaat niet (meer).",
@@ -186,15 +192,21 @@ const I18N = {
     modeHelp_off: "Control does nothing. Heating Optimizer only reads and advises.",
     modeHelp_shadow: "Control calculates everything and shows per room what it would do, without changing your thermostats.",
     modeHelp_active: "Control sets the target temperature of rooms with a comfort schedule. If you change a temperature yourself, that room pauses until the next schedule change.",
-    noSchedules: "No room has a comfort schedule yet. Create a Schedule helper and select it for the room (reconfigure).",
+    noSchedules: "No room has a comfort time yet. Create a weekly schedule per room below.",
     controlSettings: "Control settings",
     maxTemp: "Maximum temperature", minInterval: "Minimum time between changes per room", maxChanges: "Maximum changes per day (whole home)", defaultPreheat: "Default preheat time until learned",
     tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
     changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
     log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
-    needSchedule: "Select a comfort schedule, or two time entities (comfort from and until, e.g. bedtime and wake-up time), via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
+    needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
-    fromTimes: "from time entities", fromSchedule: "from schedule", comfortSource: "Comfort time",
+    fromTimes: "from time entities", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
+    weekSchedule: "Weekly schedule", schedNew: "Create own weekly schedule", schedSave: "Save", schedDiscard: "Discard changes",
+    schedRemove: "Remove weekly schedule", schedRemoveConfirm: "Remove this room's own weekly schedule?",
+    schedCopyWork: "Monday to all weekdays", schedCopyAll: "Monday to all days", schedAdd: "+ block", schedUnsaved: "not saved",
+    schedHelp: "Draw the blocks in which the room should be at comfort temperature. A block may cross midnight (22:00–07:00). Outside the blocks the eco temperature applies. Preheating and coasting are automatic.",
+    schedTimesFirst: "Note: this room also has time entities. They come first; the weekly schedule is the fallback.",
+    days: "Mon,Tue,Wed,Thu,Fri,Sat,Sun", comfortSource: "Comfort time",
     noSource: "no comfort time configured", nowWord: "now",
     prob_times_unreadable: "The time entities do not hold a valid time (expected e.g. 01:00).",
     prob_schedule_missing: "The selected schedule does not exist (any more).",
@@ -228,8 +240,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "geen schema of thermostaat ingesteld", manual_change: "handmatige wijziging", daily_limit: "daglimiet bereikt" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no schedule or thermostat configured", manual_change: "manual change", daily_limit: "daily limit reached" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", daily_limit: "daglimiet bereikt" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", daily_limit: "daily limit reached" },
 };
 
 const PROVENANCE = {
@@ -461,6 +473,8 @@ class HeatingOptimizerPanel extends HTMLElement {
     this._loading = false;
     this._refreshing = false;
     this._openRooms = new Set();
+    this._openSched = new Set();
+    this._schedDraft = {};
     this._charts = {};
     this._timer = null;
     try {
@@ -525,6 +539,8 @@ class HeatingOptimizerPanel extends HTMLElement {
       if (this.shadowRoot?.activeElement?.tagName === "INPUT") return; // user is typing; try next round
       this._dataKey = key;
       this._data = data;
+      // unchanged copies of saved schedules are rebuilt from the new data
+      for (const [id, d] of Object.entries(this._schedDraft)) if (d._clean) delete this._schedDraft[id];
       this._charts = {};
     } catch (err) {
       this._error = err?.message || String(err);
@@ -703,7 +719,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       const what = l.action === "set" ? `→ ${this._fmtNumber(l.setpoint, 1)} °C` : this._t("log_" + l.action);
       return `<li><span class="muted">${esc(when)}</span> <b>${esc(l.room)}</b> ${esc(what)} <span class="muted">(${esc(this._reasonText(l.reason))})</span></li>`;
     }).join("");
-    const configured = Object.values(c.rooms).filter((r) => r.schedule).length;
+    const configured = Object.values(c.rooms).filter((r) => this._hasComfortSource(r)).length;
     return `
       <section>
         <h2>${esc(this._t("control"))}</h2>
@@ -733,8 +749,8 @@ class HeatingOptimizerPanel extends HTMLElement {
   _roomControl(room, entry) {
     const c = entry.control?.rooms?.[room.room_id];
     if (!c) return "";
-    if (!c.schedule) {
-      return `<div class="rctl"><div class="rctlhead"><ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b></div><p class="muted">${esc(this._t("needSchedule"))}</p></div>`;
+    if (!this._hasComfortSource(c) && !this._schedDraft[room.room_id]) {
+      return `<div class="rctl"><div class="rctlhead"><ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b></div><p class="muted">${esc(this._t("needSchedule"))}</p>${this._schedEditor(room.room_id, c)}</div>`;
     }
     const d = c.decision;
     const mode = entry.control.mode;
@@ -766,6 +782,8 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (c.schedule_source === "times" && c.comfort_times) {
       const [a, b] = c.comfort_times;
       sched = `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
+    } else if (c.schedule_source === "own") {
+      sched = `${this._t("fromOwn")} · ${this._t("nowWord")} ${stateWord}`;
     } else if (c.schedule_source === "schedule" && c.schedule_state) {
       sched = `${this._t("fromSchedule")} ${c.schedule_name || c.schedule} · ${this._t("nowWord")} ${stateWord}`;
     } else if (!c.schedule_source) {
@@ -787,6 +805,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <p class="muted">${esc(this._t("comfortSource"))}: ${esc(sched)}${next ? ` · ${esc(this._t("nextChange"))} ${esc(next)}` : ""}</p>
         ${probLine}
         ${status}
+        ${this._schedEditor(room.room_id, c)}
         <div class="settings inline">
           <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
           <label>${esc(this._t("ecoTemp"))} ${this._numInput(c.entities.eco, c.eco, 0.5, 10, 21, "°C")}</label>
@@ -796,8 +815,149 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`;
   }
 
+
+  _hasComfortSource(c) {
+    return !!(c.schedule || (c.comfort_start_entity && c.comfort_end_entity) || c.own_schedule);
+  }
+
+  _ownSchedule(roomId) {
+    return this._data?.entries?.[0]?.control?.rooms?.[roomId]?.own_schedule || null;
+  }
+
+  _schedWeek(roomId) {
+    if (!this._schedDraft[roomId]) {
+      const own = this._ownSchedule(roomId);
+      if (!own) return null;
+      this._schedDraft[roomId] = JSON.parse(JSON.stringify(own));
+      this._schedDraft[roomId]._clean = true;
+    }
+    return this._schedDraft[roomId];
+  }
+
+  _schedDirty(roomId) {
+    const d = this._schedDraft[roomId];
+    return !!d && !d._clean;
+  }
+
+  _schedBar(week, day) {
+    const min = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+    const segs = [];
+    for (const [a, b] of week[day]) {
+      const s0 = min(a), e0 = min(b);
+      segs.push([s0, e0 > s0 ? e0 : 1440]);
+    }
+    for (const [a, b] of week[(day + 6) % 7]) {
+      const s0 = min(a), e0 = min(b);
+      if (e0 <= s0 && e0 > 0) segs.push([0, e0]);
+    }
+    const ticks = [6, 12, 18].map((h) => `<i class="stick" style="left:${(h / 24) * 100}%"></i>`).join("");
+    return `<div class="sbar">${ticks}${segs.map(([a, b]) => `<b style="left:${(a / 1440) * 100}%;width:${((b - a) / 1440) * 100}%"></b>`).join("")}</div>`;
+  }
+
+  _schedEditor(roomId, c) {
+    const week = this._schedWeek(roomId);
+    if (!week) {
+      return `<p><button class="zbtn" data-act="sched-new" data-room="${esc(roomId)}">${esc(this._t("schedNew"))}</button></p>`;
+    }
+    const names = this._t("days").split(",");
+    const r = esc(roomId);
+    const rows = week.map((blocks, d) => `
+      <div class="sday">
+        <span class="dname">${esc(names[d])}</span>
+        ${this._schedBar(week, d)}
+        <div class="sblocks">
+          ${blocks.map(([a, b], i) => `<span class="sblk"><input type="time" step="300" value="${esc(a)}" data-act="sched-time" data-room="${r}" data-day="${d}" data-idx="${i}" data-pos="0" aria-label="${esc(names[d])} start">–<input type="time" step="300" value="${esc(b)}" data-act="sched-time" data-room="${r}" data-day="${d}" data-idx="${i}" data-pos="1" aria-label="${esc(names[d])} end"><button class="xbtn" data-act="sched-del" data-room="${r}" data-day="${d}" data-idx="${i}" aria-label="remove">×</button></span>`).join("")}
+          ${blocks.length < 6 ? `<button class="zbtn" data-act="sched-add" data-room="${r}" data-day="${d}">${esc(this._t("schedAdd"))}</button>` : ""}
+        </div>
+      </div>`).join("");
+    const dirty = this._schedDirty(roomId);
+    const timesFirst = c.comfort_start_entity && c.comfort_end_entity;
+    return `
+      <details class="metric sched" data-sched-room="${r}" ${this._openSched.has(roomId) || dirty ? "open" : ""}>
+        <summary><span class="mlabel">${esc(this._t("weekSchedule"))}${dirty ? ` · <span class="warnline">${esc(this._t("schedUnsaved"))}</span>` : ""}</span></summary>
+        <div class="mhelp">
+          <p class="muted">${esc(this._t("schedHelp"))}</p>
+          ${timesFirst ? `<p class="warnline">${esc(this._t("schedTimesFirst"))}</p>` : ""}
+          ${rows}
+          <div class="sactions">
+            <button class="zbtn" data-act="sched-copy" data-room="${r}" data-target="work">${esc(this._t("schedCopyWork"))}</button>
+            <button class="zbtn" data-act="sched-copy" data-room="${r}" data-target="all">${esc(this._t("schedCopyAll"))}</button>
+          </div>
+          <div class="sactions">
+            <button class="zbtn act" data-act="sched-save" data-room="${r}" ${dirty ? "" : "disabled"}>${esc(this._t("schedSave"))}</button>
+            ${dirty ? `<button class="zbtn" data-act="sched-discard" data-room="${r}">${esc(this._t("schedDiscard"))}</button>` : ""}
+            <button class="zbtn" data-act="sched-remove" data-room="${r}">${esc(this._t("schedRemove"))}</button>
+          </div>
+        </div>
+      </details>`;
+  }
+
+  async _schedAct(el) {
+    const act = el.dataset.act;
+    const roomId = el.dataset.room;
+    const day = Number(el.dataset.day);
+    const idx = Number(el.dataset.idx);
+    if (act === "sched-new") {
+      const work = [["06:30", "08:30"], ["17:00", "22:30"]];
+      this._schedDraft[roomId] = [work, work, work, work, work, [["08:00", "23:00"]], [["08:00", "22:30"]]].map((d) => d.map((b) => [...b]));
+      this._openSched.add(roomId);
+      this._render();
+      return;
+    }
+    const week = this._schedWeek(roomId);
+    if (!week) return;
+    const touch = () => { delete week._clean; };
+    if (act === "sched-time") {
+      if (!el.value) return;
+      week[day][idx][Number(el.dataset.pos)] = el.value.slice(0, 5);
+      touch();
+      // update the bar and the save button without a full render (keeps focus)
+      const row = el.closest(".sday");
+      const bar = row?.querySelector(".sbar");
+      if (bar) bar.outerHTML = this._schedBar(week, day);
+      const det = el.closest("details.sched");
+      const save = det?.querySelector('[data-act="sched-save"]');
+      if (save) save.disabled = false;
+      return;
+    }
+    if (act === "sched-add") {
+      const last = week[day][week[day].length - 1];
+      const start = last ? last[1] : "18:00";
+      const [h, m] = start.split(":").map(Number);
+      const end = `${String(Math.min(23, h + 2)).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      week[day].push([start, end === start ? "23:55" : end]);
+      touch();
+    } else if (act === "sched-del") {
+      week[day].splice(idx, 1);
+      touch();
+    } else if (act === "sched-copy") {
+      const days = el.dataset.target === "work" ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6];
+      for (const d of days) week[d] = week[0].map((b) => [...b]);
+      touch();
+    } else if (act === "sched-discard") {
+      delete this._schedDraft[roomId];
+    } else if (act === "sched-save" || act === "sched-remove") {
+      if (act === "sched-remove" && !window.confirm(this._t("schedRemoveConfirm"))) return;
+      try {
+        const clean = act === "sched-remove" ? null : week.map((d) => d.map((b) => [...b]));
+        await this._hass.callWS({ type: "heating_optimizer/set_schedule", room_id: roomId, week: clean });
+        delete this._schedDraft[roomId];
+        this._error = null;
+      } catch (err) {
+        this._error = err?.message || String(err);
+        window.alert(this._error);
+      }
+      this._dataKey = null;
+      await this._load();
+      return;
+    }
+    this._openSched.add(roomId);
+    this._render();
+  }
+
   async _act(el) {
     const act = el.dataset.act;
+    if (act.startsWith("sched-")) return this._schedAct(el);
     try {
       if (act === "mode" && el.dataset.entity) {
         await this._hass.callService("select", "select_option", { entity_id: el.dataset.entity, option: el.dataset.val });
@@ -1383,6 +1543,12 @@ class HeatingOptimizerPanel extends HTMLElement {
         this._act(el);
       });
     });
+    this.shadowRoot.querySelectorAll("details.sched").forEach((el) => {
+      el.addEventListener("toggle", () => {
+        if (el.open) this._openSched.add(el.dataset.schedRoom);
+        else this._openSched.delete(el.dataset.schedRoom);
+      });
+    });
     this.shadowRoot.querySelectorAll("details.room").forEach((el) => {
       el.addEventListener("toggle", () => {
         const id = el.dataset.room;
@@ -1437,6 +1603,17 @@ const STYLE = `
   .seg.act.shadow { background: rgba(3,169,244,.18); font-weight: 500; }
   .seg.act.active { background: #2e7d32; color: #fff; font-weight: 500; }
   .warnline { color: var(--warning-color, #ef6c00); font-size: 14px; }
+  .sday { display: grid; grid-template-columns: 28px minmax(80px, 1fr); gap: 4px 8px; align-items: center; margin: 8px 0; }
+  .sday .dname { font-weight: 600; }
+  .sbar { position: relative; height: 12px; border-radius: 6px; background: var(--secondary-background-color, #eee); overflow: hidden; }
+  .sbar b { position: absolute; top: 0; bottom: 0; background: var(--primary-color); border-radius: 3px; }
+  .sbar .stick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--divider-color); }
+  .sblocks { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sblk { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--divider-color); border-radius: 8px; padding: 2px 4px; }
+  .sblk input { font: inherit; font-size: 13px; border: none; background: transparent; color: var(--primary-text-color); min-width: 5.6em; max-width: 8.2em; }
+  .xbtn { font: inherit; border: none; background: none; color: var(--secondary-text-color); cursor: pointer; font-size: 16px; padding: 0 4px; }
+  .sactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .zbtn[disabled] { opacity: .5; cursor: default; }
   .settings { display: grid; gap: 8px; }
   .settings label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; font-size: 14px; }
   .settings.inline { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 6px; }

@@ -2,6 +2,28 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.8.0] - 2026-11-29
+
+### Toegevoegd
+- **Eigen weekschema per ruimte**, gemaakt in het paneel (tab Regeling). Een
+  Schema-helper in Home Assistant is niet meer nodig. Per dag maximaal zes
+  blokken, blokken over middernacht mogen, met knoppen om maandag naar de
+  werkdagen of de hele week te kopiëren. Een balk per dag laat de blokken
+  zien. Het schema wordt in de integratie opgeslagen en blijft na een
+  herstart bewaard. Na opslaan reageert de regeling meteen, zonder op de
+  minimale tijd tussen wijzigingen te wachten.
+- WebSocket-commando `heating_optimizer/set_schedule` (alleen beheerders).
+
+### Gewijzigd
+- Volgorde van de comfortbron: tijd-entiteiten, dan het eigen weekschema,
+  dan een Schema-helper.
+- Ruimtes zonder comforttijd tonen in het paneel direct de knop
+  "Eigen weekschema maken" in plaats van een verwijzing naar de instellingen.
+
+### Opgelost
+- Sinds 0.7.2 toonde het paneel bij een ruimte met alleen tijd-entiteiten
+  (zonder schema) de melding "kies een schema" in plaats van de regeling.
+
 ## [0.7.2] - 2026-11-28
 
 ### Gewijzigd

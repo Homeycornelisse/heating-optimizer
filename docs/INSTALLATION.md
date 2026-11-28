@@ -54,15 +54,16 @@ de naam van het gebied voor zetten.
 
 ## Automatische regeling
 
-1. Maak per ruimte een **Schema**-helper: Instellingen → Apparaten en
-   diensten → Helpers → Helper aanmaken → Schema. Teken de blokken waarin
-   de ruimte warm moet zijn (bijvoorbeeld slaapkamer 21:30–07:00).
-2. Kies dat schema bij de ruimte: Heating Optimizer → ruimte → opnieuw
-   configureren → Comfortschema. Of kies twee tijd-entiteiten ("Comfort
-   vanaf" en "Comfort tot"), bijvoorbeeld bedtijd en opstaantijd van een
-   slaapcoach; dan schuift de verwarming automatisch mee. Staan beide
-   ingesteld, dan gaan de tijden voor en is het schema de terugval. In het
-   paneel staat bij elke ruimte welke bron wordt gebruikt.
+1. Open de tab **Heating Optimizer** → Regeling en kies bij een ruimte
+   "Eigen weekschema maken". Teken de blokken waarin de ruimte warm moet
+   zijn (bijvoorbeeld slaapkamer 21:30–07:00) en sla op.
+2. Wil je dat de verwarming meeschuift met iets anders, kies dan bij de
+   ruimte (Heating Optimizer → ruimte → opnieuw configureren) twee
+   tijd-entiteiten ("Comfort vanaf" en "Comfort tot"), bijvoorbeeld bedtijd
+   en opstaantijd van een slaapcoach. Een bestaande Schema-helper kan daar
+   ook. Volgorde: tijd-entiteiten, dan het eigen weekschema, dan een
+   Schema-helper. Geeft een bron geen antwoord, dan geldt de volgende. In
+   het paneel staat bij elke ruimte welke bron wordt gebruikt.
 3. Stel in de tab **Heating Optimizer** per ruimte de comfort- en
    ecotemperatuur in.
 4. Zet de regeling op **Schaduw** om te zien wat hij zou doen, of meteen op

@@ -325,3 +325,59 @@ async def test_room_device_is_linked_to_home_device(hass: HomeAssistant) -> None
     home = devices[entry.entry_id]
     room = devices[f"{entry.entry_id}_{sub}"]
     assert room.via_device_id == home.id
+
+
+async def test_own_weekly_schedule_via_websocket(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """A schedule made in the panel drives the room, no helper needed (SYNTHETIC)."""
+    client = await hass_ws_client(hass)  # authenticate before moving the clock
+    freezer.move_to("2026-11-30 05:45:00+00:00")  # Monday 06:45 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "bedroom", "climate_entity": "climate.bedroom"},
+                subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert control.state.room(sub).decision.reason == "not_configured"
+
+    week = [[["06:30", "8:30"], ["17:00", "22:30"]]] * 5 + [[], [["22:00", "07:00"]]]
+    await client.send_json({"id": 1, "type": "heating_optimizer/set_schedule", "room_id": sub, "week": week})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert msg["result"]["week"][0] == [["06:30", "08:30"], ["17:00", "22:30"]]
+    d = control.state.room(sub).decision
+    assert d.reason == "comfort" and calls[-1].data["temperature"] == 20.0
+
+    await client.send_json({"id": 2, "type": "heating_optimizer/result"})
+    msg = await client.receive_json()
+    room = msg["result"]["entries"][0]["control"]["rooms"][sub]
+    assert room["schedule_source"] == "own" and room["own_schedule"][6] == [["22:00", "07:00"]]
+
+    # invalid input is refused and changes nothing
+    await client.send_json({"id": 3, "type": "heating_optimizer/set_schedule", "room_id": sub, "week": [[]]})
+    msg = await client.receive_json()
+    assert not msg["success"] and msg["error"]["code"] == "invalid_format"
+
+    # survives a reload
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.control.own_schedule(sub)[0][0] == ["06:30", "08:30"]
+
+    # removing it: back to "not configured"
+    await client.send_json({"id": 4, "type": "heating_optimizer/set_schedule", "room_id": sub, "week": None})
+    msg = await client.receive_json()
+    assert msg["success"]
+    assert entry.runtime_data.control.state.room(sub).decision.reason == "not_configured"
