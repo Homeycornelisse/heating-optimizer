@@ -108,6 +108,7 @@ def split_gas_heating(
     heating_hours: set[datetime],
     *,
     baseline_hours: Sequence[float] | None = None,
+    known_hours: set[datetime] | None = None,
 ) -> GasSplit:
     """Estimate which part of the gas use was for space heating.
 
@@ -124,7 +125,41 @@ def split_gas_heating(
     "baseline counted twice" (low). With few non-heating hours the confidence
     is low. Hours with heat demand in rooms that are *not* configured are a
     known source of error: it is mentioned in the note.
+
+    ``known_hours`` lists the hours for which heat demand is actually known.
+    Gas in other hours cannot be classified: without any known hour the
+    result is unknown (never "0 m³ heating"), otherwise that gas widens the
+    band and lowers the confidence.
     """
+    if known_hours is not None:
+        unknown_gas = sum(v for t, v in hourly_gas if t not in known_hours)
+        known_gas = [(t, v) for t, v in hourly_gas if t in known_hours]
+        if hourly_gas and not known_gas:
+            note = "Heat demand unknown: add rooms with a thermostat or heat-demand entity"
+            return GasSplit(
+                Value.unknown("m³", note),
+                Value.unknown("m³", note),
+                sum(v for _, v in hourly_gas),
+                None,
+                0,
+                0,
+            )
+        if unknown_gas > 0:
+            part = split_gas_heating(known_gas, heating_hours, baseline_hours=baseline_hours)
+            h = part.heating
+            if h.value is not None:
+                h.high = round((h.high if h.high is not None else h.value) + unknown_gas, 3)
+                h.low = h.low if h.low is not None else h.value
+                h.confidence = Confidence.LOW
+                h.provenance = Provenance.ESTIMATED
+                h.note = (h.note + "; " if h.note else "") + (
+                    f"{unknown_gas:.3f} m³ in hours with unknown heat demand not classified"
+                )
+            part.total = sum(v for _, v in hourly_gas)
+            part.other = Value(
+                round(part.total - (h.value or 0.0), 3), "m³", Provenance.ESTIMATED, Confidence.LOW
+            )
+            return part
     total = sum(v for _, v in hourly_gas)
     other_vals = [v for t, v in hourly_gas if t not in heating_hours]
     pool = list(baseline_hours) if baseline_hours else other_vals

@@ -61,7 +61,7 @@ class HomeResult:
     house_heat_loss: Value
     season_cost: Value
     savings_potential: Value
-    data_quality: float
+    data_quality: float | None
     issues: list[DataIssue]
     any_heat_demand: bool | None = None
 
@@ -183,13 +183,15 @@ def analyze_home(data: HomeData) -> HomeResult:
         v for t, v in data.gas_hourly if t in data.demand_known_hours and t not in data.heating_hours
     ]
     split_today: GasSplit = split_gas_heating(
-        hourly_today, data.heating_hours, baseline_hours=baseline_pool or None
+        hourly_today, data.heating_hours, baseline_hours=baseline_pool or None,
+        known_hours=data.demand_known_hours,
     )
     hourly_month = [(t, v) for t, v in data.gas_hourly if t >= month_start]
     covered_month = {t for t, _ in hourly_month}
     hourly_month.extend((t, v) for t, v in hourly_today if t not in covered_month)
     split_month = split_gas_heating(
-        hourly_month, data.heating_hours, baseline_hours=baseline_pool or None
+        hourly_month, data.heating_hours, baseline_hours=baseline_pool or None,
+        known_hours=data.demand_known_hours,
     )
     month_hours = {t for t, _ in hourly_month}
     if month_hours and len(month_hours & data.demand_known_hours) < 0.8 * len(month_hours):
@@ -275,9 +277,19 @@ def analyze_home(data: HomeData) -> HomeResult:
     )
 
     room_scores = [p.data_quality for p in profiles]
-    quality = round(sum(room_scores) / len(room_scores), 1) if room_scores else 0.0
+    if not data.rooms:
+        issues.append(
+            DataIssue(
+                "no_rooms",
+                "configuration",
+                IssueSeverity.INFO,
+                "No rooms configured yet: room analysis and the heating gas split are unavailable",
+            )
+        )
+    quality = round(sum(room_scores) / len(room_scores), 1) if room_scores else None
     penalty = sum(10 for i in issues if i.severity == IssueSeverity.WARNING)
-    quality = max(0.0, quality - penalty)
+    if quality is not None:
+        quality = max(0.0, quality - penalty)
 
     any_demand: bool | None = None
     demand_series = [r.heating_active for r in data.rooms if r.heating_active is not None]
@@ -369,7 +381,12 @@ def _house_loss(data: HomeData, profiles: list[RoomThermalProfile]) -> HouseHeat
             continue
         if len(out_by_day.get(day, [])) < 20 or len(indoor_by_day.get(day, [])) < 20:
             continue
-        split = split_gas_heating(hours, data.heating_hours, baseline_hours=baseline_pool or None)
+        split = split_gas_heating(
+            hours,
+            data.heating_hours,
+            baseline_hours=baseline_pool or None,
+            known_hours=data.demand_known_hours,
+        )
         if split.heating.value is None:
             continue
         q = split.heating.value * cfg.gas_kwh_per_m3 * eff

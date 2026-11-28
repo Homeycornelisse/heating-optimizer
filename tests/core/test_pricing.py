@@ -70,3 +70,22 @@ def test_gas_split_no_heating_hours():
     hours = [T + timedelta(hours=i) for i in range(5)]
     split = split_gas_heating([(h, 0.1) for h in hours], set())
     assert split.heating.value == 0.0
+
+
+def test_gas_split_with_unknown_demand_is_unknown_not_zero():
+    hours = [T + timedelta(hours=i) for i in range(5)]
+    split = split_gas_heating([(h, 0.2) for h in hours], set(), known_hours=set())
+    assert split.heating.value is None
+    assert split.heating.confidence == Confidence.INSUFFICIENT
+
+
+def test_gas_split_with_partly_unknown_demand_widens_band():
+    hours = [T + timedelta(hours=i) for i in range(60)]
+    known = set(hours[:50])
+    heating = set(hours[:50:2])
+    gas = [(h, 0.05 + (0.3 if h in heating else 0.0)) for h in hours]
+    split = split_gas_heating(gas, heating, known_hours=known)
+    assert split.heating.value == pytest.approx(25 * 0.3, abs=1e-6)
+    assert split.heating.confidence == Confidence.LOW
+    assert split.heating.high >= split.heating.value + 10 * 0.05 - 1e-9
+    assert "unknown heat demand" in split.heating.note

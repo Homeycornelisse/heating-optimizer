@@ -106,3 +106,17 @@ def test_exports():
     files = to_csv(result)
     assert set(files) == {"values.csv", "segments.csv", "data_issues.csv", "recommendations.csv"}
     assert files["values.csv"].startswith("scope,metric,value")
+
+
+def test_home_without_rooms_reports_unknown_heating_not_zero():
+    data = build_home()
+    data.rooms = []
+    data.heating_hours = set()
+    data.demand_known_hours = set()
+    result = analyze_home(data)
+    assert result.gas_today.value is not None  # the meter itself is still measured
+    assert result.heating_gas_today.value is None
+    assert result.heating_cost_today.value is None
+    assert result.heating_cost_month.value is None
+    assert result.data_quality is None
+    assert "no_rooms" in {i.code for i in result.issues}

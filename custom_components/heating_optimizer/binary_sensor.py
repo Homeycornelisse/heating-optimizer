@@ -150,6 +150,9 @@ class DataProblemSensor(HomeEntity, BinarySensorEntity):
         if r is None:
             return None
         warnings = [i for i in r.issues if i.severity != IssueSeverity.INFO]
+        if r.data_quality is None:
+            # No rooms configured: only meter-level warnings can be judged.
+            return True if warnings else None
         return r.data_quality < DATA_PROBLEM_THRESHOLD or bool(warnings)
 
     @property

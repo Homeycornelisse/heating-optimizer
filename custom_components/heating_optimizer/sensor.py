@@ -134,7 +134,7 @@ HOME_SENSORS: tuple[HomeSensorDescription, ...] = (
     ),
     HomeSensorDescription(
         key="recommendations",
-        value_fn=lambda r: float(len(r.recommendations)),
+        value_fn=lambda r: len(r.recommendations),
     ),
     HomeSensorDescription(
         key="last_analysis",
