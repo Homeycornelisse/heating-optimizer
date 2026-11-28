@@ -95,6 +95,23 @@ class ControlState:
         return self.rooms.setdefault(room_id, RoomControl())
 
 
+def _frozen_in_analysis(profile, entity_id: str, now: datetime) -> bool:
+    """True when the latest analysis found this sensor stuck on one value until now.
+
+    ``last_changed`` alone is not enough: Home Assistant resets it at every
+    restart, so a dead sensor looks fresh again for hours. The analysis looks
+    at the recorded values themselves.
+    """
+    quality = getattr(profile, "quality", None)
+    for issue in getattr(quality, "issues", None) or []:
+        if issue.code != "flatline" or issue.source != entity_id or not issue.end:
+            continue
+        end = issue.end if isinstance(issue.end, datetime) else dt_util.parse_datetime(str(issue.end))
+        if end is not None and now - end < timedelta(hours=2):
+            return True
+    return False
+
+
 def _float(value: Any) -> float | None:
     try:
         f = float(value)
@@ -357,7 +374,11 @@ class ControlManager:
             ts = self.hass.states.get(rc.temperature)
             temp = _float(ts.state) if ts else None
             # A sensor stuck on one value (e.g. empty battery) must not steer.
-            room_sensor_ok = ts is not None and now - ts.last_changed < ROOM_SENSOR_STALE
+            room_sensor_ok = (
+                ts is not None
+                and now - ts.last_changed < ROOM_SENSOR_STALE
+                and not _frozen_in_analysis(profile, rc.temperature, now)
+            )
         thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
         has_room_sensor = temp is not None
         if not room_sensor_ok and thermostat_temp is not None:

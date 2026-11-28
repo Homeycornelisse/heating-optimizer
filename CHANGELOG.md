@@ -2,6 +2,14 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.8.3] - 2026-11-29
+
+### Opgelost
+- Een dode kamersensor leek na elke herstart van Home Assistant weer "vers",
+  omdat Home Assistant dan het moment van de laatste wijziging opnieuw zet.
+  De regeling kijkt nu ook naar de analyse: zag die de waarde tot de laatste
+  twee uur bevroren, dan gebruikt de regeling de thermostaat.
+
 ## [0.8.2] - 2026-11-29
 
 ### Opgelost

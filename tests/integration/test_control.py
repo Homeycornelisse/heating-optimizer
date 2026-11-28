@@ -224,6 +224,22 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     inp = control.build_input(sub, control.rooms[sub], None)
     assert inp.current_temperature == 19.6 and not inp.room_sensor_ok
 
+    # After a restart last_changed is fresh again, but the analysis still saw
+    # the value frozen until just now: keep treating the sensor as dead.
+    from types import SimpleNamespace
+
+    from custom_components.heating_optimizer.heating_core.models.results import DataIssue, IssueSeverity
+
+    hass.states.async_set("sensor.bedroom_room", "16.6", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    hass.states.async_set("sensor.bedroom_room", "16.5", {"unit_of_measurement": "°C", "device_class": "temperature"})
+    assert control.build_input(sub, control.rooms[sub], None).room_sensor_ok
+    flat = DataIssue("flatline", "sensor.bedroom_room", IssueSeverity.WARNING, "stuck",
+                     start=(dt_util.utcnow() - timedelta(days=60)).isoformat(),
+                     end=(dt_util.utcnow() - timedelta(minutes=20)).isoformat())
+    profile = SimpleNamespace(quality=SimpleNamespace(issues=[flat]))
+    inp = control.build_input(sub, control.rooms[sub], profile)
+    assert not inp.room_sensor_ok and inp.current_temperature == 19.6
+
     # Switching compensation off is honoured too.
     control.state.room(sub).compensate = False
     await control.async_evaluate()
