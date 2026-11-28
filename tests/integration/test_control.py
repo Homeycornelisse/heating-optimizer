@@ -220,6 +220,9 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     d = control.state.room(sub).decision
     assert d.compensation == "stale" and d.command == 18.0
     assert calls[-1].data["temperature"] == 18.0
+    # ...and the frozen 16.5 °C is not used as room temperature: the thermostat's 19.6 is
+    inp = control.build_input(sub, control.rooms[sub], None)
+    assert inp.current_temperature == 19.6 and not inp.room_sensor_ok
 
     # Switching compensation off is honoured too.
     control.state.room(sub).compensate = False

@@ -360,6 +360,10 @@ class ControlManager:
             room_sensor_ok = ts is not None and now - ts.last_changed < ROOM_SENSOR_STALE
         thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
         has_room_sensor = temp is not None
+        if not room_sensor_ok and thermostat_temp is not None:
+            # A frozen room sensor (empty battery) would say the room is warm
+            # forever, so preheating never starts. Use the thermostat instead.
+            temp = None
         if temp is None:
             temp = thermostat_temp
         window_open = any(

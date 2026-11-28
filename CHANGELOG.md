@@ -2,6 +2,20 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.8.2] - 2026-11-29
+
+### Opgelost
+- Een vastgelopen kamersensor (bijvoorbeeld een lege batterij, al uren
+  dezelfde waarde) werd nog wel als kamertemperatuur gebruikt. Bleef die op
+  een hoge waarde hangen, dan dacht de regeling dat de kamer warm was en
+  begon hij nooit met voorverwarmen. Nu gebruikt de regeling dan de meting
+  van de thermostaat.
+
+### Gewijzigd
+- Tijd-entiteiten met hetzelfde begin en eind (bijvoorbeeld een automatisering
+  die zo "vandaag geen comforttijd" aangeeft) staan in het paneel als
+  "geen comforttijd" in plaats van "10:00–10:00".
+
 ## [0.8.1] - 2026-11-29
 
 ### Toegevoegd

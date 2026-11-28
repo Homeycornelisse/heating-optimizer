@@ -88,7 +88,7 @@ const I18N = {
     log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
     needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
-    fromTimes: "uit tijd-entiteiten", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
+    fromTimes: "uit tijd-entiteiten", noComfortToday: "geen comforttijd (begin en eind gelijk)", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
     presenceTitle: "Aanwezigheid", heatOnPresence: "Verwarmen als er iemand is (ook buiten de comforttijd)",
     ecoOnAbsence: "Lager zetten als er niemand is (binnen de comforttijd)", presenceDelay: "Aanwezig na", absenceDelay: "Afwezig na",
     occYes: "nu: iemand aanwezig", occNo: "nu: niemand aanwezig", occMaybe: "nu: net beweging gezien, nog niet zeker", occUnknown: "sensor geeft geen waarde",
@@ -206,7 +206,7 @@ const I18N = {
     log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
     needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
-    fromTimes: "from time entities", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
+    fromTimes: "from time entities", noComfortToday: "no comfort time (start equals end)", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
     presenceTitle: "Presence", heatOnPresence: "Heat when someone is there (also outside comfort time)",
     ecoOnAbsence: "Lower when nobody is there (within comfort time)", presenceDelay: "Present after", absenceDelay: "Absent after",
     occYes: "now: someone present", occNo: "now: nobody present", occMaybe: "now: movement seen, not sure yet", occUnknown: "sensor gives no value",
@@ -793,7 +793,9 @@ class HeatingOptimizerPanel extends HTMLElement {
     let sched;
     if (c.schedule_source === "times" && c.comfort_times) {
       const [a, b] = c.comfort_times;
-      sched = `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
+      sched = a === b
+        ? `${this._t("noComfortToday")} (${this._t("fromTimes")})`
+        : `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
     } else if (c.schedule_source === "presence") {
       sched = this._t("presenceOnly");
     } else if (c.schedule_source === "own") {
