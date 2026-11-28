@@ -1,0 +1,92 @@
+"""Constants for the Heating Optimizer integration."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Final
+
+DOMAIN: Final = "heating_optimizer"
+MANUFACTURER: Final = "Homey Cornelisse"
+
+SUBENTRY_ROOM: Final = "room"
+
+# --- home (config entry data/options) ---------------------------------------
+CONF_HEAT_SOURCE: Final = "heat_source"
+CONF_EFFICIENCY: Final = "efficiency"
+CONF_GAS_PRICE: Final = "gas_price"
+CONF_ELECTRICITY_PRICE: Final = "electricity_price"
+CONF_GAS_PRICE_ENTITY: Final = "gas_price_entity"
+CONF_ELECTRICITY_PRICE_ENTITY: Final = "electricity_price_entity"
+CONF_OUTDOOR_TEMPERATURE: Final = "outdoor_temperature"
+CONF_GAS_METER: Final = "gas_meter"
+CONF_ELECTRICITY_METER: Final = "electricity_meter"
+CONF_HOUSE_TYPE: Final = "house_type"
+CONF_CONSTRUCTION_YEAR: Final = "construction_year"
+CONF_INSULATION: Final = "insulation"
+CONF_HEATING_SYSTEM: Final = "heating_system"
+CONF_MIN_COMFORT: Final = "min_comfort_temperature"
+CONF_MAX_OVERSHOOT: Final = "max_overshoot"
+CONF_SCAN_INTERVAL: Final = "scan_interval_minutes"
+CONF_SEASON_DEGREE_DAYS: Final = "season_degree_days"
+
+# --- room (subentry data) ---------------------------------------------------
+CONF_AREA: Final = "area_id"
+CONF_TEMPERATURE: Final = "temperature_sensor"
+CONF_CLIMATE: Final = "climate_entity"
+CONF_TARGET: Final = "target_temperature_entity"
+CONF_HEAT_DEMAND: Final = "heat_demand_entity"
+CONF_HUMIDITY: Final = "humidity_sensor"
+CONF_VALVE: Final = "valve_position_entity"
+CONF_WINDOWS: Final = "window_sensors"
+CONF_PRESENCE: Final = "presence_sensor"
+CONF_POWER: Final = "power_sensor"
+CONF_ENERGY: Final = "energy_sensor"
+CONF_FLOW_TEMP: Final = "flow_temperature_sensor"
+CONF_RETURN_TEMP: Final = "return_temperature_sensor"
+
+ROOM_ENTITY_KEYS: Final = (
+    CONF_TEMPERATURE,
+    CONF_CLIMATE,
+    CONF_TARGET,
+    CONF_HEAT_DEMAND,
+    CONF_HUMIDITY,
+    CONF_VALVE,
+    CONF_WINDOWS,
+    CONF_PRESENCE,
+    CONF_POWER,
+    CONF_ENERGY,
+    CONF_FLOW_TEMP,
+    CONF_RETURN_TEMP,
+)
+
+HEAT_SOURCES: Final = (
+    "gas_boiler",
+    "heat_pump",
+    "hybrid",
+    "airco",
+    "electric_convector",
+    "infrared",
+    "electric_floor",
+    "district",
+    "other",
+)
+HOUSE_TYPES: Final = ("apartment", "terraced", "corner", "semi_detached", "detached", "other")
+INSULATION_LEVELS: Final = ("poor", "moderate", "good", "very_good", "unknown")
+HEATING_SYSTEMS: Final = ("radiators", "floor_heating", "mixed", "air", "electric", "other")
+
+DEFAULT_SCAN_INTERVAL_MIN: Final = 30
+DEFAULT_SEASON_DEGREE_DAYS: Final = 2900.0
+DEFAULT_MIN_COMFORT: Final = 18.0
+DEFAULT_MAX_OVERSHOOT: Final = 1.0
+
+#: Detailed state history window. The recorder purges states after
+#: ``purge_keep_days`` (default 10); we never ask for more than it keeps.
+HISTORY_DAYS: Final = 10
+#: Long-term statistics window (hourly means/changes are kept indefinitely).
+STATISTICS_DAYS: Final = 90
+ANALYSIS_WINDOWS: Final = (7, 14, 30, 90)
+
+STARTUP_DELAY: Final = timedelta(seconds=60)
+EXPORT_DIR: Final = "heating_optimizer"
+SERVICE_EXPORT: Final = "export_report"
+SERVICE_REFRESH: Final = "refresh"

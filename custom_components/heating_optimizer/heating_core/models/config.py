@@ -1,0 +1,88 @@
+"""Configuration models (platform-neutral)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+
+class HeatSourceType(StrEnum):
+    GAS_BOILER = "gas_boiler"
+    HEAT_PUMP = "heat_pump"
+    HYBRID = "hybrid"
+    AIRCO = "airco"
+    ELECTRIC_CONVECTOR = "electric_convector"
+    INFRARED = "infrared"
+    ELECTRIC_FLOOR = "electric_floor"
+    DISTRICT = "district"
+    OTHER = "other"
+
+
+#: Conservative default efficiencies. Users can override them. Electric
+#: resistance heating converts 100 % of electricity into heat inside the room.
+DEFAULT_EFFICIENCY: dict[HeatSourceType, float] = {
+    HeatSourceType.GAS_BOILER: 0.90,  # modern HR condensing boiler, upper heating value
+    HeatSourceType.HEAT_PUMP: 3.5,  # seasonal COP placeholder (SCOP)
+    HeatSourceType.HYBRID: 0.90,
+    HeatSourceType.AIRCO: 3.0,
+    HeatSourceType.ELECTRIC_CONVECTOR: 1.0,
+    HeatSourceType.INFRARED: 1.0,
+    HeatSourceType.ELECTRIC_FLOOR: 1.0,
+    HeatSourceType.DISTRICT: 1.0,
+    HeatSourceType.OTHER: 1.0,
+}
+
+
+@dataclass(slots=True)
+class HeatSourceConfig:
+    type: HeatSourceType = HeatSourceType.GAS_BOILER
+    #: Efficiency (fraction) for combustion/resistance, or (S)COP for heat pumps.
+    efficiency: float | None = None
+
+    @property
+    def effective_efficiency(self) -> float:
+        return self.efficiency if self.efficiency else DEFAULT_EFFICIENCY[self.type]
+
+
+@dataclass(slots=True)
+class BuildingInfo:
+    """All building fields are optional; they are context, not model inputs."""
+
+    house_type: str | None = None
+    construction_year: int | None = None
+    insulation: str | None = None
+    heating_system: str | None = None
+
+
+@dataclass(slots=True)
+class RoomConfig:
+    room_id: str
+    name: str
+    temperature: str | None = None
+    climate: str | None = None
+    target_temperature: str | None = None
+    heat_demand: str | None = None
+    humidity: str | None = None
+    valve_position: str | None = None
+    windows: list[str] = field(default_factory=list)
+    presence: str | None = None
+    power: str | None = None
+    energy: str | None = None
+    flow_temperature: str | None = None
+    return_temperature: str | None = None
+
+
+@dataclass(slots=True)
+class HomeConfig:
+    heat_source: HeatSourceConfig = field(default_factory=HeatSourceConfig)
+    building: BuildingInfo = field(default_factory=BuildingInfo)
+    gas_price: float | None = None  # EUR per m3
+    electricity_price: float | None = None  # EUR per kWh
+    gas_price_entity: str | None = None
+    electricity_price_entity: str | None = None
+    outdoor_temperature: str | None = None
+    gas_meter: str | None = None
+    electricity_meter: str | None = None
+    rooms: list[RoomConfig] = field(default_factory=list)
+    #: Upper heating value of Dutch natural gas (35.17 MJ/m3 = 9.77 kWh/m3).
+    gas_kwh_per_m3: float = 9.769

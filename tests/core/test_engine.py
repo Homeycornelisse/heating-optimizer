@@ -1,0 +1,108 @@
+import json
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from heating_core.engine import HomeData, analyze_home, heating_hours_from_series, local_day_start
+from heating_core.models.config import HeatSourceConfig, HeatSourceType, HomeConfig
+from heating_core.models.results import Confidence
+from heating_core.models.timeseries import TimeSeries
+from heating_core.report import to_csv, to_json
+from heating_core.thermal.profile import RoomData
+
+from .synthetic import simulate_room
+
+AMS = ZoneInfo("Europe/Amsterdam")
+
+
+def test_local_day_start_handles_dst():
+    # 2026-03-29: clocks go forward in NL. Midnight is still 23:00 UTC the day before.
+    now = datetime(2026, 3, 29, 12, 0, tzinfo=UTC)
+    assert local_day_start(now, AMS) == datetime(2026, 3, 28, 23, 0, tzinfo=UTC)
+    # 2026-10-25: clocks go back; midnight local = 22:00 UTC (CEST still active at 00:00).
+    now = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)
+    assert local_day_start(now, AMS) == datetime(2026, 10, 24, 22, 0, tzinfo=UTC)
+
+
+def test_heating_hours_from_series():
+    t = datetime(2026, 1, 1, tzinfo=UTC)
+    s = TimeSeries.from_pairs("a", [(t, False), (t + timedelta(minutes=90), True), (t + timedelta(minutes=100), False)])
+    active, known = heating_hours_from_series([s], t, t + timedelta(hours=3))
+    assert active == {t + timedelta(hours=1)}
+    assert len(known) == 3
+
+
+def build_home():
+    temp, sp, act, out = simulate_room(days=3)
+    end = temp.end
+    day_start = local_day_start(end, AMS)
+    room = RoomData("r1", "Room", temp.start, end, temp, sp, act, outdoor=out)
+    # Synthetic gas meter: 0.1 m3 per heating 5-min step... simple: steady 0.05/h + reset
+    readings = []
+    value = 1000.0
+    t = day_start - timedelta(hours=2)
+    while t <= end:
+        readings.append((t, round(value, 3)))
+        value += 0.02
+        t += timedelta(minutes=30)
+    gas = TimeSeries.from_pairs("sensor.gas", readings, "m³")
+    active, known = heating_hours_from_series([act], temp.start, end)
+    hourly = []
+    h = temp.start.replace(minute=0, second=0, microsecond=0)
+    while h + timedelta(hours=1) <= end.replace(minute=0, second=0, microsecond=0):
+        hourly.append((h, 0.04 + (0.25 if h in active else 0.0)))
+        h += timedelta(hours=1)
+    cfg = HomeConfig(heat_source=HeatSourceConfig(HeatSourceType.GAS_BOILER, 0.9), gas_price=1.25, electricity_price=0.30)
+    return HomeData(
+        config=cfg,
+        now=end,
+        tz=AMS,
+        rooms=[room],
+        gas_meter=gas,
+        gas_hourly=hourly,
+        heating_hours=active,
+        demand_known_hours=known,
+        outdoor_hourly=out,
+        gas_price=1.25,
+        electricity_price=0.30,
+    )
+
+
+def test_analyze_home_end_to_end():
+    result = analyze_home(build_home())
+    assert result.gas_today.value is not None and result.gas_today.value > 0
+    assert result.heating_cost_today.unit == "EUR"
+    assert result.heating_cost_month.value is not None
+    assert result.breakeven_cop.value == pytest.approx(0.30 * 9.769 * 0.9 / 1.25, abs=0.01)
+    # Only 3 days of data: no house heat loss may be claimed.
+    assert result.house_heat_loss.value is None
+    assert result.house_heat_loss.confidence == Confidence.INSUFFICIENT
+    assert result.savings_potential.value is None
+    assert 0 <= result.data_quality <= 100
+    assert len(result.rooms) == 1
+
+
+def test_non_gas_home_does_not_attribute_gas_to_heating():
+    data = build_home()
+    data.config.heat_source = HeatSourceConfig(HeatSourceType.HEAT_PUMP, 3.5)
+    result = analyze_home(data)
+    assert result.heating_gas_today.value is None
+    assert result.heating_cost_today.value is None
+
+
+def test_dynamic_gas_price():
+    data = build_home()
+    data.gas_price = TimeSeries.from_pairs("price", [(data.rooms[0].window_start, 1.0)])
+    result = analyze_home(data)
+    assert result.heating_cost_today.value is not None
+    assert "Dynamic" in (result.heating_cost_today.note or "")
+
+
+def test_exports():
+    result = analyze_home(build_home())
+    doc = json.loads(to_json(result, extra={"synthetic": True}))
+    assert doc["meta"]["synthetic"] is True
+    assert doc["rooms"][0]["values"]["heating_rate"]["provenance"] == "calculated"
+    files = to_csv(result)
+    assert set(files) == {"values.csv", "segments.csv", "data_issues.csv", "recommendations.csv"}
+    assert files["values.csv"].startswith("scope,metric,value")

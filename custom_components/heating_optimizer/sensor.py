@@ -1,0 +1,367 @@
+"""Sensors: home-level and per-room analysis results.
+
+Every sensor shows ``unknown`` rather than a guessed number when the data
+does not support a value. Attributes expose provenance (measured /
+calculated / estimated), confidence and, where available, a band.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTemperature, UnitOfTime, UnitOfVolume
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .const import SUBENTRY_ROOM
+from .coordinator import HeatingOptimizerConfigEntry, HeatingOptimizerCoordinator
+from .entity import HomeEntity, RoomEntity
+from .heating_core.engine import HomeResult
+from .heating_core.models.results import Value
+from .heating_core.thermal.profile import RoomThermalProfile
+from .recommendation_texts import localize
+
+PARALLEL_UPDATES = 0
+
+
+def _value_attrs(v: Value | None) -> dict[str, Any]:
+    if v is None:
+        return {}
+    attrs: dict[str, Any] = {"provenance": v.provenance.value, "confidence": v.confidence.value}
+    if v.low is not None:
+        attrs["low"] = v.low
+    if v.high is not None:
+        attrs["high"] = v.high
+    if v.samples:
+        attrs["samples"] = v.samples
+    if v.note:
+        attrs["note"] = v.note
+    return attrs
+
+
+@dataclass(frozen=True, kw_only=True)
+class HomeSensorDescription(SensorEntityDescription):
+    value_fn: Callable[[HomeResult], Value | float | None]
+    currency: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class RoomSensorDescription(SensorEntityDescription):
+    value_fn: Callable[[RoomThermalProfile], Value | float | None]
+
+
+HOME_SENSORS: tuple[HomeSensorDescription, ...] = (
+    HomeSensorDescription(
+        key="gas_today",
+        device_class=SensorDeviceClass.GAS,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=3,
+        value_fn=lambda r: r.gas_today,
+    ),
+    HomeSensorDescription(
+        key="heating_gas_today",
+        device_class=SensorDeviceClass.GAS,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=3,
+        value_fn=lambda r: r.heating_gas_today,
+    ),
+    HomeSensorDescription(
+        key="heating_cost_today",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=2,
+        currency=True,
+        value_fn=lambda r: r.heating_cost_today,
+    ),
+    HomeSensorDescription(
+        key="heating_cost_month",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=2,
+        currency=True,
+        value_fn=lambda r: r.heating_cost_month,
+    ),
+    HomeSensorDescription(
+        key="gas_cost_month",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=2,
+        currency=True,
+        value_fn=lambda r: r.gas_cost_month,
+    ),
+    HomeSensorDescription(
+        key="heat_cost_per_kwh",
+        suggested_display_precision=3,
+        native_unit_of_measurement="EUR/kWh",
+        value_fn=lambda r: r.heat_cost_per_kwh,
+    ),
+    HomeSensorDescription(
+        key="breakeven_cop",
+        suggested_display_precision=2,
+        value_fn=lambda r: r.breakeven_cop,
+    ),
+    HomeSensorDescription(
+        key="house_heat_loss",
+        native_unit_of_measurement="W/K",
+        suggested_display_precision=0,
+        value_fn=lambda r: r.house_heat_loss,
+    ),
+    HomeSensorDescription(
+        key="season_cost",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=0,
+        currency=True,
+        value_fn=lambda r: r.season_cost,
+    ),
+    HomeSensorDescription(
+        key="savings_potential",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=0,
+        currency=True,
+        value_fn=lambda r: r.savings_potential,
+    ),
+    HomeSensorDescription(
+        key="data_quality",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda r: r.data_quality,
+    ),
+    HomeSensorDescription(
+        key="recommendations",
+        value_fn=lambda r: float(len(r.recommendations)),
+    ),
+    HomeSensorDescription(
+        key="last_analysis",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda r: None,  # handled in entity
+    ),
+)
+
+ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
+    RoomSensorDescription(
+        key="heating_rate",
+        native_unit_of_measurement="°C/h",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda p: p.heating_rate,
+    ),
+    RoomSensorDescription(
+        key="cooling_rate",
+        native_unit_of_measurement="°C/h",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda p: p.cooling_rate,
+    ),
+    RoomSensorDescription(
+        key="heatup_time",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda p: p.heatup_time,
+    ),
+    RoomSensorDescription(
+        key="recovery_per_degree",
+        native_unit_of_measurement="min/°C",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda p: p.recovery_minutes_per_degree,
+    ),
+    RoomSensorDescription(
+        key="time_constant",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda p: p.time_constant,
+    ),
+    RoomSensorDescription(
+        key="equilibrium_offset",
+        native_unit_of_measurement=UnitOfTemperature.KELVIN,
+        suggested_display_precision=1,
+        value_fn=lambda p: p.equilibrium_offset,
+    ),
+    RoomSensorDescription(
+        key="stability",
+        native_unit_of_measurement=UnitOfTemperature.KELVIN,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda p: p.stability,
+    ),
+    RoomSensorDescription(
+        key="setpoint_deviation",
+        native_unit_of_measurement=UnitOfTemperature.KELVIN,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda p: p.setpoint_deviation,
+    ),
+    RoomSensorDescription(
+        key="overshoot",
+        native_unit_of_measurement=UnitOfTemperature.KELVIN,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda p: p.overshoot,
+    ),
+    RoomSensorDescription(
+        key="heating_hours",
+        native_unit_of_measurement="h/d",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda p: p.heating_hours_per_day,
+    ),
+    RoomSensorDescription(
+        key="heat_loss",
+        native_unit_of_measurement="W/K",
+        suggested_display_precision=0,
+        value_fn=lambda p: p.heat_loss_coefficient,
+    ),
+    RoomSensorDescription(
+        key="data_quality",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda p: p.data_quality,
+    ),
+    RoomSensorDescription(
+        key="recommendations",
+        value_fn=lambda p: None,  # handled in entity
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: HeatingOptimizerConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    coordinator = entry.runtime_data.coordinator
+    async_add_entities(HomeSensor(coordinator, d) for d in HOME_SENSORS)
+    for sub in entry.subentries.values():
+        if sub.subentry_type != SUBENTRY_ROOM:
+            continue
+        async_add_entities(
+            (RoomSensor(coordinator, sub.subentry_id, sub.title, d) for d in ROOM_SENSORS),
+            config_subentry_id=sub.subentry_id,
+        )
+
+
+# Large attributes are useful on the dashboard but must not bloat the database.
+_UNRECORDED = frozenset({"items", "issues", "rooms", "segments", "cooling_curves"})
+
+
+class HomeSensor(HomeEntity, SensorEntity):
+    entity_description: HomeSensorDescription
+    _unrecorded_attributes = _UNRECORDED
+
+    def __init__(self, coordinator: HeatingOptimizerCoordinator, description: HomeSensorDescription) -> None:
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+        if description.currency:
+            self._attr_native_unit_of_measurement = coordinator.hass.config.currency
+
+    def _value(self) -> Value | float | None:
+        if self.result is None:
+            return None
+        return self.entity_description.value_fn(self.result)
+
+    @property
+    def native_value(self) -> Any:
+        if self.result is None:
+            return None
+        if self.entity_description.key == "last_analysis":
+            return self.result.generated_at
+        v = self._value()
+        return v.value if isinstance(v, Value) else v
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.result is None:
+            return None
+        key = self.entity_description.key
+        if key == "recommendations":
+            lang = self.hass.config.language
+            return {"items": [localize(r, lang) for r in self.result.recommendations]}
+        if key == "data_quality":
+            return {
+                "issues": [i.as_dict() for i in self.result.issues][:20],
+                "rooms": {r.name: r.data_quality for r in self.result.rooms},
+            }
+        v = self._value()
+        return _value_attrs(v) if isinstance(v, Value) else None
+
+
+class RoomSensor(RoomEntity, SensorEntity):
+    entity_description: RoomSensorDescription
+    _unrecorded_attributes = _UNRECORDED
+
+    def __init__(
+        self,
+        coordinator: HeatingOptimizerCoordinator,
+        subentry_id: str,
+        name: str,
+        description: RoomSensorDescription,
+    ) -> None:
+        super().__init__(coordinator, subentry_id, name, description.key)
+        self.entity_description = description
+
+    @property
+    def native_value(self) -> Any:
+        p = self.profile
+        if p is None:
+            return None
+        if self.entity_description.key == "recommendations":
+            return len(self._room_recs())
+        v = self.entity_description.value_fn(p)
+        return v.value if isinstance(v, Value) else v
+
+    def _room_recs(self) -> list:
+        data = self.coordinator.data
+        p = self.profile
+        if data is None or p is None:
+            return []
+        return [r for r in data.recommendations if r.room == p.name]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        p = self.profile
+        if p is None:
+            return None
+        key = self.entity_description.key
+        if key == "recommendations":
+            lang = self.hass.config.language
+            return {"items": [localize(r, lang) for r in self._room_recs()]}
+        if key == "data_quality":
+            return {"issues": [i.as_dict() for i in (p.quality.issues + p.long_term_issues)][:20]}
+        if key == "heating_rate":
+            return {
+                **_value_attrs(p.heating_rate),
+                "segments": [
+                    {
+                        "start": s.start.isoformat(),
+                        "rate": round(s.rate, 2) if s.rate is not None else None,
+                        "reached": s.reached,
+                        "reliable": s.reliable,
+                    }
+                    for s in p.heating_segments[-10:]
+                ],
+            }
+        if key == "time_constant":
+            return {
+                **_value_attrs(p.time_constant),
+                "cooling_curves": [
+                    {
+                        "start": s.start.isoformat(),
+                        "tau_h": round(s.fit.tau_h, 1) if s.fit else None,
+                        "equilibrium": round(s.fit.equilibrium, 1) if s.fit else None,
+                        "r_squared": round(s.fit.r_squared, 3) if s.fit else None,
+                    }
+                    for s in p.cooling_segments[-10:]
+                ],
+            }
+        v = self.entity_description.value_fn(p)
+        return _value_attrs(v) if isinstance(v, Value) else None

@@ -1,0 +1,210 @@
+# Berekeningen
+
+Dit document beschrijft elke berekening in `heating_core`, met de aannames
+erachter. Elke waarde draagt een **herkomst** (`provenance`) en een
+**betrouwbaarheid** (`confidence`):
+
+| Herkomst | Betekenis | Voorbeeld |
+|---|---|---|
+| `measured` | Rechtstreeks van een meter of sensor | Gasverbruik vandaag |
+| `calculated` | Deterministisch afgeleid van metingen | Opwarmsnelheid |
+| `estimated` | Hangt af van een model, aanname of vuistregel | Tijdconstante, verwarmingsgas |
+
+`confidence` is `high`, `medium`, `low` of `insufficient`. Bij `insufficient`
+is de waarde altijd leeg (`unknown` in Home Assistant) en staat de reden in
+het attribuut `note`. Er wordt nooit een ontbrekende meting ingevuld.
+
+## 1. Datavalidatie (`validation/quality.py`)
+
+**Eenheden.** Alles wordt omgerekend naar °C, kWh, m³ en W. °F, K, Wh, MWh,
+GJ, MJ, L, ft³, CCF en kW worden herkend. Bij langetermijnstatistieken laat
+de integratie de recorder zelf omrekenen.
+
+**Buiten bereik.** Kamertemperaturen buiten −10…45 °C worden `unavailable`.
+
+**Gaten.** Een periode zonder geldige waarde van meer dan 6 uur, of met
+`unavailable`/`unknown`, wordt gemeld en uitgesloten. Home Assistant slaat
+alleen *wijzigingen* op, dus een stabiele temperatuur zonder nieuwe rij is
+geen gat. Daarom is de drempel ruim.
+
+**Bevroren waarde (flatline).** Een exact gelijke waarde gedurende ≥ 12 uur
+en ≥ 3 metingen, of ≥ 12 uurgemiddelden, wordt gemeld en uitgesloten. Bijvoorbeeld
+een sensor die dagenlang exact dezelfde waarde rapporteert.
+
+**Onwaarschijnlijke sprong.** Twee opeenvolgende metingen met een verschil
+van ≥ 1 °C en een snelheid boven `max_plausible_rate` (standaard 4 °C/u).
+Een kamer met lucht, muren en meubels warmt met normale verwarming niet
+enkele graden in een paar minuten op. Na lange stilte telt de verstreken tijd
+mee, zodat een trage, ongemeten stijging geen sprong is.
+
+**Luchtvochtigheidscontrole.** Als er een vochtsensor is, wordt de
+verwachte relatieve vochtigheid na opwarming berekend bij gelijke absolute
+vochtigheid (Magnus-formule):
+
+    e_s(T) = 6,112 · exp(17,62·T / (243,12 + T))   [hPa]
+    RH_verwacht = RH_voor · e_s(T_voor) / e_s(T_na)
+
+Ligt de werkelijke RH meer dan 3 procentpunt boven de verwachting, dan is de
+lucht niet echt opgewarmd: de sensor meet waarschijnlijk de radiator.
+Voorbeeld: 14,6 → 18,0 °C met RH 37,3 → 35,0 %. Bij echte opwarming was
+ongeveer 30,0 % verwacht. Conclusie: de sensor wordt beïnvloed door de
+warmtebron.
+
+**Tellerstanden.** Verbruik = verschil tussen opeenvolgende standen. Daalt
+de stand naar minder dan 50 % van de vorige, dan is het een reset en telt de
+nieuwe stand als verbruik. Een kleinere daling is een glitch: de meting wordt
+genegeerd en de vorige (hogere) stand blijft referentie, zodat er geen
+spookverbruik ontstaat bij herstel.
+
+**Datakwaliteitsscore** = 100 × dekking − 25 per fout − 10 per waarschuwing,
+begrensd op 0…100.
+
+## 2. Segmenten (`thermal/segments.py`)
+
+**Opwarmsegment.** De doeltemperatuur wordt verhoogd naar `S` (≥ 0,5 °C
+hoger dan ervoor) terwijl de kamer ≥ 1 °C onder `S` zit. Het segment eindigt
+bij `T ≥ S − 0,2` (bereikt), bij een nieuwe wijziging van de doeltemperatuur
+(onderbroken) of na 8 uur (niet bereikt).
+
+- Opwarmsnelheid = (T_eind − T_start) / duur  [°C/u]
+- Opwarmtijd = duur tot bereikt [min]
+- Hersteltijd per graad = opwarmtijd / (S − T_start) [min/°C]
+- Doorschieting = max(T) in de 2 uur na bereiken − S (≥ 0)
+
+Een segment dat overlapt met uitgesloten data krijgt `reliable = false` en
+telt niet mee in de mediaan.
+
+**Afkoelsegment (vrije afkoeling).** De doeltemperatuur daalt (of de
+thermostaat gaat uit) naar ≥ 1 °C onder de kamertemperatuur. Het segment
+loopt tot de volgende wijziging, tot er warmtevraag is, of tot de kamer
+binnen 0,3 °C van de verlaagde doeltemperatuur komt. Minimaal 2 uur en
+6 metingen.
+
+- Afkoelsnelheid = (T_start − T na 3 uur) / 3 uur [°C/u]
+
+**Verwarmingsuren per dag** = tijd met warmtevraag (`hvac_action = heating`
+of een warmtevraagsensor > 0) gedeeld door het aantal dagen. Dit is *tijd*,
+geen energie. Een thermostaatpercentage wordt nooit als vermogen gebruikt.
+
+## 3. RC-model (`thermal/rc_model.py`)
+
+Eerste-orde model (1R1C) zonder eigen verwarming:
+
+    T(t) = Te + (T0 − Te) · exp(−t / τ)
+
+- τ = R·C, de thermische tijdconstante in uren.
+- Te = evenwichtstemperatuur. Alleen bij een ruimte die uitsluitend met
+  buiten warmte uitwisselt is Te gelijk aan de buitentemperatuur.
+
+**Fit.** Rasterzoektocht over 240 log-verdeelde waarden van τ tussen 0,5 en
+300 uur. Voor elke τ is het model lineair in Te en A = T0 − Te, opgelost met
+kleinste kwadraten. A moet positief zijn (afkoeling). Valt de beste τ op de
+rand van het raster, of ligt Te meer dan 2 K onder de buitentemperatuur,
+dan is Te niet identificeerbaar en wordt opnieuw gefit met Te = gemiddelde
+buitentemperatuur (`equilibrium_fixed_to_outdoor`).
+
+**Tijdconstante** = mediaan van τ over fits met R² ≥ 0,8 die niet op de rand
+liggen. Betrouwbaarheid naar aantal segmenten (≥ 5 hoog, ≥ 2 middel, 1 laag),
+en één stap lager als de gemiddelde R² < 0,9.
+
+**Warmte uit rest van woning** = Te − gemiddelde buitentemperatuur over het
+segment, alleen voor vrij gefitte Te. Een grote waarde betekent dat
+aangrenzende verwarmde ruimtes, de grond of interne bronnen de kamer warm
+houden.
+
+Voorbeeld (synthetisch scenario uit de tests): T0 = 18,4 °C, τ = 3,5 u,
+Te = 14,0 °C bij ongeveer −1 °C buiten. De kamer koelt snel af, maar stopt
+rond 14 °C: ongeveer 15 K boven buiten.
+
+**Tijd tot een temperatuur** (voor fase 3, voorverwarmen):
+
+    t = τ · ln((T_start − Te) / (T_doel − Te))
+
+## 4. Warmteverliescoëfficiënt
+
+### Per ruimte (alleen bij gemeten elektrische verwarming)
+
+    UA = gemiddeld vermogen / gemiddelde (T_binnen − T_buiten)   [W/K]
+
+Voorwaarden: ≥ 3 dagen, ≥ 80 % dekking van vermogen en temperatuur,
+gemiddeld ΔT ≥ 8 K. Aanname: de gemeten verwarmer is de enige warmtebron.
+Band ±25 %. Bij cv-verwarming is de warmte-input per ruimte onbekend. Dan
+wordt **geen** W/K gegeven: τ zegt alleen iets over R·C samen.
+
+### Woning (energiesignatuur)
+
+Per dag `d`:
+
+    Q_d = η · h · V_verwarming,d       [kWh warmte]
+    Q_d = a + b · ΔT_d
+
+met `h` = 9,769 kWh/m³ (bovenwaarde Gronings-kwaliteit aardgas, 35,17 MJ/m³),
+`η` het ingestelde rendement en ΔT_d het daggemiddelde van de geconfigureerde
+kamers min buiten. UA = b / 24 · 1000 [W/K]. Het intercept `a` vangt zon en
+interne warmte. Voorwaarden: ≥ 10 volledige dagen, ΔT-spreiding ≥ 4 K,
+R² ≥ 0,5. Band = 1,96 × standaardfout van de helling.
+
+Let op: de binnentemperatuur is het gemiddelde van de *geconfigureerde*
+kamers. Zijn er weinig kamers geconfigureerd, dan is UA minder representatief.
+
+## 5. Energie en kosten (`pricing/energy.py`)
+
+Drie grootheden blijven gescheiden: **eindenergie** (m³, kWh op de meter),
+**nuttige warmte** (kWh_th) en **kosten**.
+
+| Warmtebron | Kosten per kWh warmte |
+|---|---|
+| Gasketel, hybride (gasdeel) | p_gas / (h · η) |
+| Elektrisch (convector, infrarood, vloer) | p_el / 1 |
+| Warmtepomp, airco | p_el / COP |
+
+Standaardrendementen (overschrijfbaar): HR-ketel 0,90; warmtepomp SCOP 3,5;
+airco 3,0; elektrisch 1,0.
+
+**Omslagpunt COP**: een warmtepomp of airco is goedkoper dan de ketel als
+
+    COP > p_el · h · η / p_gas
+
+Voorbeeld (p_gas = 1,25 €/m³, p_el = 0,30 €/kWh, η = 0,9): COP > 2,11.
+
+**Dynamische tarieven.** Bij een prijsentiteit wordt per uur de prijs aan het
+begin van dat uur gebruikt (uit langetermijnstatistieken en recente
+historie). Uren zonder prijs worden geteld en verlagen de betrouwbaarheid.
+
+### Gas splitsen: verwarming versus overig
+
+1. Uren zonder warmtevraag in alle geconfigureerde kamers tellen als
+   *niet-verwarming* (warm water, koken).
+2. De mediaan van het gasverbruik in die uren is de basislast per uur.
+3. Verwarmingsgas = Σ over uren mét warmtevraag van max(0, gas − basislast).
+
+Band: van "basislast dubbel afgetrokken" (laag) tot "al het gas in
+verwarmingsuren" (hoog). Betrouwbaarheid laag bij < 48 basisuren, en laag
+als de warmtevraag voor < 80 % van de maand bekend is.
+
+Bekende fout: warmtevraag in kamers die *niet* zijn geconfigureerd, zie je
+niet. Configureer daarom alle verwarmde kamers. Gasverbruik wordt nooit aan
+één kamer toegeschreven.
+
+### Seizoensschatting
+
+    kosten ≈ UA · 24/1000 · graaddagen · kosten per kWh warmte
+
+Standaard 2900 graaddagen (Nederland, basis 18 °C, instelbaar). Gratis
+warmte (intercept) wordt genegeerd, dus dit is een bovengrens.
+
+## 6. Adviezen (`recommendations/rules.py`)
+
+| Code | Regel | Installateur |
+|---|---|---|
+| `sensor_near_heat_source` | Onwaarschijnlijke sprong ≤ 1 uur na start opwarmen | nee |
+| `sensor_flatline` | Bevroren waarde | nee |
+| `overshoot` | Mediane doorschieting > comfortgrens (standaard 1 °C), ≥ 2 keer | ja |
+| `setpoint_not_reached` | ≥ 2 betrouwbare opwarmperiodes niet bereikt binnen 8 u | ja |
+| `heating_window_open` | ≥ 30 min warmtevraag met open raam/deur | nee |
+| `heat_from_neighbours` | Warmte uit rest van woning ≥ 8 K | nee |
+
+Besparingen worden alleen in euro's gegeven als de onderliggende energie
+gemeten is. Kamerniveau-adviezen zonder kamerenergiemeting blijven daarom
+kwalitatief. Er zijn geen adviezen over gasinstallaties of
+veiligheidsinstellingen.

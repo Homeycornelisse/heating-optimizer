@@ -1,0 +1,161 @@
+"""Data update coordinator: collect recorder data, run the core, publish result."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .adapters.ha_recorder import async_collect
+from .const import (
+    CONF_AREA,
+    CONF_CLIMATE,
+    CONF_CONSTRUCTION_YEAR,
+    CONF_EFFICIENCY,
+    CONF_ELECTRICITY_METER,
+    CONF_ELECTRICITY_PRICE,
+    CONF_ELECTRICITY_PRICE_ENTITY,
+    CONF_ENERGY,
+    CONF_FLOW_TEMP,
+    CONF_GAS_METER,
+    CONF_GAS_PRICE,
+    CONF_GAS_PRICE_ENTITY,
+    CONF_HEAT_DEMAND,
+    CONF_HEAT_SOURCE,
+    CONF_HEATING_SYSTEM,
+    CONF_HOUSE_TYPE,
+    CONF_HUMIDITY,
+    CONF_INSULATION,
+    CONF_MAX_OVERSHOOT,
+    CONF_MIN_COMFORT,
+    CONF_OUTDOOR_TEMPERATURE,
+    CONF_POWER,
+    CONF_PRESENCE,
+    CONF_RETURN_TEMP,
+    CONF_SCAN_INTERVAL,
+    CONF_SEASON_DEGREE_DAYS,
+    CONF_TARGET,
+    CONF_TEMPERATURE,
+    CONF_VALVE,
+    CONF_WINDOWS,
+    DEFAULT_MAX_OVERSHOOT,
+    DEFAULT_MIN_COMFORT,
+    DEFAULT_SCAN_INTERVAL_MIN,
+    DEFAULT_SEASON_DEGREE_DAYS,
+    DOMAIN,
+    SUBENTRY_ROOM,
+)
+from .heating_core.engine import HomeResult, analyze_home
+from .heating_core.models.config import BuildingInfo, HeatSourceConfig, HeatSourceType, HomeConfig, RoomConfig
+from .heating_core.recommendations.rules import ComfortLimits
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def entry_settings(entry: ConfigEntry) -> dict[str, Any]:
+    """Merged home settings (options override initial data)."""
+    return {**entry.data, **entry.options}
+
+
+def build_home_config(entry: ConfigEntry) -> HomeConfig:
+    s = entry_settings(entry)
+    try:
+        source_type = HeatSourceType(s.get(CONF_HEAT_SOURCE, HeatSourceType.GAS_BOILER))
+    except ValueError:
+        source_type = HeatSourceType.OTHER
+    eff = s.get(CONF_EFFICIENCY)
+    if eff is not None and source_type in (HeatSourceType.GAS_BOILER, HeatSourceType.HYBRID) and eff > 1.5:
+        eff = eff / 100.0  # entered as percentage
+    rooms = [
+        room_config_from_subentry(sub.subentry_id, sub.title, dict(sub.data))
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_ROOM
+    ]
+    return HomeConfig(
+        heat_source=HeatSourceConfig(source_type, eff),
+        building=BuildingInfo(
+            house_type=s.get(CONF_HOUSE_TYPE),
+            construction_year=s.get(CONF_CONSTRUCTION_YEAR),
+            insulation=s.get(CONF_INSULATION),
+            heating_system=s.get(CONF_HEATING_SYSTEM),
+        ),
+        gas_price=s.get(CONF_GAS_PRICE),
+        electricity_price=s.get(CONF_ELECTRICITY_PRICE),
+        gas_price_entity=s.get(CONF_GAS_PRICE_ENTITY),
+        electricity_price_entity=s.get(CONF_ELECTRICITY_PRICE_ENTITY),
+        outdoor_temperature=s.get(CONF_OUTDOOR_TEMPERATURE),
+        gas_meter=s.get(CONF_GAS_METER),
+        electricity_meter=s.get(CONF_ELECTRICITY_METER),
+        rooms=rooms,
+    )
+
+
+def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]) -> RoomConfig:
+    return RoomConfig(
+        room_id=subentry_id,
+        name=title,
+        temperature=data.get(CONF_TEMPERATURE),
+        climate=data.get(CONF_CLIMATE),
+        target_temperature=data.get(CONF_TARGET),
+        heat_demand=data.get(CONF_HEAT_DEMAND),
+        humidity=data.get(CONF_HUMIDITY),
+        valve_position=data.get(CONF_VALVE),
+        windows=list(data.get(CONF_WINDOWS) or []),
+        presence=data.get(CONF_PRESENCE),
+        power=data.get(CONF_POWER),
+        energy=data.get(CONF_ENERGY),
+        flow_temperature=data.get(CONF_FLOW_TEMP),
+        return_temperature=data.get(CONF_RETURN_TEMP),
+    )
+
+
+@dataclass
+class RuntimeData:
+    coordinator: HeatingOptimizerCoordinator
+    home: HomeConfig
+
+
+type HeatingOptimizerConfigEntry = ConfigEntry[RuntimeData]
+
+
+class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
+    """Runs the analysis periodically. Never writes to any device."""
+
+    config_entry: HeatingOptimizerConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, home: HomeConfig) -> None:
+        settings = entry_settings(entry)
+        minutes = int(settings.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_MIN))
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=DOMAIN,
+            config_entry=entry,
+            update_interval=timedelta(minutes=max(5, minutes)),
+            always_update=False,
+        )
+        self.home = home
+        self.comfort = ComfortLimits(
+            min_comfort_temperature=float(settings.get(CONF_MIN_COMFORT, DEFAULT_MIN_COMFORT)),
+            max_overshoot=float(settings.get(CONF_MAX_OVERSHOOT, DEFAULT_MAX_OVERSHOOT)),
+        )
+        self.season_degree_days = float(settings.get(CONF_SEASON_DEGREE_DAYS, DEFAULT_SEASON_DEGREE_DAYS))
+        self.room_areas = {
+            sub.subentry_id: sub.data.get(CONF_AREA) for sub in entry.subentries.values()
+        }
+
+    async def _async_update_data(self) -> HomeResult | None:
+        try:
+            data = await async_collect(self.hass, self.home, self.comfort, self.season_degree_days)
+        except Exception as err:  # recorder errors are not typed consistently
+            raise UpdateFailed(f"Could not read recorder data: {err}") from err
+        try:
+            return await self.hass.async_add_executor_job(analyze_home, data)
+        except Exception as err:
+            _LOGGER.exception("Heating analysis failed")
+            raise UpdateFailed(f"Analysis failed: {err}") from err

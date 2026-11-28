@@ -1,0 +1,334 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heating Optimizer: your installation",
+        "description": "All fields except the heat source are optional. Prices and meters are pre-filled from the Energy dashboard when available. Rooms are added afterwards with 'Add room'.",
+        "data": {
+          "heat_source": "Heat source",
+          "efficiency": "Efficiency or (S)COP (optional)",
+          "gas_price": "Gas price per m³",
+          "electricity_price": "Electricity price per kWh",
+          "gas_price_entity": "Gas price entity (dynamic tariff, optional)",
+          "electricity_price_entity": "Electricity price entity (dynamic tariff, optional)",
+          "outdoor_temperature": "Outdoor temperature sensor",
+          "gas_meter": "Gas meter (cumulative)",
+          "electricity_meter": "Electricity meter (cumulative)"
+        },
+        "data_description": {
+          "efficiency": "Boiler: fraction (0.9) or percentage (90). Heat pump: seasonal COP (e.g. 3.5). Leave empty for a conservative default.",
+          "gas_meter": "Needs long-term statistics (state class total_increasing), e.g. your P1 meter's gas sensor.",
+          "gas_price_entity": "If set, it overrides the fixed price.",
+          "electricity_price_entity": "If set, it overrides the fixed price."
+        }
+      },
+      "building": {
+        "title": "Building (optional)",
+        "description": "Context only. Leave empty if you do not know.",
+        "data": {
+          "house_type": "House type",
+          "construction_year": "Construction year",
+          "insulation": "Insulation level",
+          "heating_system": "Heat emission system"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Heating Optimizer is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Installation",
+        "data": {
+          "heat_source": "Heat source",
+          "efficiency": "Efficiency or (S)COP (optional)",
+          "gas_price": "Gas price per m³",
+          "electricity_price": "Electricity price per kWh",
+          "gas_price_entity": "Gas price entity (dynamic tariff, optional)",
+          "electricity_price_entity": "Electricity price entity (dynamic tariff, optional)",
+          "outdoor_temperature": "Outdoor temperature sensor",
+          "gas_meter": "Gas meter (cumulative)",
+          "electricity_meter": "Electricity meter (cumulative)"
+        },
+        "data_description": {
+          "efficiency": "Boiler: fraction (0.9) or percentage (90). Heat pump: seasonal COP (e.g. 3.5). Leave empty for a conservative default.",
+          "gas_meter": "Needs long-term statistics (state class total_increasing), e.g. your P1 meter's gas sensor.",
+          "gas_price_entity": "If set, it overrides the fixed price.",
+          "electricity_price_entity": "If set, it overrides the fixed price."
+        }
+      },
+      "building": {
+        "title": "Building (optional)",
+        "data": {
+          "house_type": "House type",
+          "construction_year": "Construction year",
+          "insulation": "Insulation level",
+          "heating_system": "Heat emission system"
+        }
+      },
+      "analysis": {
+        "title": "Analysis and comfort limits",
+        "data": {
+          "min_comfort_temperature": "Minimum comfort temperature",
+          "max_overshoot": "Acceptable overshoot",
+          "scan_interval_minutes": "Analysis interval",
+          "season_degree_days": "Degree days per heating season"
+        },
+        "data_description": {
+          "min_comfort_temperature": "Advice never goes below this temperature.",
+          "season_degree_days": "Used for the season estimate. About 2900 for the Netherlands (base 18 °C)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "initiate_flow": {
+        "user": "Add room"
+      },
+      "entry_type": "Room",
+      "step": {
+        "user": {
+          "title": "Choose the area",
+          "description": "Rooms are based on your Home Assistant areas.",
+          "data": {
+            "area_id": "Area",
+            "name": "Name (optional)"
+          }
+        },
+        "entities": {
+          "title": "Entities for {room}",
+          "description": "Suggestions are taken from the area. Check them; only a thermostat or temperature sensor is required.",
+          "data": {
+            "climate_entity": "Thermostat (climate entity)",
+            "temperature_sensor": "Room temperature sensor",
+            "target_temperature_entity": "Target temperature (if no thermostat)",
+            "heat_demand_entity": "Heat demand",
+            "humidity_sensor": "Humidity sensor",
+            "valve_position_entity": "Radiator valve position",
+            "window_sensors": "Window and door sensors",
+            "presence_sensor": "Presence sensor",
+            "power_sensor": "Electric heater power",
+            "energy_sensor": "Electric heater energy",
+            "flow_temperature_sensor": "Flow temperature",
+            "return_temperature_sensor": "Return temperature"
+          },
+          "data_description": {
+            "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
+            "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
+            "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K."
+          }
+        },
+        "reconfigure": {
+          "title": "Entities for {room}",
+          "data": {
+            "climate_entity": "Thermostat (climate entity)",
+            "temperature_sensor": "Room temperature sensor",
+            "target_temperature_entity": "Target temperature (if no thermostat)",
+            "heat_demand_entity": "Heat demand",
+            "humidity_sensor": "Humidity sensor",
+            "valve_position_entity": "Radiator valve position",
+            "window_sensors": "Window and door sensors",
+            "presence_sensor": "Presence sensor",
+            "power_sensor": "Electric heater power",
+            "energy_sensor": "Electric heater energy",
+            "flow_temperature_sensor": "Flow temperature",
+            "return_temperature_sensor": "Return temperature"
+          },
+          "data_description": {
+            "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
+            "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
+            "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K."
+          }
+        }
+      },
+      "error": {
+        "area_already_configured": "This area has already been added.",
+        "need_temperature": "Select a thermostat or a temperature sensor."
+      },
+      "abort": {
+        "reconfigure_successful": "Room updated."
+      }
+    }
+  },
+  "selector": {
+    "heat_source": {
+      "options": {
+        "gas_boiler": "Gas boiler",
+        "heat_pump": "Heat pump",
+        "hybrid": "Hybrid (boiler + heat pump)",
+        "airco": "Air conditioner (heating)",
+        "electric_convector": "Electric convector",
+        "infrared": "Infrared panels",
+        "electric_floor": "Electric floor heating",
+        "district": "District heating",
+        "other": "Other"
+      }
+    },
+    "house_type": {
+      "options": {
+        "apartment": "Apartment",
+        "terraced": "Terraced house",
+        "corner": "End-of-terrace",
+        "semi_detached": "Semi-detached",
+        "detached": "Detached",
+        "other": "Other"
+      }
+    },
+    "insulation": {
+      "options": {
+        "poor": "Poor",
+        "moderate": "Moderate",
+        "good": "Good",
+        "very_good": "Very good",
+        "unknown": "Unknown"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "radiators": "Radiators",
+        "floor_heating": "Floor heating",
+        "mixed": "Mixed",
+        "air": "Air",
+        "electric": "Electric",
+        "other": "Other"
+      }
+    },
+    "export_format": {
+      "options": {
+        "json": "JSON",
+        "csv": "CSV",
+        "both": "JSON and CSV"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "gas_today": {
+        "name": "Gas today"
+      },
+      "heating_gas_today": {
+        "name": "Heating gas today (estimated)"
+      },
+      "heating_cost_today": {
+        "name": "Heating cost today"
+      },
+      "heating_cost_month": {
+        "name": "Heating cost this month"
+      },
+      "gas_cost_month": {
+        "name": "Total gas cost this month"
+      },
+      "heat_cost_per_kwh": {
+        "name": "Cost per kWh of heat"
+      },
+      "breakeven_cop": {
+        "name": "Break-even COP"
+      },
+      "house_heat_loss": {
+        "name": "House heat loss coefficient"
+      },
+      "season_cost": {
+        "name": "Estimated season heating cost"
+      },
+      "savings_potential": {
+        "name": "Savings potential"
+      },
+      "data_quality": {
+        "name": "Data quality"
+      },
+      "recommendations": {
+        "name": "Recommendations"
+      },
+      "last_analysis": {
+        "name": "Last analysis"
+      },
+      "room_heating_rate": {
+        "name": "Heating rate"
+      },
+      "room_cooling_rate": {
+        "name": "Cooling rate"
+      },
+      "room_heatup_time": {
+        "name": "Heat-up time"
+      },
+      "room_recovery_per_degree": {
+        "name": "Recovery time per degree"
+      },
+      "room_time_constant": {
+        "name": "Thermal time constant"
+      },
+      "room_equilibrium_offset": {
+        "name": "Heat from rest of house"
+      },
+      "room_stability": {
+        "name": "Temperature stability"
+      },
+      "room_setpoint_deviation": {
+        "name": "Deviation from setpoint"
+      },
+      "room_overshoot": {
+        "name": "Overshoot"
+      },
+      "room_heating_hours": {
+        "name": "Heating hours per day"
+      },
+      "room_heat_loss": {
+        "name": "Heat loss coefficient"
+      },
+      "room_data_quality": {
+        "name": "Data quality"
+      },
+      "room_recommendations": {
+        "name": "Recommendations"
+      }
+    },
+    "binary_sensor": {
+      "heating_active": {
+        "name": "Heating active"
+      },
+      "room_heat_demand": {
+        "name": "Heat demand"
+      },
+      "data_problem": {
+        "name": "Data problem"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh analysis",
+      "description": "Re-run the analysis now.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integration entry",
+          "description": "Optional; defaults to all."
+        }
+      }
+    },
+    "export_report": {
+      "name": "Export research report",
+      "description": "Write the analysis to JSON and/or CSV files in the config folder (heating_optimizer/).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integration entry",
+          "description": "Optional; defaults to all."
+        },
+        "format": {
+          "name": "Format",
+          "description": "File format."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_loaded_entry": {
+      "message": "No loaded Heating Optimizer entry found."
+    },
+    "no_analysis_yet": {
+      "message": "The first analysis has not finished yet. Try again in a few minutes."
+    }
+  }
+}

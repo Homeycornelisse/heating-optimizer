@@ -1,0 +1,334 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Heating Optimizer: je installatie",
+        "description": "Alle velden behalve de warmtebron zijn optioneel. Prijzen en meters worden waar mogelijk ingevuld vanuit het Energie-dashboard. Ruimtes voeg je daarna toe met 'Ruimte toevoegen'.",
+        "data": {
+          "heat_source": "Warmtebron",
+          "efficiency": "Rendement of (S)COP (optioneel)",
+          "gas_price": "Gasprijs per m³",
+          "electricity_price": "Elektriciteitsprijs per kWh",
+          "gas_price_entity": "Entiteit gasprijs (dynamisch tarief, optioneel)",
+          "electricity_price_entity": "Entiteit stroomprijs (dynamisch tarief, optioneel)",
+          "outdoor_temperature": "Buitentemperatuursensor",
+          "gas_meter": "Gasmeter (totaalstand)",
+          "electricity_meter": "Elektriciteitsmeter (totaalstand)"
+        },
+        "data_description": {
+          "efficiency": "Ketel: fractie (0,9) of percentage (90). Warmtepomp: seizoens-COP (bijv. 3,5). Leeg laten voor een voorzichtige standaardwaarde.",
+          "gas_meter": "Heeft langetermijnstatistieken nodig (state class total_increasing), bijvoorbeeld de gassensor van je P1-meter.",
+          "gas_price_entity": "Overschrijft de vaste prijs als je deze instelt.",
+          "electricity_price_entity": "Overschrijft de vaste prijs als je deze instelt."
+        }
+      },
+      "building": {
+        "title": "Woning (optioneel)",
+        "description": "Alleen ter context. Laat leeg als je het niet weet.",
+        "data": {
+          "house_type": "Woningtype",
+          "construction_year": "Bouwjaar",
+          "insulation": "Isolatieniveau",
+          "heating_system": "Afgiftesysteem"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Heating Optimizer is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Installatie",
+        "data": {
+          "heat_source": "Warmtebron",
+          "efficiency": "Rendement of (S)COP (optioneel)",
+          "gas_price": "Gasprijs per m³",
+          "electricity_price": "Elektriciteitsprijs per kWh",
+          "gas_price_entity": "Entiteit gasprijs (dynamisch tarief, optioneel)",
+          "electricity_price_entity": "Entiteit stroomprijs (dynamisch tarief, optioneel)",
+          "outdoor_temperature": "Buitentemperatuursensor",
+          "gas_meter": "Gasmeter (totaalstand)",
+          "electricity_meter": "Elektriciteitsmeter (totaalstand)"
+        },
+        "data_description": {
+          "efficiency": "Ketel: fractie (0,9) of percentage (90). Warmtepomp: seizoens-COP (bijv. 3,5). Leeg laten voor een voorzichtige standaardwaarde.",
+          "gas_meter": "Heeft langetermijnstatistieken nodig (state class total_increasing), bijvoorbeeld de gassensor van je P1-meter.",
+          "gas_price_entity": "Overschrijft de vaste prijs als je deze instelt.",
+          "electricity_price_entity": "Overschrijft de vaste prijs als je deze instelt."
+        }
+      },
+      "building": {
+        "title": "Woning (optioneel)",
+        "data": {
+          "house_type": "Woningtype",
+          "construction_year": "Bouwjaar",
+          "insulation": "Isolatieniveau",
+          "heating_system": "Afgiftesysteem"
+        }
+      },
+      "analysis": {
+        "title": "Analyse en comfortgrenzen",
+        "data": {
+          "min_comfort_temperature": "Minimale comforttemperatuur",
+          "max_overshoot": "Acceptabele doorschieting",
+          "scan_interval_minutes": "Analyse-interval",
+          "season_degree_days": "Graaddagen per stookseizoen"
+        },
+        "data_description": {
+          "min_comfort_temperature": "Adviezen gaan nooit onder deze temperatuur.",
+          "season_degree_days": "Gebruikt voor de seizoensschatting. Ongeveer 2900 voor Nederland (basis 18 °C)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "initiate_flow": {
+        "user": "Ruimte toevoegen"
+      },
+      "entry_type": "Ruimte",
+      "step": {
+        "user": {
+          "title": "Kies de ruimte",
+          "description": "Ruimtes zijn gebaseerd op je Home Assistant-gebieden.",
+          "data": {
+            "area_id": "Gebied",
+            "name": "Naam (optioneel)"
+          }
+        },
+        "entities": {
+          "title": "Entiteiten voor {room}",
+          "description": "Suggesties komen uit het gebied. Controleer ze; alleen een thermostaat of temperatuursensor is verplicht.",
+          "data": {
+            "climate_entity": "Thermostaat (climate-entiteit)",
+            "temperature_sensor": "Kamertemperatuursensor",
+            "target_temperature_entity": "Doeltemperatuur (als er geen thermostaat is)",
+            "heat_demand_entity": "Warmtevraag",
+            "humidity_sensor": "Luchtvochtigheidssensor",
+            "valve_position_entity": "Radiatorklepstand",
+            "window_sensors": "Raam- en deursensoren",
+            "presence_sensor": "Aanwezigheidssensor",
+            "power_sensor": "Vermogen elektrische verwarming",
+            "energy_sensor": "Energie elektrische verwarming",
+            "flow_temperature_sensor": "Aanvoertemperatuur",
+            "return_temperature_sensor": "Retourtemperatuur"
+          },
+          "data_description": {
+            "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
+            "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
+            "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk."
+          }
+        },
+        "reconfigure": {
+          "title": "Entiteiten voor {room}",
+          "data": {
+            "climate_entity": "Thermostaat (climate-entiteit)",
+            "temperature_sensor": "Kamertemperatuursensor",
+            "target_temperature_entity": "Doeltemperatuur (als er geen thermostaat is)",
+            "heat_demand_entity": "Warmtevraag",
+            "humidity_sensor": "Luchtvochtigheidssensor",
+            "valve_position_entity": "Radiatorklepstand",
+            "window_sensors": "Raam- en deursensoren",
+            "presence_sensor": "Aanwezigheidssensor",
+            "power_sensor": "Vermogen elektrische verwarming",
+            "energy_sensor": "Energie elektrische verwarming",
+            "flow_temperature_sensor": "Aanvoertemperatuur",
+            "return_temperature_sensor": "Retourtemperatuur"
+          },
+          "data_description": {
+            "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
+            "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
+            "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk."
+          }
+        }
+      },
+      "error": {
+        "area_already_configured": "Dit gebied is al toegevoegd.",
+        "need_temperature": "Kies een thermostaat of een temperatuursensor."
+      },
+      "abort": {
+        "reconfigure_successful": "Ruimte bijgewerkt."
+      }
+    }
+  },
+  "selector": {
+    "heat_source": {
+      "options": {
+        "gas_boiler": "Cv-ketel (aardgas)",
+        "heat_pump": "Warmtepomp",
+        "hybrid": "Hybride (ketel + warmtepomp)",
+        "airco": "Airco met verwarmingsfunctie",
+        "electric_convector": "Elektrische convectorkachel",
+        "infrared": "Infraroodpanelen",
+        "electric_floor": "Elektrische vloerverwarming",
+        "district": "Stadsverwarming",
+        "other": "Anders"
+      }
+    },
+    "house_type": {
+      "options": {
+        "apartment": "Appartement",
+        "terraced": "Tussenwoning",
+        "corner": "Hoekwoning",
+        "semi_detached": "Twee-onder-een-kap",
+        "detached": "Vrijstaand",
+        "other": "Anders"
+      }
+    },
+    "insulation": {
+      "options": {
+        "poor": "Slecht",
+        "moderate": "Matig",
+        "good": "Goed",
+        "very_good": "Zeer goed",
+        "unknown": "Onbekend"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "radiators": "Radiatoren",
+        "floor_heating": "Vloerverwarming",
+        "mixed": "Gemengd",
+        "air": "Lucht",
+        "electric": "Elektrisch",
+        "other": "Anders"
+      }
+    },
+    "export_format": {
+      "options": {
+        "json": "JSON",
+        "csv": "CSV",
+        "both": "JSON en CSV"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "gas_today": {
+        "name": "Gas vandaag"
+      },
+      "heating_gas_today": {
+        "name": "Verwarmingsgas vandaag (geschat)"
+      },
+      "heating_cost_today": {
+        "name": "Verwarmingskosten vandaag"
+      },
+      "heating_cost_month": {
+        "name": "Verwarmingskosten deze maand"
+      },
+      "gas_cost_month": {
+        "name": "Totale gaskosten deze maand"
+      },
+      "heat_cost_per_kwh": {
+        "name": "Kosten per kWh warmte"
+      },
+      "breakeven_cop": {
+        "name": "Omslagpunt COP"
+      },
+      "house_heat_loss": {
+        "name": "Warmteverliescoëfficiënt woning"
+      },
+      "season_cost": {
+        "name": "Geschatte stookkosten per seizoen"
+      },
+      "savings_potential": {
+        "name": "Besparingspotentieel"
+      },
+      "data_quality": {
+        "name": "Datakwaliteit"
+      },
+      "recommendations": {
+        "name": "Adviezen"
+      },
+      "last_analysis": {
+        "name": "Laatste analyse"
+      },
+      "room_heating_rate": {
+        "name": "Opwarmsnelheid"
+      },
+      "room_cooling_rate": {
+        "name": "Afkoelsnelheid"
+      },
+      "room_heatup_time": {
+        "name": "Opwarmtijd"
+      },
+      "room_recovery_per_degree": {
+        "name": "Hersteltijd per graad"
+      },
+      "room_time_constant": {
+        "name": "Thermische tijdconstante"
+      },
+      "room_equilibrium_offset": {
+        "name": "Warmte uit rest van woning"
+      },
+      "room_stability": {
+        "name": "Temperatuurstabiliteit"
+      },
+      "room_setpoint_deviation": {
+        "name": "Afwijking van doeltemperatuur"
+      },
+      "room_overshoot": {
+        "name": "Doorschieting"
+      },
+      "room_heating_hours": {
+        "name": "Verwarmingsuren per dag"
+      },
+      "room_heat_loss": {
+        "name": "Warmteverliescoëfficiënt"
+      },
+      "room_data_quality": {
+        "name": "Datakwaliteit"
+      },
+      "room_recommendations": {
+        "name": "Adviezen"
+      }
+    },
+    "binary_sensor": {
+      "heating_active": {
+        "name": "Verwarming actief"
+      },
+      "room_heat_demand": {
+        "name": "Warmtevraag"
+      },
+      "data_problem": {
+        "name": "Dataprobleem"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Analyse vernieuwen",
+      "description": "Voer de analyse nu opnieuw uit.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integratie",
+          "description": "Optioneel; standaard alle."
+        }
+      }
+    },
+    "export_report": {
+      "name": "Onderzoeksrapport exporteren",
+      "description": "Schrijf de analyse naar JSON- en/of CSV-bestanden in de configmap (heating_optimizer/).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Integratie",
+          "description": "Optioneel; standaard alle."
+        },
+        "format": {
+          "name": "Formaat",
+          "description": "Bestandsformaat."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_loaded_entry": {
+      "message": "Geen geladen Heating Optimizer-integratie gevonden."
+    },
+    "no_analysis_yet": {
+      "message": "De eerste analyse is nog niet klaar. Probeer het over een paar minuten opnieuw."
+    }
+  }
+}

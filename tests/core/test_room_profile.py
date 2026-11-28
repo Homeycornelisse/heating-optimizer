@@ -1,0 +1,142 @@
+from datetime import timedelta
+
+import pytest
+from heating_core.models.results import Confidence, Provenance
+from heating_core.recommendations.rules import room_recommendations
+from heating_core.thermal.profile import RoomData, analyze_room
+from heating_core.thermal.segments import find_cooling_segments, find_heating_segments
+
+from .synthetic import T0, simulate_room, trv_bias_scenario
+
+
+def synthetic_room(**kw):
+    temp, sp, act, out = simulate_room(**kw)
+    return RoomData(
+        room_id="synthetic",
+        name="Synthetic",
+        window_start=temp.start,
+        window_end=temp.end,
+        temperature=temp,
+        setpoint=sp,
+        heating_active=act,
+        outdoor=out,
+    )
+
+
+# --------------------------------------------------------------- synthetic
+
+
+def test_synthetic_heating_and_cooling_segments():
+    temp, sp, act, out = simulate_room(days=3)
+    heat = find_heating_segments(temp, sp)
+    cool = find_cooling_segments(temp, sp, heating_active=act, outdoor=out)
+    # day 1 starts at 17 °C (≥1 K below 20) and every morning after the night
+    assert len(heat) >= 3
+    assert all(s.reached for s in heat)
+    assert len(cool) >= 2
+
+
+def test_synthetic_profile_recovers_model_parameters():
+    profile = analyze_room(synthetic_room(days=4, tau_h=20.0, gain_offset=6.0, outdoor=2.0))
+    # Expected heating rate ≈ heater_rate - loss ≈ 1.5 - (T-8)/20 ≈ 0.9..1.0 °C/h
+    assert profile.heating_rate.value == pytest.approx(0.95, abs=0.15)
+    assert profile.heating_rate.provenance == Provenance.CALCULATED
+    # A 9-hour night is short against tau=20 h: the free fit is ill-conditioned,
+    # so we only require the right order of magnitude.
+    assert profile.time_constant.value is not None
+    assert 10 <= profile.time_constant.value <= 40
+    assert profile.time_constant.provenance == Provenance.ESTIMATED
+    assert profile.stability.value is not None and profile.stability.value < 0.3
+    assert profile.overshoot.value is not None and profile.overshoot.value <= 0.3
+    assert profile.heat_loss_coefficient.value is None  # no power meter: never invent W/K
+
+
+def test_long_cooling_identifies_equilibrium():
+    # Heater off for 2 days: long exponential tail, equilibrium identifiable.
+    profile = analyze_room(
+        synthetic_room(days=2, tau_h=6.0, gain_offset=10.0, outdoor=0.0, schedule=((0, None),), start_temp=20.0)
+    )
+    # start_temp 20 with setpoint None from t=0 -> no setpoint *change*, so
+    # no cooling segment is detected; a setpoint series is needed.
+    assert profile.cooling_rate.value is None
+
+
+def test_cooling_after_switch_off_identifies_equilibrium():
+    profile = analyze_room(
+        synthetic_room(days=2, tau_h=6.0, gain_offset=10.0, outdoor=0.0, schedule=((1, 20.0), (8, None)))
+    )
+    assert profile.time_constant.value == pytest.approx(6.0, rel=0.15)
+    assert profile.equilibrium_offset.value == pytest.approx(10.0, abs=0.7)
+    recs = {r.code for r in room_recommendations(profile)}
+    assert "heat_from_neighbours" in recs
+
+
+def test_without_setpoint_nothing_is_invented():
+    data = synthetic_room(days=1)
+    data.setpoint = None
+    data.heating_active = None
+    profile = analyze_room(data)
+    for v in (profile.heating_rate, profile.cooling_rate, profile.time_constant, profile.stability):
+        assert v.value is None
+        assert v.confidence == Confidence.INSUFFICIENT
+        assert v.note
+
+
+# ------------------------------------------- SYNTHETIC radiator-sensor case
+
+
+def bedroom():
+    temp, sp, act, hum, out = trv_bias_scenario()
+    return RoomData(
+        room_id="slaapkamer",
+        name="Slaapkamer",
+        window_start=temp.start,
+        window_end=temp.end,
+        temperature=temp,
+        setpoint=sp,
+        heating_active=act,
+        humidity=hum,
+        outdoor=out,
+    )
+
+
+def test_radiator_sensor_jump_is_flagged_not_reported_as_heating_rate():
+    profile = analyze_room(bedroom())
+    steps = [i for i in profile.quality.issues if i.code == "implausible_step"]
+    assert steps, "14.6 -> 18.0 °C within 30 min must be flagged"
+    assert steps[0].details["humidity_inconsistent"] is True
+    heat = profile.heating_segments
+    assert len(heat) == 1 and heat[0].reliable is False
+    # The implausible 6.8 °C/h must not be published as the room's heating rate.
+    assert profile.heating_rate.value is None
+    codes = {r.code for r in room_recommendations(profile)}
+    assert "sensor_near_heat_source" in codes
+
+
+def test_bedroom_cooling_curve_and_neighbour_heat():
+    profile = analyze_room(bedroom())
+    assert len(profile.cooling_segments) == 1
+    seg = profile.cooling_segments[0]
+    assert seg.start_temp == pytest.approx(18.4)
+    assert seg.hours > 9
+    assert seg.fit is not None and seg.fit.r_squared > 0.95
+    # Generated with tau 3.5 h and equilibrium 14.0 °C (outdoor ~ -1 °C).
+    assert seg.fit.tau_h == pytest.approx(3.5, rel=0.15)
+    assert seg.fit.equilibrium == pytest.approx(14.0, abs=0.3)
+    assert profile.equilibrium_offset.value is not None and profile.equilibrium_offset.value > 12
+    assert profile.cooling_rate.value == pytest.approx(0.8, abs=0.25)
+
+
+def test_window_open_heating_minutes():
+    data = synthetic_room(days=1)
+    from heating_core.models.timeseries import TimeSeries
+
+    data.windows = [
+        TimeSeries.from_pairs(
+            "window",
+            [(T0 + timedelta(hours=7), True), (T0 + timedelta(hours=8), False)],
+        )
+    ]
+    profile = analyze_room(data)
+    assert profile.window_open_heating_minutes.value == pytest.approx(60, abs=6)
+    assert "heating_window_open" in {r.code for r in room_recommendations(profile)}

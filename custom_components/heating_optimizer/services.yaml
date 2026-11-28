@@ -1,0 +1,22 @@
+refresh:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: heating_optimizer
+
+export_report:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: heating_optimizer
+    format:
+      default: both
+      selector:
+        select:
+          translation_key: export_format
+          options:
+            - json
+            - csv
+            - both

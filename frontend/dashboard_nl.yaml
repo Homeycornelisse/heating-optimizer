@@ -1,0 +1,147 @@
+# Heating Optimizer - basisdashboard (fase 1)
+#
+# Gebruik: Instellingen > Dashboards > Dashboard toevoegen > "Nieuw dashboard
+# vanaf nul" > ⋮ > Ruwe configuratie-editor > plak dit bestand.
+#
+# Entity-ID's hieronder zijn wat Home Assistant aanmaakt bij systeemtaal
+# Nederlands en een ruimte "Slaapkamer". Andere ruimte? Zoek en vervang
+# "slaapkamer" door de naam van jouw ruimte (kleine letters, spaties -> _).
+# De bronentiteiten (climate.slaapkamer, sensor.buitentemperatuur,
+# sensor.gasmeter) zijn voorbeelden; vervang ze door de jouwe.
+#
+# Alleen ingebouwde kaarten: geen extra frontend-installatie nodig.
+title: Verwarming
+views:
+  - title: Overzicht
+    path: overzicht
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Vandaag
+          - type: tile
+            entity: binary_sensor.heating_optimizer_verwarming_actief
+          - type: tile
+            entity: sensor.heating_optimizer_gas_vandaag
+          - type: tile
+            entity: sensor.heating_optimizer_verwarmingsgas_vandaag_geschat
+          - type: tile
+            entity: sensor.heating_optimizer_verwarmingskosten_vandaag
+          - type: tile
+            entity: sensor.heating_optimizer_verwarmingskosten_deze_maand
+          - type: tile
+            entity: sensor.heating_optimizer_totale_gaskosten_deze_maand
+          - type: tile
+            entity: sensor.heating_optimizer_besparingspotentieel
+          - type: tile
+            entity: sensor.heating_optimizer_datakwaliteit
+          - type: tile
+            entity: binary_sensor.heating_optimizer_dataprobleem
+      - type: grid
+        cards:
+          - type: heading
+            heading: Adviezen
+          - type: markdown
+            content: >-
+              {% set items = state_attr('sensor.heating_optimizer_adviezen', 'items') or [] %}
+              {% if not items %}Nog geen adviezen. De analyse draait elk half uur.{% endif %}
+              {% for r in items %}
+              ### {{ r.title }}{% if r.room %} ({{ r.room }}){% endif %}
+
+              **Probleem:** {{ r.problem }}
+
+              **Mogelijke oorzaak:** {{ r.cause }}
+
+              **Voorstel:** {{ r.suggestion }}
+
+              *Betrouwbaarheid: {{ r.confidence }} · Comfort: {{ r.comfort_impact }}{% if r.requires_installer %} · Laat dit doen door een erkende installateur{% endif %}*
+
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Woning en tarieven
+          - type: entities
+            entities:
+              - sensor.heating_optimizer_kosten_per_kwh_warmte
+              - sensor.heating_optimizer_omslagpunt_cop
+              - sensor.heating_optimizer_warmteverliescoefficient_woning
+              - sensor.heating_optimizer_geschatte_stookkosten_per_seizoen
+              - sensor.heating_optimizer_laatste_analyse
+          - type: markdown
+            content: >-
+              Waarden met *geschat* zijn modeluitkomsten. Bekijk de attributen
+              **provenance**, **confidence**, **low** en **high** van een sensor
+              voor de onderbouwing. "Onbekend" betekent: te weinig betrouwbare
+              data. Er wordt nooit een waarde verzonnen.
+  - title: Slaapkamer
+    path: slaapkamer
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Nu
+          - type: thermostat
+            entity: climate.slaapkamer
+          - type: tile
+            entity: binary_sensor.heating_optimizer_slaapkamer_warmtevraag
+      - type: grid
+        cards:
+          - type: heading
+            heading: Thermisch profiel
+          - type: entities
+            entities:
+              - sensor.heating_optimizer_slaapkamer_opwarmsnelheid
+              - sensor.heating_optimizer_slaapkamer_afkoelsnelheid
+              - sensor.heating_optimizer_slaapkamer_opwarmtijd
+              - sensor.heating_optimizer_slaapkamer_hersteltijd_per_graad
+              - sensor.heating_optimizer_slaapkamer_thermische_tijdconstante
+              - sensor.heating_optimizer_slaapkamer_warmte_uit_rest_van_woning
+              - sensor.heating_optimizer_slaapkamer_temperatuurstabiliteit
+              - sensor.heating_optimizer_slaapkamer_afwijking_van_doeltemperatuur
+              - sensor.heating_optimizer_slaapkamer_doorschieting
+              - sensor.heating_optimizer_slaapkamer_verwarmingsuren_per_dag
+              - sensor.heating_optimizer_slaapkamer_warmteverliescoefficient
+              - sensor.heating_optimizer_slaapkamer_datakwaliteit
+          - type: markdown
+            content: >-
+              {% set items = state_attr('sensor.heating_optimizer_slaapkamer_adviezen', 'items') or [] %}
+              {% for r in items %}**{{ r.title }}**: {{ r.suggestion }}
+
+              {% endfor %}
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Grafieken
+          - type: history-graph
+            title: Kamertemperatuur, doeltemperatuur en buiten (48 uur)
+            hours_to_show: 48
+            entities:
+              - entity: climate.slaapkamer
+              - entity: sensor.buitentemperatuur
+          - type: history-graph
+            title: Warmtevraag (48 uur)
+            hours_to_show: 48
+            entities:
+              - entity: binary_sensor.heating_optimizer_slaapkamer_warmtevraag
+          - type: statistics-graph
+            title: Gasverbruik per uur (7 dagen)
+            chart_type: bar
+            period: hour
+            days_to_show: 7
+            stat_types: [change]
+            entities:
+              - sensor.gasmeter
+          - type: statistics-graph
+            title: Opwarm- en afkoelsnelheid (historische ontwikkeling)
+            period: day
+            days_to_show: 30
+            stat_types: [mean]
+            entities:
+              - sensor.heating_optimizer_slaapkamer_opwarmsnelheid
+              - sensor.heating_optimizer_slaapkamer_afkoelsnelheid

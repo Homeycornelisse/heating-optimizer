@@ -1,0 +1,383 @@
+"""Top-level analysis entry point used by every platform adapter."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta, tzinfo
+from typing import Any
+
+from . import CORE_VERSION
+from .analytics.house import HouseHeatLoss, estimate_house_heat_loss, season_estimate
+from .models.config import HeatSourceType, HomeConfig
+from .models.results import Confidence, DataIssue, IssueSeverity, Provenance, Recommendation, Value
+from .models.timeseries import TimeSeries
+from .pricing.energy import (
+    GasSplit,
+    breakeven_cop,
+    cost_of_intervals,
+    heat_cost_per_kwh,
+    split_gas_heating,
+)
+from .recommendations.rules import ComfortLimits, room_recommendations
+from .thermal.profile import RoomData, RoomThermalProfile, analyze_room
+from .validation.quality import counter_deltas
+
+
+@dataclass(slots=True)
+class HomeData:
+    config: HomeConfig
+    now: datetime
+    tz: tzinfo
+    rooms: list[RoomData] = field(default_factory=list)
+    #: Raw gas meter readings covering at least today (cumulative, m³).
+    gas_meter: TimeSeries | None = None
+    #: Hourly gas use (hour start UTC, m³) from long-term statistics.
+    gas_hourly: list[tuple[datetime, float]] = field(default_factory=list)
+    #: Hour starts (UTC) in which any configured room requested heat.
+    heating_hours: set[datetime] = field(default_factory=set)
+    #: Hours for which heat demand is known at all (to judge coverage).
+    demand_known_hours: set[datetime] = field(default_factory=set)
+    #: Hourly outdoor mean (statistics).
+    outdoor_hourly: TimeSeries | None = None
+    gas_price: float | TimeSeries | None = None
+    electricity_price: float | TimeSeries | None = None
+    comfort: ComfortLimits = field(default_factory=ComfortLimits)
+    season_degree_days: float = 2900.0
+    issues: list[DataIssue] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class HomeResult:
+    generated_at: datetime
+    rooms: list[RoomThermalProfile]
+    recommendations: list[Recommendation]
+    gas_today: Value
+    heating_gas_today: Value
+    heating_cost_today: Value
+    heating_cost_month: Value
+    gas_cost_month: Value
+    heat_cost_per_kwh: Value
+    breakeven_cop: Value
+    house_heat_loss: Value
+    season_cost: Value
+    savings_potential: Value
+    data_quality: float
+    issues: list[DataIssue]
+    any_heat_demand: bool | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "core_version": CORE_VERSION,
+            "generated_at": self.generated_at.isoformat(),
+            "data_quality": self.data_quality,
+            "values": {
+                k: getattr(self, k).as_dict()
+                for k in (
+                    "gas_today",
+                    "heating_gas_today",
+                    "heating_cost_today",
+                    "heating_cost_month",
+                    "gas_cost_month",
+                    "heat_cost_per_kwh",
+                    "breakeven_cop",
+                    "house_heat_loss",
+                    "season_cost",
+                    "savings_potential",
+                )
+            },
+            "issues": [i.as_dict() for i in self.issues],
+            "rooms": [r.as_dict() for r in self.rooms],
+            "recommendations": [r.as_dict() for r in self.recommendations],
+        }
+
+
+def local_day_start(now: datetime, tz: tzinfo) -> datetime:
+    local = now.astimezone(tz)
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    # Re-localise to get the correct offset on DST-change days.
+    start = datetime(start.year, start.month, start.day, tzinfo=tz)
+    return start.astimezone(UTC)
+
+
+def local_month_start(now: datetime, tz: tzinfo) -> datetime:
+    local = now.astimezone(tz)
+    return datetime(local.year, local.month, 1, tzinfo=tz).astimezone(UTC)
+
+
+def heating_hours_from_series(
+    series: list[TimeSeries], start: datetime, end: datetime
+) -> tuple[set[datetime], set[datetime]]:
+    """Hour starts with any heat request, and hours where demand is known at all."""
+    active: set[datetime] = set()
+    known: set[datetime] = set()
+    for ts in series:
+        for s, dur in ts.durations(end=end):
+            a, b = max(s.time, start), min(s.time + dur, end)
+            if b <= a:
+                continue
+            v = s.value
+            on = v is True or (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0)
+            valid = isinstance(v, (bool, int, float))
+            hour = a.replace(minute=0, second=0, microsecond=0)
+            while hour < b:
+                if valid:
+                    known.add(hour)
+                    if on:
+                        active.add(hour)
+                hour += timedelta(hours=1)
+    return active, known
+
+
+def _price_now(price: float | TimeSeries | None, now: datetime) -> float | None:
+    if isinstance(price, TimeSeries):
+        v = price.value_at(now)
+        return float(v) if isinstance(v, (int, float)) else None
+    return price
+
+
+def _gas_today(data: HomeData, day_start: datetime) -> tuple[Value, list[tuple[datetime, datetime, float]]]:
+    if data.gas_meter is None:
+        return Value.unknown("m³", "No gas meter configured"), []
+    window = data.gas_meter.window(day_start - timedelta(days=1), data.now)
+    # Use the last reading at/before midnight as the reference.
+    before = [s for s in window.samples if s.time <= day_start and isinstance(s.value, (int, float))]
+    after = [s for s in window.samples if s.time > day_start]
+    if not before:
+        return Value.unknown("m³", "No meter reading at or before midnight"), []
+    series = TimeSeries(window.name, window.unit, [before[-1], *after])
+    deltas, issues = counter_deltas(series)
+    data.issues.extend(issues)
+    total = sum(d[2] for d in deltas)
+    return Value(round(total, 3), "m³", Provenance.MEASURED, Confidence.HIGH), deltas
+
+
+def analyze_home(data: HomeData) -> HomeResult:
+    cfg = data.config
+    issues = data.issues
+    profiles = [analyze_room(r) for r in data.rooms]
+    recs: list[Recommendation] = []
+    for p in profiles:
+        recs.extend(room_recommendations(p, data.comfort))
+
+    day_start = local_day_start(data.now, data.tz)
+    month_start = local_month_start(data.now, data.tz)
+    gas_price_now = _price_now(data.gas_price, data.now)
+    el_price_now = _price_now(data.electricity_price, data.now)
+
+    gas_today, today_deltas = _gas_today(data, day_start)
+
+    # -- split gas into heating / other ---------------------------------------
+    hourly_today = [(t, v) for t, v in data.gas_hourly if t >= day_start]
+    covered_hours = {t for t, _ in hourly_today}
+    # Add the not-yet-aggregated part of today from raw readings.
+    for a, _b, amount in today_deltas:
+        hour = a.replace(minute=0, second=0, microsecond=0)
+        if hour not in covered_hours and hour >= day_start:
+            hourly_today.append((hour, amount))
+    merged: dict[datetime, float] = {}
+    for t, v in hourly_today:
+        merged[t] = merged.get(t, 0.0) + v
+    hourly_today = sorted(merged.items())
+
+    baseline_pool = [
+        v for t, v in data.gas_hourly if t in data.demand_known_hours and t not in data.heating_hours
+    ]
+    split_today: GasSplit = split_gas_heating(
+        hourly_today, data.heating_hours, baseline_hours=baseline_pool or None
+    )
+    hourly_month = [(t, v) for t, v in data.gas_hourly if t >= month_start]
+    covered_month = {t for t, _ in hourly_month}
+    hourly_month.extend((t, v) for t, v in hourly_today if t not in covered_month)
+    split_month = split_gas_heating(
+        hourly_month, data.heating_hours, baseline_hours=baseline_pool or None
+    )
+    month_hours = {t for t, _ in hourly_month}
+    if month_hours and len(month_hours & data.demand_known_hours) < 0.8 * len(month_hours):
+        split_month.heating.confidence = Confidence.LOW
+        split_month.heating.note = (split_month.heating.note or "") + "; heat demand unknown for part of the month"
+
+    def money(v: Value, price: float | None, label: str) -> Value:
+        if v.value is None or price is None:
+            return Value.unknown("EUR", f"{label}: missing energy or price")
+        return Value(
+            round(v.value * price, 2),
+            "EUR",
+            Provenance.CALCULATED if v.provenance == Provenance.MEASURED else v.provenance,
+            v.confidence,
+            low=round(v.low * price, 2) if v.low is not None else None,
+            high=round(v.high * price, 2) if v.high is not None else None,
+            note=v.note,
+        )
+
+    gas_source = cfg.heat_source.type in (HeatSourceType.GAS_BOILER, HeatSourceType.HYBRID)
+    if gas_source:
+        if isinstance(data.gas_price, TimeSeries):
+            heating_cost_today = _dynamic_cost(split_today, hourly_today, data.gas_price)
+            heating_cost_month = _dynamic_cost(split_month, hourly_month, data.gas_price)
+        else:
+            heating_cost_today = money(split_today.heating, gas_price_now, "Heating cost")
+            heating_cost_month = money(split_month.heating, gas_price_now, "Heating cost")
+        gas_cost_month = (
+            Value(
+                round(split_month.total * gas_price_now, 2),
+                "EUR",
+                Provenance.CALCULATED,
+                Confidence.HIGH if hourly_month else Confidence.INSUFFICIENT,
+                note="All gas use incl. hot water and cooking",
+            )
+            if gas_price_now is not None and hourly_month
+            else Value.unknown("EUR", "Missing gas statistics or price")
+        )
+        heating_gas_today = split_today.heating
+    else:
+        heating_gas_today = Value.unknown("m³", "Heat source is not gas-fired")
+        heating_cost_today = Value.unknown("EUR", "Electric heating cost needs room power sensors (phase 2)")
+        heating_cost_month = Value.unknown("EUR", "Electric heating cost needs room power sensors (phase 2)")
+        gas_cost_month = Value.unknown("EUR", "Heat source is not gas-fired")
+
+    hc = heat_cost_per_kwh(
+        cfg.heat_source,
+        gas_price=gas_price_now,
+        electricity_price=el_price_now,
+        gas_kwh_per_m3=cfg.gas_kwh_per_m3,
+    )
+    heat_cost = (
+        Value(round(hc, 4), "EUR/kWh", Provenance.CALCULATED, Confidence.MEDIUM, note="Per kWh useful heat; uses configured efficiency")
+        if hc is not None
+        else Value.unknown("EUR/kWh", "Missing price")
+    )
+    if gas_price_now and el_price_now:
+        bcop = breakeven_cop(
+            gas_price=gas_price_now,
+            electricity_price=el_price_now,
+            boiler_efficiency=cfg.heat_source.effective_efficiency if gas_source else 0.9,
+            gas_kwh_per_m3=cfg.gas_kwh_per_m3,
+        )
+        breakeven = Value(
+            round(bcop, 2),
+            None,
+            Provenance.CALCULATED,
+            Confidence.MEDIUM,
+            note="Heat pump/airco COP above which electric heating is cheaper than the boiler",
+        )
+    else:
+        breakeven = Value.unknown(None, "Needs gas and electricity price")
+
+    # -- house heat loss (energy signature) ------------------------------------
+    loss = _house_loss(data, profiles)
+    season = season_estimate(loss, season_degree_days=data.season_degree_days, heat_cost_per_kwh=hc)
+
+    known_savings = [r.financial_saving.value for r in recs if r.financial_saving.value is not None]
+    savings = (
+        Value(round(sum(known_savings), 2), "EUR/year", Provenance.ESTIMATED, Confidence.LOW)
+        if known_savings
+        else Value.unknown("EUR/year", "No recommendation with a quantified saving yet")
+    )
+
+    room_scores = [p.data_quality for p in profiles]
+    quality = round(sum(room_scores) / len(room_scores), 1) if room_scores else 0.0
+    penalty = sum(10 for i in issues if i.severity == IssueSeverity.WARNING)
+    quality = max(0.0, quality - penalty)
+
+    any_demand: bool | None = None
+    demand_series = [r.heating_active for r in data.rooms if r.heating_active is not None]
+    if demand_series:
+        any_demand = any(
+            (v := ts.value_at(data.now)) is True
+            or (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0)
+            for ts in demand_series
+        )
+
+    return HomeResult(
+        generated_at=data.now,
+        rooms=profiles,
+        recommendations=recs,
+        gas_today=gas_today,
+        heating_gas_today=heating_gas_today,
+        heating_cost_today=heating_cost_today,
+        heating_cost_month=heating_cost_month,
+        gas_cost_month=gas_cost_month,
+        heat_cost_per_kwh=heat_cost,
+        breakeven_cop=breakeven,
+        house_heat_loss=loss.ua,
+        season_cost=season,
+        savings_potential=savings,
+        data_quality=quality,
+        issues=issues,
+        any_heat_demand=any_demand,
+    )
+
+
+def _dynamic_cost(
+    split: GasSplit, hourly: list[tuple[datetime, float]], price: TimeSeries
+) -> Value:
+    """Heating cost with an hourly varying tariff.
+
+    The heating share of each hour is not known individually, so the heating
+    fraction of the period is applied to the period's actual (hourly priced)
+    gas cost.
+    """
+    if split.heating.value is None or split.total <= 0:
+        return Value.unknown("EUR", "Missing gas data")
+    total_cost, missing = cost_of_intervals(
+        [(t, t + timedelta(hours=1), v) for t, v in hourly], price
+    )
+    if total_cost is None:
+        return Value.unknown("EUR", "Missing price data")
+    frac = split.heating.value / split.total
+    conf = Confidence.LOW if missing else split.heating.confidence
+    low = split.heating.low / split.total * total_cost if split.heating.low is not None else None
+    high = split.heating.high / split.total * total_cost if split.heating.high is not None else None
+    return Value(
+        round(frac * total_cost, 2),
+        "EUR",
+        Provenance.ESTIMATED,
+        conf,
+        low=round(low, 2) if low is not None else None,
+        high=round(high, 2) if high is not None else None,
+        note=f"Dynamic tariff; {missing} hours without price" if missing else "Dynamic tariff",
+    )
+
+
+def _house_loss(data: HomeData, profiles: list[RoomThermalProfile]) -> HouseHeatLoss:
+    cfg = data.config
+    if cfg.heat_source.type not in (HeatSourceType.GAS_BOILER, HeatSourceType.HYBRID) or not data.gas_hourly:
+        return estimate_house_heat_loss([])
+    if data.outdoor_hourly is None:
+        return estimate_house_heat_loss([])
+    eff = cfg.heat_source.effective_efficiency
+    # daily (local) aggregation
+    gas_by_day: dict[date, list[tuple[datetime, float]]] = {}
+    for t, v in data.gas_hourly:
+        gas_by_day.setdefault(t.astimezone(data.tz).date(), []).append((t, v))
+    out_by_day: dict[date, list[float]] = {}
+    for t, v in data.outdoor_hourly.numeric():
+        out_by_day.setdefault(t.astimezone(data.tz).date(), []).append(v)
+    indoor_by_day: dict[date, list[float]] = {}
+    for room in data.rooms:
+        if room.hourly_temperature is None:
+            continue
+        for t, v in room.hourly_temperature.numeric():
+            indoor_by_day.setdefault(t.astimezone(data.tz).date(), []).append(v)
+    baseline_pool = [
+        v for t, v in data.gas_hourly if t in data.demand_known_hours and t not in data.heating_hours
+    ]
+    today = data.now.astimezone(data.tz).date()
+    daily: list[tuple[date, float, float]] = []
+    for day, hours in gas_by_day.items():
+        if day >= today or len(hours) < 23:
+            continue
+        if len(out_by_day.get(day, [])) < 20 or len(indoor_by_day.get(day, [])) < 20:
+            continue
+        split = split_gas_heating(hours, data.heating_hours, baseline_hours=baseline_pool or None)
+        if split.heating.value is None:
+            continue
+        q = split.heating.value * cfg.gas_kwh_per_m3 * eff
+        dt = sum(indoor_by_day[day]) / len(indoor_by_day[day]) - sum(out_by_day[day]) / len(out_by_day[day])
+        daily.append((day, q, dt))
+    result = estimate_house_heat_loss(daily)
+    if result.ua.is_known:
+        result.ua.note = (result.ua.note or "") + (
+            "; indoor = mean of configured rooms; uses configured boiler efficiency"
+        )
+    return result

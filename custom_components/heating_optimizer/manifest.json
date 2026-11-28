@@ -1,0 +1,19 @@
+{
+  "domain": "heating_optimizer",
+  "name": "Heating Optimizer",
+  "after_dependencies": [
+    "energy"
+  ],
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/homeycornelisse/heating-optimizer",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/homeycornelisse/heating-optimizer/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
