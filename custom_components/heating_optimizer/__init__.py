@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from typing import Any
 
 import voluptuous as vol
 from homeassistant.const import Platform
@@ -254,13 +255,31 @@ async def _gas_last_week(hass: HomeAssistant, gas_meter: str | None) -> float | 
 
 @callback
 def _assign_room_areas(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> None:
-    """Put each room device in its Home Assistant area (only if not set by the user)."""
+    """Link room devices to the home device and put them in their area.
+
+    The area is only set if the user has not chosen one. Devices are found by
+    walking this entry's devices, so no deprecated lookup or ``via_device``
+    tuple is needed.
+    """
     dev_reg = dr.async_get(hass)
+    by_identifier: dict[str, dr.DeviceEntry] = {}
+    for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+        for domain, ident in device.identifiers:
+            if domain == DOMAIN:
+                by_identifier[ident] = device
+    home = by_identifier.get(entry.entry_id)
     for sub in entry.subentries.values():
+        device = by_identifier.get(f"{entry.entry_id}_{sub.subentry_id}")
+        if device is None:
+            continue
+        changes: dict[str, Any] = {}
         area_id = sub.data.get(CONF_AREA)
-        device = dev_reg.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_{sub.subentry_id}")})
-        if device is not None and area_id and device.area_id is None:
-            dev_reg.async_update_device(device.id, area_id=area_id)
+        if area_id and device.area_id is None:
+            changes["area_id"] = area_id
+        if home is not None and device.via_device_id != home.id:
+            changes["via_device_id"] = home.id
+        if changes:
+            dev_reg.async_update_device(device.id, **changes)
 
 
 async def _async_reload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> None:

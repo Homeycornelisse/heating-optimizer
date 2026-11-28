@@ -454,9 +454,15 @@ def analyze_room(data: RoomData) -> RoomThermalProfile:
         insulation=data.insulation,
         excluded=report.excluded,
     )
-    lowest = [s.end_temp for s in cooling] + [
-        float(s.value) for s in (data.setpoint.samples if data.setpoint else []) if isinstance(s.value, (int, float))
-    ]
+    # Lowest *measured* room temperature (2nd percentile, so one glitch does not
+    # count). Setpoints are not used: a frost-protection setpoint of 5 °C says
+    # nothing about how cold the room actually got.
+    measured = sorted(
+        float(s.value)
+        for s in clean.samples
+        if isinstance(s.value, (int, float)) and not isinstance(s.value, bool) and not report.is_excluded(s.time)
+    )
+    lowest = [measured[int(len(measured) * 0.02)]] if measured else []
 
     return RoomThermalProfile(
         room_id=data.room_id,
@@ -530,6 +536,10 @@ def _electric_heat_loss(data: RoomData, report: QualityReport) -> Value:
     if mean_dt < 8.0:
         return Value.unknown("W/K", "Indoor-outdoor difference too small (< 8 K) for a reliable value")
     mean_power = energy_wh / hours
+    if mean_power < 5.0:
+        # A heater that (almost) never ran gives 0 W/K, which would mean a
+        # perfectly insulated room. That is not a measurement, it is no data.
+        return Value.unknown("W/K", "The heater hardly ran in this period, so its power says nothing about heat loss")
     ua = mean_power / mean_dt
     return Value(
         round(ua, 1),

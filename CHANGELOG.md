@@ -2,6 +2,30 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.7.2] - 2026-11-28
+
+### Gewijzigd
+- **Terugval naar tijden.** Zijn bij een ruimte zowel tijd-entiteiten als een
+  schema ingesteld, dan gaan de tijden voor. Geeft een bron geen bruikbaar
+  antwoord (schema verwijderd of onbeschikbaar, tijd onleesbaar), dan wordt
+  de andere gebruikt in plaats van te blijven wachten.
+- **Duidelijker paneel.** Per ruimte staat welke comfortbron wordt gebruikt,
+  met de tijden (bijvoorbeeld 01:00–09:30), of het nu comforttijd is en de
+  volgende wissel. Een kapot schema of onleesbare tijd wordt met naam
+  gemeld. Staat de regeling uit, dan zegt het paneel dat.
+- Ruimte-apparaten worden aan het woning-apparaat gekoppeld zonder de
+  verouderde `via_device` en `async_get_device`, zodat de waarschuwingen van
+  Home Assistant (stoppen in 2027.8) verdwijnen.
+
+### Opgelost
+- "Laagste kamertemperatuur" telde ook de doeltemperatuur mee, waardoor de
+  vorstbeveiliging van Tado (5 °C) als kamertemperatuur gold. Nu is het de
+  laagste gemeten temperatuur (2e percentiel, één uitschieter telt niet).
+- Een vermogenssensor die alleen 0 W meldt gaf een warmteverlies van 0 W/K.
+  Een verwarming die (bijna) niet heeft gedraaid geeft nu "onbekend".
+- Het paneel meldde "customElements … already been used" als de module twee
+  keer werd geladen.
+
 ## [0.7.1] - 2026-11-28
 
 ### Toegevoegd

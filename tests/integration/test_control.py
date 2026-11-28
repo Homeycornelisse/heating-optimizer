@@ -267,3 +267,61 @@ async def test_comfort_from_time_entities(hass: HomeAssistant, freezer) -> None:
     await hass.async_block_till_done()
     assert control.state.room(sub).decision.reason == "eco"
     assert calls[-1].data["temperature"] == 16.0
+
+
+async def test_broken_schedule_falls_back_to_times(hass: HomeAssistant, freezer) -> None:
+    """A deleted schedule must not block working time entities (SYNTHETIC)."""
+    freezer.move_to("2026-12-01 21:00:00+00:00")  # 22:00 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
+    hass.states.async_set("input_text.slaap_bedtijd", "23:00")
+    hass.states.async_set("input_text.slaap_opstaan", "07:30")
+    async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "bedroom", "climate_entity": "climate.bedroom",
+                      "schedule_entity": "schedule.does_not_exist",
+                      "comfort_start_entity": "input_text.slaap_bedtijd",
+                      "comfort_end_entity": "input_text.slaap_opstaan"},
+                subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    rc = control.rooms[sub]
+    info = control.comfort_info(rc)
+    assert info["source"] == "times" and (info["start"], info["end"]) == ("23:00", "07:30")
+    assert info["on"] is False
+
+    # times unreadable and schedule missing: no comfort time, both problems named
+    hass.states.async_set("input_text.slaap_bedtijd", "later")
+    info = control.comfort_info(rc)
+    assert info["on"] is None and info["problems"] == ["times_unreadable", "schedule_missing"]
+
+    # schedule comes back: it is used while the times stay unreadable
+    hass.states.async_set("schedule.does_not_exist", "on")
+    info = control.comfort_info(rc)
+    assert info["source"] == "schedule" and info["on"] is True
+
+
+async def test_room_device_is_linked_to_home_device(hass: HomeAssistant) -> None:
+    """Room devices hang under the home device without the deprecated via_device tuple."""
+    from homeassistant.helpers import device_registry as dr
+
+    entry, _calls, _ids, sub = await setup(hass)
+    dev_reg = dr.async_get(hass)
+    devices = {
+        ident: d
+        for d in dr.async_entries_for_config_entry(dev_reg, entry.entry_id)
+        for _dom, ident in d.identifiers
+    }
+    home = devices[entry.entry_id]
+    room = devices[f"{entry.entry_id}_{sub}"]
+    assert room.via_device_id == home.id

@@ -60,7 +60,9 @@ de naam van het gebied voor zetten.
 2. Kies dat schema bij de ruimte: Heating Optimizer → ruimte → opnieuw
    configureren → Comfortschema. Of kies twee tijd-entiteiten ("Comfort
    vanaf" en "Comfort tot"), bijvoorbeeld bedtijd en opstaantijd van een
-   slaapcoach; dan schuift de verwarming automatisch mee.
+   slaapcoach; dan schuift de verwarming automatisch mee. Staan beide
+   ingesteld, dan gaan de tijden voor en is het schema de terugval. In het
+   paneel staat bij elke ruimte welke bron wordt gebruikt.
 3. Stel in de tab **Heating Optimizer** per ruimte de comfort- en
    ecotemperatuur in.
 4. Zet de regeling op **Schaduw** om te zien wat hij zou doen, of meteen op
