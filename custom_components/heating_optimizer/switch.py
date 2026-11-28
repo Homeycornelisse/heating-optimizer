@@ -1,4 +1,4 @@
-"""Per-room switch: may the automatic control steer this room?"""
+"""Per-room switches: control on/off, compensation, presence rules."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import SUBENTRY_ROOM
+from .const import CONF_PRESENCE, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry
 from .entity import RoomEntity
 
@@ -26,7 +26,15 @@ async def async_setup_entry(
                 [
                     RoomControlSwitch(entry, sub.subentry_id, sub.title, "control_enabled", "enabled"),
                     RoomControlSwitch(entry, sub.subentry_id, sub.title, "compensation", "compensate"),
-                ],
+                ]
+                + (
+                    [
+                        RoomControlSwitch(entry, sub.subentry_id, sub.title, "heat_on_presence", "heat_on_presence"),
+                        RoomControlSwitch(entry, sub.subentry_id, sub.title, "eco_on_absence", "eco_on_absence"),
+                    ]
+                    if sub.data.get(CONF_PRESENCE)
+                    else []
+                ),
                 config_subentry_id=sub.subentry_id,
             )
 

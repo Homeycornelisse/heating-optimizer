@@ -2,6 +2,28 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.8.1] - 2026-11-29
+
+### Toegevoegd
+- **Verwarmen op aanwezigheid, per ruimte.** Alleen voor ruimtes met een
+  aanwezigheidssensor, en standaard uit. Twee schakelaars:
+  "Verwarmen bij aanwezigheid" (buiten de comforttijd naar comfort als er
+  iemand is; zonder schema verwarmt de ruimte dan alleen op aanwezigheid) en
+  "Lager bij afwezigheid" (binnen de comforttijd naar de ondergrens als er
+  een tijd niemand is). Twee tijden per ruimte: "Aanwezig na" (standaard 5
+  min) en "Afwezig na" (standaard 30 min).
+- Aanwezigheid werkt met gewone bewegingsmelders die steeds kort aan en uit
+  gaan: aanwezig betekent beweging verspreid over minstens "Aanwezig na"
+  minuten, dus iemand die alleen doorloopt start de verwarming niet. Afwezig
+  betekent "Afwezig na" minuten geen beweging. Daartussen verandert er
+  niets. Raam open en iedereen weg gaan altijd voor.
+- In het paneel een blok "Aanwezigheid" per ruimte met de huidige toestand,
+  wanneer de sensor het laatst iets zag, en bij een slaapkamer de
+  waarschuwing dat een bewegingsmelder geen slapende mensen ziet.
+
+### Opgelost
+- Twee tests hingen af van het tijdstip waarop ze draaiden.
+
 ## [0.8.0] - 2026-11-29
 
 ### Toegevoegd

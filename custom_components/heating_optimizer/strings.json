@@ -396,6 +396,12 @@
       },
       "room_compensation": {
         "name": "Compensate with room sensor"
+      },
+      "room_heat_on_presence": {
+        "name": "Heat on presence"
+      },
+      "room_eco_on_absence": {
+        "name": "Lower on absence"
       }
     },
     "number": {
@@ -422,6 +428,12 @@
       },
       "max_offset": {
         "name": "Maximum sensor compensation"
+      },
+      "room_presence_delay": {
+        "name": "Present after"
+      },
+      "room_absence_delay": {
+        "name": "Absent after"
       }
     }
   },

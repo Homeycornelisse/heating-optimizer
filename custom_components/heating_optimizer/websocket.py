@@ -56,6 +56,17 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "comfort_times": [ci["start"], ci["end"]] if ci["start"] else None,
             "comfort_problems": ci["problems"],
             "own_schedule": control.own_schedule(room_id),
+            "presence": {
+                "sensor": rc.presence,
+                "heat_on_presence": room.heat_on_presence,
+                "eco_on_absence": room.eco_on_absence,
+                "presence_delay": room.presence_delay_min,
+                "absence_delay": room.absence_delay_min,
+                "occupied": room.occupied,
+                "last_seen": room.last_seen.isoformat() if room.last_seen else None,
+            }
+            if rc.presence
+            else None,
             "schedule_state": None if on is None else ("on" if on else "off"),
             "schedule_next": nxt.isoformat() if nxt else None,
             "decision": room.decision.as_dict() if room.decision else None,
@@ -67,6 +78,10 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
                 "eco": eid(f"{room_id}_eco_temperature"),
                 "allowed_drop": eid(f"{room_id}_allowed_drop"),
                 "compensate": eid(f"{room_id}_compensation"),
+                "heat_on_presence": eid(f"{room_id}_heat_on_presence"),
+                "eco_on_absence": eid(f"{room_id}_eco_on_absence"),
+                "presence_delay": eid(f"{room_id}_presence_delay"),
+                "absence_delay": eid(f"{room_id}_absence_delay"),
             },
         }
     return {
@@ -95,7 +110,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
 def _platform(suffix: str) -> str:
     if suffix == "control_mode":
         return "select"
-    if suffix.endswith(("control_enabled", "compensation")):
+    if suffix.endswith(("control_enabled", "compensation", "heat_on_presence", "eco_on_absence")):
         return "switch"
     return "number"
 

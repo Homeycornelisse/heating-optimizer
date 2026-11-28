@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     COMPENSATION_DEADBAND,
     CONTROL_TICK,
+    DEFAULT_ABSENCE_DELAY,
     DEFAULT_ALLOWED_DROP,
     DEFAULT_COMFORT,
     DEFAULT_ECO,
@@ -39,6 +40,7 @@ from .const import (
     DEFAULT_MAX_TEMPERATURE,
     DEFAULT_MIN_INTERVAL_MIN,
     DEFAULT_PREHEAT_MIN,
+    DEFAULT_PRESENCE_DELAY,
     EVENT_CONTROL_ACTION,
     ROOM_SENSOR_STALE,
     WINDOW_ALERT_AFTER,
@@ -66,6 +68,14 @@ class RoomControl:
     last_command_at: datetime | None = None
     paused_until: datetime | None = None
     pause_reason: str | None = None
+    # presence (needs a presence sensor on the room)
+    heat_on_presence: bool = False
+    eco_on_absence: bool = False
+    presence_delay_min: float = DEFAULT_PRESENCE_DELAY
+    absence_delay_min: float = DEFAULT_ABSENCE_DELAY
+    occupied: bool | None = None  # last answer of occupied(), for the panel
+    first_seen: datetime | None = None  # start of the current stay
+    last_seen: datetime | None = None  # last moment the sensor was "on"
 
 
 @dataclass
@@ -131,7 +141,7 @@ class ControlManager:
         self._listeners.append(async_track_time_interval(self.hass, self._tick, CONTROL_TICK))
         watch: list[str] = []
         for rc in self.rooms.values():
-            watch += [e for e in (rc.climate, rc.schedule, rc.comfort_start, rc.comfort_end) if e]
+            watch += [e for e in (rc.climate, rc.schedule, rc.comfort_start, rc.comfort_end, rc.presence) if e]
             watch += rc.windows
         watch += self.away_persons + ([self.away_switch] if self.away_switch else [])
         if watch:
@@ -264,14 +274,54 @@ class ControlManager:
                 info.update(on=sched.state == "on", next=self._schedule_next_event(sched), source="schedule")
                 return info
             info["problems"].append("schedule_missing" if sched is None else "schedule_unavailable")
+        if rc.presence and self.state.room(rc.room_id).heat_on_presence:
+            # Only presence: never comfort by the clock, comfort when occupied.
+            info.update(on=False, next=None, source="presence")
+            return info
         if info["problems"]:
             info["source"] = "times" if "times_unreadable" in info["problems"] else "schedule"
         return info
 
     def has_comfort_source(self, rc: RoomConfig) -> bool:
         return bool(
-            rc.schedule or (rc.comfort_start and rc.comfort_end) or self.own_schedule(rc.room_id) is not None
+            rc.schedule
+            or (rc.comfort_start and rc.comfort_end)
+            or self.own_schedule(rc.room_id) is not None
+            or (rc.presence and self.state.room(rc.room_id).heat_on_presence)
         )
+
+    def occupied(self, rc: RoomConfig, room: RoomControl, now: datetime) -> bool | None:
+        """Is the room in use? True, False, or None (no sensor, or not sure yet).
+
+        Motion sensors switch on for a minute or two at each movement, also
+        when someone sits still on the sofa. So a stay is not "sensor on for
+        five minutes" but "detections spread over at least ``presence_delay``
+        minutes": someone walking through once does not start the heating,
+        someone who stays does. The stay ends when there has been no detection
+        for ``absence_delay`` minutes. In between the answer is None, so
+        neither rule acts.
+        """
+        if not rc.presence:
+            return None
+        st = self.hass.states.get(rc.presence)
+        if st is None or st.state not in ("on", "off"):
+            return None
+        absence = timedelta(minutes=room.absence_delay_min)
+        if st.state == "on":
+            if room.last_seen is None or now - room.last_seen >= absence:
+                # a new stay (after a restart: from when the sensor switched on)
+                room.first_seen = st.last_changed if room.last_seen is None else now
+            room.last_seen = now
+        elif room.last_seen is None:
+            room.last_seen = st.last_changed  # after a restart: last detection
+        if now - room.last_seen >= absence:
+            room.first_seen = None
+            return False
+        if room.first_seen is not None and room.last_seen - room.first_seen >= timedelta(
+            minutes=room.presence_delay_min
+        ):
+            return True
+        return None
 
     def own_schedule(self, room_id: str) -> list[list[list[str]]] | None:
         return self.store.schedule(room_id) if self.store is not None else None
@@ -320,6 +370,7 @@ class ControlManager:
             v = getattr(profile, name, None) if profile is not None else None
             return v
 
+        occupied = room.occupied = self.occupied(rc, room, now)
         rec = val("recovery_minutes_per_degree")
         cool = val("cooling_rate")
         safe = val("min_safe_temperature")
@@ -335,6 +386,9 @@ class ControlManager:
             safe_floor=safe.value if safe is not None and safe.is_known and safe.value <= 21.0 else None,
             window_open=window_open,
             away=self.away,
+            occupied=occupied,
+            heat_on_presence=room.heat_on_presence,
+            eco_on_absence=room.eco_on_absence,
             recovery_min_per_degree=rec.value if rec is not None and rec.is_known else None,
             recovery_confidence=rec.confidence.value if rec is not None and rec.is_known else None,
             cooling_rate=cool.value if cool is not None and cool.is_known else None,
@@ -381,7 +435,9 @@ class ControlManager:
             if room.paused_until:
                 continue
             # Window opened/closed or everybody left/came home: act at once.
-            urgent = room_id == urgent_room or bool({"window_open", "away"} & {decision.reason, previous})
+            urgent = room_id == urgent_room or bool(
+                {"window_open", "away", "presence", "absent"} & {decision.reason, previous}
+            )
             await self._apply(room_id, rc, room, inp, decision, urgent)
         self._notify()
 
