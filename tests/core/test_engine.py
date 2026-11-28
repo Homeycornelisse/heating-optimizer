@@ -120,3 +120,15 @@ def test_home_without_rooms_reports_unknown_heating_not_zero():
     assert result.heating_cost_month.value is None
     assert result.data_quality is None
     assert "no_rooms" in {i.code for i in result.issues}
+
+
+def test_user_provided_heat_loss_is_used_only_when_not_measured():
+    from heating_core.models.results import Provenance
+
+    data = build_home()
+    data.config.known_heat_loss = 180.0
+    result = analyze_home(data)
+    assert result.house_heat_loss.value == 180.0
+    assert result.house_heat_loss.provenance == Provenance.CONFIGURED
+    # 180 W/K * 24 / 1000 * 2900 K·d * (1.25 / (9.769 * 0.9)) EUR/kWh
+    assert result.season_cost.value == pytest.approx(180 * 24 / 1000 * 2900 * 1.25 / (9.769 * 0.9), abs=2)

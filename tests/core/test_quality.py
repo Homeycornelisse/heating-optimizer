@@ -55,10 +55,26 @@ def test_normal_variation_is_not_flatline():
 
 
 def test_step_detected():
-    series = ts([14.6, 14.6, 18.0, 18.2])  # +3.4 °C in 5 minutes
+    series = ts([14.6, 14.6, 18.0, 18.2])  # +3.4 °C in 5 minutes, then +0.2
     steps = detect_steps(series, max_rate_per_hour=4.0)
     assert len(steps) == 1
-    assert steps[0].delta == pytest.approx(3.4)
+    assert steps[0].before == pytest.approx(14.6)
+    assert steps[0].after in (pytest.approx(18.0), pytest.approx(18.2))
+
+
+def test_jump_in_small_updates_is_detected():
+    # +3.6 °C in four 5-minute updates of 0.9 °C: no single update is >= 1 °C
+    series = ts([14.7, 14.7, 15.6, 16.5, 17.4, 18.3, 18.3])
+    steps = detect_steps(series, max_rate_per_hour=4.0)
+    assert len(steps) == 1
+    assert steps[0].before == pytest.approx(14.7)
+    assert steps[0].after == pytest.approx(18.3)
+
+
+def test_normal_heating_curve_is_not_a_step():
+    # 1.5 °C per hour in 5-minute updates: plausible radiator heating
+    series = ts([16.0 + 0.125 * i for i in range(24)])
+    assert detect_steps(series, max_rate_per_hour=4.0) == []
 
 
 def test_slow_large_change_after_silence_is_not_a_step():

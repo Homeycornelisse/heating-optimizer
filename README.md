@@ -25,6 +25,8 @@ verandert nooit iets aan je thermostaat of ketel.
   tellerresets en eenheidsverschillen.
 - **Adviezen** met probleem, onderbouwing, oorzaak, voorstel, betrouwbaarheid
   en comfortimpact. Technische inregeling altijd via een erkende installateur.
+- **Eigen tab "Verwarming" in de zijbalk** met alle adviezen, uitleg per
+  waarde, een temperatuurgrafiek per ruimte en de datakwaliteit.
 - **Export** naar JSON en CSV voor eigen onderzoek.
 
 Werkt met Tado, OpenTherm, ESPHome, generieke thermostaten, airco's,

@@ -140,3 +140,27 @@ def test_window_open_heating_minutes():
     profile = analyze_room(data)
     assert profile.window_open_heating_minutes.value == pytest.approx(60, abs=6)
     assert "heating_window_open" in {r.code for r in room_recommendations(profile)}
+
+
+def test_implausible_heatup_is_never_published_as_rate():
+    """SYNTHETIC: setpoint 18 °C, sensor rises 10 °C/h in sub-degree updates."""
+    from heating_core.models.timeseries import TimeSeries
+
+    temps, sps = [], []
+    for k in range(0, 6 * 60, 5):
+        t = T0 + timedelta(minutes=k)
+        h = k / 60
+        sp = None if h < 3 else 18.0
+        v = 15.0 if h < 3 else min(18.6, 15.0 + 0.8 * ((k - 180) // 5 + 1))
+        temps.append((t, v))
+        sps.append((t, sp))
+    data = RoomData(
+        "r", "R", T0, T0 + timedelta(hours=6),
+        TimeSeries.from_pairs("t", temps), TimeSeries.from_pairs("s", sps),
+        max_plausible_rate=4.0,
+    )
+    profile = analyze_room(data)
+    assert profile.heating_rate.value is None
+    assert profile.heatup_time.value is None
+    assert profile.overshoot.value is None
+    assert "sensor_near_heat_source" in {r.code for r in room_recommendations(profile)}

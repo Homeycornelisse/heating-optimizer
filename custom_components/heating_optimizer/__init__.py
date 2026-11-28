@@ -27,12 +27,22 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AREA, DOMAIN, EXPORT_DIR, SERVICE_EXPORT, SERVICE_REFRESH, STARTUP_DELAY
+from . import websocket
+from .const import (
+    CONF_AREA,
+    CONF_SHOW_PANEL,
+    DOMAIN,
+    EXPORT_DIR,
+    SERVICE_EXPORT,
+    SERVICE_REFRESH,
+    STARTUP_DELAY,
+)
 from .coordinator import (
     HeatingOptimizerConfigEntry,
     HeatingOptimizerCoordinator,
     RuntimeData,
     build_home_config,
+    entry_settings,
 )
 from .heating_core.report import to_csv, to_json
 
@@ -50,7 +60,8 @@ EXPORT_SCHEMA = vol.Schema(
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register services once for all entries."""
+    """Register services and the panel's WebSocket command once."""
+    websocket.async_register(hass)
 
     def _entries() -> list[HeatingOptimizerConfigEntry]:
         return [
@@ -131,6 +142,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
     _assign_room_areas(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
+    if entry_settings(entry).get(CONF_SHOW_PANEL, True):
+        from .panel import async_register_panel
+
+        title = "Verwarming" if hass.config.language.startswith("nl") else "Heating"
+        try:
+            await async_register_panel(hass, title)
+        except Exception:  # noqa: BLE001 - the panel is optional, sensors still work
+            _LOGGER.exception("Could not register the Heating Optimizer panel")
+
     # Do not query the recorder while Home Assistant is still starting up:
     # run the first (heavy) analysis a minute after startup has finished.
     # When the entry is added or reloaded at runtime, start almost at once.
@@ -166,4 +186,7 @@ async def _async_reload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> bool:
+    from .panel import async_remove_panel
+
+    async_remove_panel(hass)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

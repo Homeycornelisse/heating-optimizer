@@ -4,10 +4,16 @@
   "after_dependencies": [
     "energy"
   ],
-  "codeowners": ["@Homeycornelisse"],
+  "codeowners": [
+    "@Homeycornelisse"
+  ],
   "config_flow": true,
   "dependencies": [
-    "recorder"
+    "frontend",
+    "http",
+    "panel_custom",
+    "recorder",
+    "websocket_api"
   ],
   "documentation": "https://github.com/homeycornelisse/heating-optimizer",
   "integration_type": "service",
@@ -15,5 +21,5 @@
   "issue_tracker": "https://github.com/homeycornelisse/heating-optimizer/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

@@ -36,8 +36,8 @@ pendeldetectie, scenario's, aparte vensters 7/14/30/90 dagen per sensor.
 - Scenariovergelijking met graaduurcorrectie: continu, nachtverlaging,
   afwezigheid, per ruimte, vaste tijden, elektrisch bijverwarmen.
   Gemeten en voorspelde besparing gescheiden.
-- Eigen Lovelace-kaart: opwarm/afkoelcurves met modelfit, cycli,
-  scenario's.
+- Uitbreiding van de zijbalk-tab: modelfit over de afkoelcurve, cycli,
+  scenario's, vensters 7/14/30/90 dagen.
 - Repairs-meldingen in HA voor structurele dataproblemen.
 
 ## Fase 3: Voorspellende optimalisatie

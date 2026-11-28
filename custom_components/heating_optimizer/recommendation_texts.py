@@ -50,7 +50,7 @@ TEXTS: dict[str, dict[str, dict[str, str]]] = {
         },
         "heat_from_neighbours": {
             "title": "Ruimte wordt warm gehouden door de rest van de woning",
-            "problem": "Zonder eigen verwarming stabiliseert de ruimte rond {offset} K boven de buitentemperatuur.",
+            "problem": "Zonder eigen verwarming blijft de ruimte ongeveer {offset} °C warmer dan buiten.",
             "cause": "Warmte stroomt binnen uit verwarmde aangrenzende ruimtes, via een open deur of door interne warmtebronnen.",
             "suggestion": "Deze ruimte uitzetten bespaart minder dan de temperatuurdaling doet vermoeden: een deel van de warmte komt uit andere ruimtes. Een gesloten deur houdt warmte waar je hem gebruikt. Vergelijk scenario's voordat je schema's aanpast.",
             "comfort": "Geen.",

@@ -84,5 +84,8 @@ class HomeConfig:
     gas_meter: str | None = None
     electricity_meter: str | None = None
     rooms: list[RoomConfig] = field(default_factory=list)
+    #: Heat loss coefficient (W/K) the user knows, e.g. from an energy advice
+    #: report. Only used when the measured value is not available.
+    known_heat_loss: float | None = None
     #: Upper heating value of Dutch natural gas (35.17 MJ/m3 = 9.77 kWh/m3).
     gas_kwh_per_m3: float = 9.769

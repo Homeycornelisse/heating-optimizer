@@ -41,9 +41,23 @@ Kopieer `custom_components/heating_optimizer/` naar
 De eerste analyse start één minuut na het opstarten van Home Assistant. Tot
 dan staan sensoren op "onbekend".
 
-## Dashboard
+## Tab "Verwarming" in de zijbalk
 
-Zie `frontend/dashboard_nl.yaml`. Het gebruikt alleen ingebouwde kaarten.
+Na installatie verschijnt **Verwarming** in de zijbalk van Home Assistant.
+Daar vind je alle adviezen voluit, per ruimte de waarden met uitleg (klik op
+een waarde), een temperatuurgrafiek van de laatste 48 uur en alle
+datameldingen. Uitzetten kan bij Opties → "Toon 'Verwarming' in de zijbalk".
+
+Liever een eigen dashboard? `frontend/dashboard_nl.yaml` gebruikt alleen
+ingebouwde kaarten. Let op: controleer de entity-ID's, Home Assistant kan er
+de naam van het gebied voor zetten.
+
+## Warmteverlies zelf invullen
+
+Opties → "Bekend warmteverlies woning (W/K)". Bijvoorbeeld uit een
+energieadviesrapport. Zodra er genoeg data is om het te meten (minstens 10
+dagen, alle verwarmde ruimtes toegevoegd met een temperatuursensor die
+statistieken bijhoudt), gaat de gemeten waarde voor.
 
 ## Services
 

@@ -74,11 +74,15 @@
           "min_comfort_temperature": "Minimum comfort temperature",
           "max_overshoot": "Acceptable overshoot",
           "scan_interval_minutes": "Analysis interval",
-          "season_degree_days": "Degree days per heating season"
+          "season_degree_days": "Degree days per heating season",
+          "known_heat_loss": "Known house heat loss (W/K, optional)",
+          "show_panel": "Show 'Heating' in the sidebar"
         },
         "data_description": {
           "min_comfort_temperature": "Advice never goes below this temperature.",
-          "season_degree_days": "Used for the season estimate. About 2900 for the Netherlands (base 18 °C)."
+          "season_degree_days": "Used for the season estimate. About 2900 for the Netherlands (base 18 °C).",
+          "known_heat_loss": "For example from an energy advice report. Only used until enough data exists to measure it; the measured value always wins.",
+          "show_panel": "A read-only overview page with all values, explanations, recommendations and charts."
         }
       }
     }

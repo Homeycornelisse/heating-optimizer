@@ -31,6 +31,7 @@ from .const import (
     CONF_HOUSE_TYPE,
     CONF_HUMIDITY,
     CONF_INSULATION,
+    CONF_KNOWN_HEAT_LOSS,
     CONF_MAX_OVERSHOOT,
     CONF_MIN_COMFORT,
     CONF_OUTDOOR_TEMPERATURE,
@@ -91,6 +92,7 @@ def build_home_config(entry: ConfigEntry) -> HomeConfig:
         outdoor_temperature=s.get(CONF_OUTDOOR_TEMPERATURE),
         gas_meter=s.get(CONF_GAS_METER),
         electricity_meter=s.get(CONF_ELECTRICITY_METER),
+        known_heat_loss=s.get(CONF_KNOWN_HEAT_LOSS),
         rooms=rooms,
     )
 

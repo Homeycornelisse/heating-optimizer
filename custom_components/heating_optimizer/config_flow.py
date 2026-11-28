@@ -39,6 +39,7 @@ from .const import (
     CONF_HOUSE_TYPE,
     CONF_HUMIDITY,
     CONF_INSULATION,
+    CONF_KNOWN_HEAT_LOSS,
     CONF_MAX_OVERSHOOT,
     CONF_MIN_COMFORT,
     CONF_OUTDOOR_TEMPERATURE,
@@ -47,6 +48,7 @@ from .const import (
     CONF_RETURN_TEMP,
     CONF_SCAN_INTERVAL,
     CONF_SEASON_DEGREE_DAYS,
+    CONF_SHOW_PANEL,
     CONF_TARGET,
     CONF_TEMPERATURE,
     CONF_VALVE,
@@ -118,6 +120,8 @@ ANALYSIS_SCHEMA = vol.Schema(
         vol.Optional(CONF_MAX_OVERSHOOT, default=DEFAULT_MAX_OVERSHOOT): _num(0.2, 5, 0.1, "°C"),
         vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL_MIN): _num(5, 360, 5, "min"),
         vol.Optional(CONF_SEASON_DEGREE_DAYS, default=DEFAULT_SEASON_DEGREE_DAYS): _num(0, 6000, 10),
+        vol.Optional(CONF_KNOWN_HEAT_LOSS): _num(10, 2000, "any", "W/K"),
+        vol.Optional(CONF_SHOW_PANEL, default=True): selector.BooleanSelector(),
     }
 )
 

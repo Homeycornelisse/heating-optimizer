@@ -67,7 +67,7 @@ async def async_setup_entry(
 
 
 class HeatingActiveSensor(HomeEntity, BinarySensorEntity):
-    _attr_device_class = BinarySensorDeviceClass.HEAT
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
 
     def __init__(self, coordinator: HeatingOptimizerCoordinator, rooms: list[RoomConfig]) -> None:
         super().__init__(coordinator, "heating_active")
@@ -106,7 +106,7 @@ class HeatingActiveSensor(HomeEntity, BinarySensorEntity):
 
 
 class RoomHeatDemandSensor(RoomEntity, BinarySensorEntity):
-    _attr_device_class = BinarySensorDeviceClass.HEAT
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
 
     def __init__(self, coordinator: HeatingOptimizerCoordinator, room: RoomConfig) -> None:
         super().__init__(coordinator, room.room_id, room.name, "heat_demand")

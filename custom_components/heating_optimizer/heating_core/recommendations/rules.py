@@ -43,7 +43,12 @@ def room_recommendations(
     recs: list[Recommendation] = []
 
     # 1. Temperature sensor influenced by the heat source -----------------------
-    steps = [i for i in profile.quality.issues if i.code == "implausible_step" and i.details.get("after", 0) > i.details.get("before", 0)]
+    steps = [
+        i
+        for i in profile.quality.issues
+        if i.code in ("implausible_step", "implausible_heating_rate")
+        and i.details.get("after", 0) > i.details.get("before", 0)
+    ]
     at_heat_start = [
         i
         for i in steps
@@ -201,7 +206,7 @@ def room_recommendations(
                 room=profile.name,
                 title="Room is kept warm by the rest of the house",
                 problem=(
-                    f"Without own heating the room levels off about {eq.value:.0f} K above the "
+                    f"Without own heating the room levels off about {eq.value:.0f} °C above the "
                     "outdoor temperature."
                 ),
                 evidence={"equilibrium_offset": eq.as_dict(), "time_constant": profile.time_constant.as_dict()},

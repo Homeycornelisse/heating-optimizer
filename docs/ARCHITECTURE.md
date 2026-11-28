@@ -108,6 +108,13 @@ zomer- en wintertijd (getest).
 warmtevraag volgen bronentiteiten direct via state-events. Analysesensoren
 vernieuwen elk analyse-interval (standaard 30 min, instelbaar).
 
+**Zijbalk-tab.** `panel.py` registreert via `panel_custom` een webcomponent
+(`frontend/heating-optimizer-panel.js`) die de integratie zelf serveert. Geen
+bouwstap en geen externe bibliotheken. De tab haalt de analyse op met het
+WebSocket-commando `heating_optimizer/result` (`websocket.py`) en de
+grafiekdata met de standaard history-API van Home Assistant. Hij kan alleen
+de eigen `refresh`-service aanroepen.
+
 **Alleen-lezen.** Versie 1 registreert alleen de services `refresh` en
 `export_report` en roept zelf nooit services aan. Er zijn geen
 schrijfacties naar thermostaten of ketels (getest).

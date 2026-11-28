@@ -160,25 +160,52 @@ class Step:
         return self.after - self.before
 
 
-def detect_steps(series: TimeSeries, max_rate_per_hour: float, min_delta: float = 1.0) -> list[Step]:
-    """Consecutive samples whose change is physically implausible for a room.
+def detect_steps(
+    series: TimeSeries,
+    max_rate_per_hour: float,
+    min_delta: float = 1.0,
+    window: timedelta = timedelta(minutes=60),
+) -> list[Step]:
+    """Changes that are physically implausible for a room.
 
     A room full of air, walls and furniture cannot warm several degrees in a
     few minutes with a normal heater. Such jumps usually mean the sensor sits
     on or near the heat source (e.g. a radiator thermostat), or a data glitch.
+
+    Every pair of samples at most ``window`` apart is checked (plus each
+    consecutive pair), so a jump that arrives in several small updates is
+    caught too. Overlapping detections are merged into one step.
     """
-    steps: list[Step] = []
     values = series.numeric()
-    for (t0, v0), (t1, v1) in zip(values, values[1:], strict=False):
-        delta = v1 - v0
-        if abs(delta) < min_delta:
-            continue
-        minutes = max((t1 - t0).total_seconds() / 60.0, 1.0)
-        rate = abs(delta) / (minutes / 60.0)
-        # A large change after a long silence is not proof of a jump: allow
-        # the max rate over the elapsed time.
-        if rate > max_rate_per_hour:
-            steps.append(Step(t1, v0, v1, minutes))
+    found: list[tuple[int, int]] = []
+    start = 0
+    for i, (ti, vi) in enumerate(values):
+        while start < i and ti - values[start][0] > window:
+            start += 1
+        candidates = range(start, i) if start < i else ()
+        if i > 0 and (not candidates or candidates[0] > i - 1):
+            candidates = range(i - 1, i)
+        # newest first: the smallest window that explains the change
+        for j in reversed(candidates):
+            tj, vj = values[j]
+            delta = vi - vj
+            if abs(delta) < min_delta:
+                continue
+            minutes = max((ti - tj).total_seconds() / 60.0, 1.0)
+            if abs(delta) / (minutes / 60.0) > max_rate_per_hour:
+                found.append((j, i))
+                break
+    # merge overlapping index ranges
+    merged: list[list[int]] = []
+    for j, i in sorted(found):
+        if merged and j <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], i)
+        else:
+            merged.append([j, i])
+    steps: list[Step] = []
+    for j, i in merged:
+        (tj, vj), (ti, vi) = values[j], values[i]
+        steps.append(Step(ti, vj, vi, max((ti - tj).total_seconds() / 60.0, 1.0)))
     return steps
 
 
@@ -248,7 +275,13 @@ def clean_temperature_series(
                 covered += (b - a).total_seconds()
     report.coverage = covered / window if window > 0 else 0.0
 
-    unavailable = [g for g in detect_gaps(clean, timedelta(hours=6), window_start, window_end)]
+    # Unavailable blips of a few seconds (integration reloads) are not worth
+    # reporting; real outages are.
+    unavailable = [
+        g
+        for g in detect_gaps(clean, timedelta(hours=6), window_start, window_end)
+        if g[1] - g[0] >= timedelta(minutes=30)
+    ]
     for a, b in unavailable:
         report.issues.append(
             DataIssue(

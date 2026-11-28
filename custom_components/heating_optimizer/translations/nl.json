@@ -74,11 +74,15 @@
           "min_comfort_temperature": "Minimale comforttemperatuur",
           "max_overshoot": "Acceptabele doorschieting",
           "scan_interval_minutes": "Analyse-interval",
-          "season_degree_days": "Graaddagen per stookseizoen"
+          "season_degree_days": "Graaddagen per stookseizoen",
+          "known_heat_loss": "Bekend warmteverlies woning (W/K, optioneel)",
+          "show_panel": "Toon 'Verwarming' in de zijbalk"
         },
         "data_description": {
           "min_comfort_temperature": "Adviezen gaan nooit onder deze temperatuur.",
-          "season_degree_days": "Gebruikt voor de seizoensschatting. Ongeveer 2900 voor Nederland (basis 18 °C)."
+          "season_degree_days": "Gebruikt voor de seizoensschatting. Ongeveer 2900 voor Nederland (basis 18 °C).",
+          "known_heat_loss": "Bijvoorbeeld uit een energieadviesrapport. Wordt alleen gebruikt zolang er te weinig data is om het te meten; de gemeten waarde gaat altijd voor.",
+          "show_panel": "Een overzichtspagina met alle waarden, uitleg, adviezen en grafieken (alleen lezen)."
         }
       }
     }

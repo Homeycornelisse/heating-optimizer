@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from ..models.results import Confidence, DataIssue, Provenance, Value
+from ..models.results import Confidence, DataIssue, IssueSeverity, Provenance, Value
 from ..models.timeseries import TimeSeries
 from ..validation.quality import QualityReport, clean_temperature_series, quality_score
 from .segments import CoolingSegment, HeatingSegment, find_cooling_segments, find_heating_segments
@@ -270,6 +270,25 @@ def analyze_room(data: RoomData) -> RoomThermalProfile:
             excluded=report.excluded,
         )
 
+    # Safety net: a heat-up faster than physically plausible for a room is a
+    # measurement artefact (sensor at the radiator), even if no single step
+    # was detected. It is excluded and reported, never published as a rate.
+    for seg in heating:
+        if seg.reliable and seg.rate is not None and seg.rate > data.max_plausible_rate:
+            seg.reliable = False
+            seg.notes.append("implausible_rate")
+            report.issues.append(
+                DataIssue(
+                    "implausible_heating_rate",
+                    data.temperature.name,
+                    IssueSeverity.WARNING,
+                    f"Heat-up of {seg.rate:.1f} °C/h is faster than plausible for a room",
+                    start=seg.start.isoformat(),
+                    end=seg.end.isoformat(),
+                    details={"before": seg.start_temp, "after": seg.end_temp, "rate": round(seg.rate, 2)},
+                )
+            )
+
     reliable_heat = [s for s in heating if s.reliable and s.rate is not None and s.hours > 0.15]
     reached = [s for s in reliable_heat if s.reached]
     no_setpoint = "No thermostat/setpoint history configured" if data.setpoint is None else None
@@ -325,7 +344,7 @@ def analyze_room(data: RoomData) -> RoomThermalProfile:
     ]
     equilibrium_offset = _median_value(
         offsets,
-        "K",
+        "°C",
         Provenance.ESTIMATED,
         "Needs cooling periods with a fitted equilibrium and an outdoor sensor",
     )

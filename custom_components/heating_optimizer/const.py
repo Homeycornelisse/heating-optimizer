@@ -28,6 +28,8 @@ CONF_MIN_COMFORT: Final = "min_comfort_temperature"
 CONF_MAX_OVERSHOOT: Final = "max_overshoot"
 CONF_SCAN_INTERVAL: Final = "scan_interval_minutes"
 CONF_SEASON_DEGREE_DAYS: Final = "season_degree_days"
+CONF_KNOWN_HEAT_LOSS: Final = "known_heat_loss"
+CONF_SHOW_PANEL: Final = "show_panel"
 
 # --- room (subentry data) ---------------------------------------------------
 CONF_AREA: Final = "area_id"
@@ -90,3 +92,7 @@ STARTUP_DELAY: Final = timedelta(seconds=60)
 EXPORT_DIR: Final = "heating_optimizer"
 SERVICE_EXPORT: Final = "export_report"
 SERVICE_REFRESH: Final = "refresh"
+
+PANEL_URL: Final = "heating-optimizer"
+PANEL_COMPONENT: Final = "heating-optimizer-panel"
+PANEL_STATIC_URL: Final = "/heating_optimizer_static"

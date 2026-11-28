@@ -13,11 +13,13 @@ class Provenance(StrEnum):
     MEASURED   - read directly from a meter or sensor.
     CALCULATED - derived deterministically from measured values.
     ESTIMATED  - depends on a model, an assumption or a rule of thumb.
+    CONFIGURED - entered by the user (e.g. from an energy-label report).
     """
 
     MEASURED = "measured"
     CALCULATED = "calculated"
     ESTIMATED = "estimated"
+    CONFIGURED = "configured"
 
 
 class Confidence(StrEnum):

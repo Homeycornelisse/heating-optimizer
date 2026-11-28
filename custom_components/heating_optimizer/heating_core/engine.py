@@ -267,6 +267,24 @@ def analyze_home(data: HomeData) -> HomeResult:
 
     # -- house heat loss (energy signature) ------------------------------------
     loss = _house_loss(data, profiles)
+    known = cfg.known_heat_loss
+    if known and known > 0:
+        if loss.ua.is_known and loss.ua.value is not None:
+            loss.ua.note = (loss.ua.note or "") + f"; user-provided value: {known:g} W/K"
+        else:
+            loss = HouseHeatLoss(
+                Value(
+                    round(known, 1),
+                    "W/K",
+                    Provenance.CONFIGURED,
+                    Confidence.MEDIUM,
+                    note="Provided by the user; replaced by the measured value once enough data exists",
+                ),
+                None,
+                None,
+                0,
+                None,
+            )
     season = season_estimate(loss, season_degree_days=data.season_degree_days, heat_cost_per_kwh=hc)
 
     known_savings = [r.financial_saving.value for r in recs if r.financial_saving.value is not None]

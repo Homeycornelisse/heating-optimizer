@@ -9,6 +9,7 @@ erachter. Elke waarde draagt een **herkomst** (`provenance`) en een
 | `measured` | Rechtstreeks van een meter of sensor | Gasverbruik vandaag |
 | `calculated` | Deterministisch afgeleid van metingen | Opwarmsnelheid |
 | `estimated` | Hangt af van een model, aanname of vuistregel | Tijdconstante, verwarmingsgas |
+| `configured` | Door de gebruiker opgegeven | Bekend warmteverlies uit energieadvies |
 
 `confidence` is `high`, `medium`, `low` of `insufficient`. Bij `insufficient`
 is de waarde altijd leeg (`unknown` in Home Assistant) en staat de reden in
