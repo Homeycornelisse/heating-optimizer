@@ -25,7 +25,7 @@ liever "onbekend" dan een verzonnen getal.
 | Privacy | Geen telemetrie, geanonimiseerde diagnostiek |
 | Modulair | Rekenkern zonder HA-afhankelijkheid, adapterlaag |
 | Homey-ready | Adaptercontract beschreven in `ARCHITECTURE.md` |
-| Alleen lezen en adviseren | Geen service-aanroepen naar apparaten |
+| Lezen en adviseren, regelen alleen op verzoek | Standaard geen service-aanroepen. De automatische regeling (fase 4, versie 0.5.0) is opt-in, staat standaard uit en past alleen de doeltemperatuur aan |
 
 ## Ondersteunde installaties
 

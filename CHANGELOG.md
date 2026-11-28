@@ -2,6 +2,65 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.7.0] - 2026-11-28
+
+### Toegevoegd
+- **Afwezigheidsstand.** Opties → Afwezigheidsstand: personen (afwezig als
+  niemand thuis is) en/of een afwezig-schakelaar, met een wachttijd
+  (standaard 15 min). Is iedereen weg, dan gaan geregelde ruimtes naar hun
+  ondergrens; bij thuiskomst direct terug naar het schema.
+- **Meldingen.** Opties → Meldingen: meldingsentiteiten of een
+  meldingsactie, en welke soorten: vastgelopen sensor, schimmelrisico, raam
+  langer dan 30 minuten open tijdens verwarmen, regeling (daglimiet of fout)
+  en een weekoverzicht op maandagochtend. Elke melding hoogstens eens per
+  24 uur zolang het probleem blijft.
+- **Gemeten besparing.** De datum waarop de regeling voor het eerst op
+  Actief gaat, wordt bewaard. Daarna vergelijkt Heating Optimizer het
+  dagelijkse gasverbruik met een voor het weer gecorrigeerde basis van
+  daarvoor (graaddagen). Nieuwe sensoren *Gemeten besparing* (%) en
+  *Gemeten besparing (geld)*, met bandbreedte.
+
+### Gewijzigd
+- **Rustiger tab** met vier tabbladen: *Overzicht* (één statusregel, vier
+  kerngetallen, ruimtes, belangrijkste adviezen), *Ruimtes* (grafiek en
+  waarden in groepen; onbekende waarden standaard verborgen), *Regeling*
+  en *Details* (alle waarden, adviezen, datakwaliteit, begrippen).
+- Vertrek en thuiskomst sturen direct bij, zonder minimale wachttijd.
+
+## [0.6.0] - 2026-11-28
+
+### Toegevoegd
+- **Compensatie met kamersensor.** Heeft een ruimte een losse
+  temperatuursensor, dan beslist de regeling op basis daarvan en stuurt de
+  thermostaat `doel + (meting thermostaat − meting kamer)`. Zo sluit een
+  radiatorknop die bij de radiator of achter een gordijn meet pas als de
+  kamer echt warm is. Per ruimte aan/uit (standaard aan), maximaal ±3 °C
+  (instelbaar). Geen compensatie bij open raam of als de kamersensor al
+  6 uur dezelfde waarde geeft (bijvoorbeeld een lege batterij). Een nieuwe
+  opdracht alleen bij ≥ 1 °C verschuiving of een andere beslissing, om
+  cloud-API's zoals Tado te sparen.
+- Tab: per ruimte wat er naar de thermostaat gaat en hoe groot de correctie
+  is; schakelaar voor compensatie; instelling voor de maximale correctie.
+
+## [0.5.0] - 2026-11-28
+
+### Toegevoegd
+- **Automatische regeling** (opt-in, standaard uit). Select *Automatische
+  regeling*: uit, schaduw (alleen tonen) of actief. Per ruimte een
+  comfortschema (Home Assistant Schema-helper), een schakelaar en instelbare
+  comfort-, ecotemperatuur en toegestane daling. Woninginstellingen:
+  maximumtemperatuur, minimale tijd tussen wijzigingen, daglimiet en
+  standaard voorverwarmtijd. Alles herstelt na een herstart.
+- Regelaar: voorverwarmen met geleerde hersteltijd (met veiligheidsmarge),
+  uitlopen aan het eind van een comfortblok, raam open naar ondergrens,
+  ondergrens = max(eco, schimmelgrens), nooit boven het maximum, pauze bij
+  een handmatige wijziging tot het volgende schemamoment.
+- Sensor *Regelaar* per ruimte met de beslissing en de reden.
+- Tab: blok *Automatische regeling* met stand, instellingen, wijzigingen
+  vandaag en logboek; per ruimte de beslissing, het schema, een schakelaar,
+  instelvelden en "Hervat".
+- Event `heating_optimizer_control_action` bij elke actie.
+
 ## [0.4.0] - 2026-11-28
 
 ### Toegevoegd

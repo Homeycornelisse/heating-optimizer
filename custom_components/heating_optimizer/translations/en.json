@@ -84,6 +84,27 @@
           "known_heat_loss": "For example from an energy advice report. Only used until enough data exists to measure it; the measured value always wins.",
           "show_panel": "A read-only overview page with all values, explanations, recommendations and charts."
         }
+      },
+      "presence": {
+        "title": "Away mode",
+        "description": "When everybody is away, all controlled rooms go to their eco temperature. Leave empty to not use this.",
+        "data": {
+          "away_persons": "People (away when all are not home)",
+          "away_switch": "Away switch (on = away)",
+          "away_delay_minutes": "Wait before switching to away"
+        },
+        "data_description": {
+          "away_delay_minutes": "Avoids switching for a quick trip to the shop."
+        }
+      },
+      "notify": {
+        "title": "Notifications",
+        "description": "Get a notification only when something needs attention. Leave empty to not send notifications.",
+        "data": {
+          "notify_entities": "Notify entities",
+          "notify_service": "Or a notify action (e.g. mobile_app_my_phone)",
+          "notify_types": "Notify about"
+        }
       }
     }
   },
@@ -119,13 +140,15 @@
             "flow_temperature_sensor": "Flow temperature",
             "return_temperature_sensor": "Return temperature",
             "ventilation_type": "Ventilation",
-            "ventilation_entity": "Ventilation level (optional)"
+            "ventilation_entity": "Ventilation level (optional)",
+            "schedule_entity": "Comfort schedule"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
             "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
             "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K.",
-            "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling."
+            "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling.",
+            "schedule_entity": "A Home Assistant Schedule helper: when this room should be at comfort temperature. Needed for automatic control (Settings → Devices & services → Helpers → Create helper → Schedule)."
           }
         },
         "reconfigure": {
@@ -144,13 +167,15 @@
             "flow_temperature_sensor": "Flow temperature",
             "return_temperature_sensor": "Return temperature",
             "ventilation_type": "Ventilation",
-            "ventilation_entity": "Ventilation level (optional)"
+            "ventilation_entity": "Ventilation level (optional)",
+            "schedule_entity": "Comfort schedule"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
             "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
             "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K.",
-            "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling."
+            "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling.",
+            "schedule_entity": "A Home Assistant Schedule helper: when this room should be at comfort temperature. Needed for automatic control (Settings → Devices & services → Helpers → Create helper → Schedule)."
           }
         }
       },
@@ -222,6 +247,15 @@
         "balanced_hr": "Balanced with heat recovery (D)",
         "hybrid": "Mechanical and natural (hybrid)",
         "unknown": "Unknown"
+      }
+    },
+    "notify_types": {
+      "options": {
+        "sensor": "A sensor that froze or stopped (e.g. empty battery)",
+        "mould": "Mould risk",
+        "window": "Heating with a window open for more than 30 minutes",
+        "control": "Automatic control paused or daily limit reached",
+        "weekly": "Weekly summary (Monday morning)"
       }
     }
   },
@@ -316,6 +350,15 @@
       },
       "room_min_safe_temperature": {
         "name": "Lowest safe room temperature"
+      },
+      "room_control_target": {
+        "name": "Control target"
+      },
+      "measured_savings_percent": {
+        "name": "Measured saving"
+      },
+      "measured_savings_cost": {
+        "name": "Measured saving (money)"
       }
     },
     "binary_sensor": {
@@ -327,6 +370,50 @@
       },
       "data_problem": {
         "name": "Data problem"
+      }
+    },
+    "select": {
+      "control_mode": {
+        "name": "Automatic control",
+        "state": {
+          "off": "Off",
+          "shadow": "Shadow (show only)",
+          "active": "Active"
+        }
+      }
+    },
+    "switch": {
+      "room_control_enabled": {
+        "name": "Automatic control"
+      },
+      "room_compensation": {
+        "name": "Compensate with room sensor"
+      }
+    },
+    "number": {
+      "room_comfort_temperature": {
+        "name": "Comfort temperature"
+      },
+      "room_eco_temperature": {
+        "name": "Eco temperature"
+      },
+      "room_allowed_drop": {
+        "name": "Allowed drop before switching back"
+      },
+      "max_temperature": {
+        "name": "Maximum temperature"
+      },
+      "min_interval": {
+        "name": "Minimum time between changes"
+      },
+      "max_changes_per_day": {
+        "name": "Maximum changes per day"
+      },
+      "default_preheat": {
+        "name": "Default preheat time"
+      },
+      "max_offset": {
+        "name": "Maximum sensor compensation"
       }
     }
   },

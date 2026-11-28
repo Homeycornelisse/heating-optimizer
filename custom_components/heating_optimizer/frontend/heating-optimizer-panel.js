@@ -75,6 +75,37 @@ const I18N = {
     humid: "vochtig",
     healthy: "gezond",
     dewPoint: "dauwpunt",
+    control: "Automatische regeling",
+    mode_off: "Uit", mode_shadow: "Schaduw", mode_active: "Actief",
+    modeHelp_off: "De regeling doet niets. Heating Optimizer leest en adviseert alleen.",
+    modeHelp_shadow: "De regeling rekent alles uit en laat per ruimte zien wat hij zou doen, maar verandert niets aan je thermostaten.",
+    modeHelp_active: "De regeling stelt de doeltemperatuur van ruimtes met een comfortschema zelf in. Verander je zelf de temperatuur, dan pauzeert die ruimte tot het volgende schemamoment.",
+    noSchedules: "Nog geen ruimte heeft een comfortschema. Maak een Schema-helper aan en kies die bij de ruimte (opnieuw configureren).",
+    controlSettings: "Instellingen regeling",
+    maxTemp: "Maximumtemperatuur", minInterval: "Minimale tijd tussen wijzigingen per ruimte", maxChanges: "Maximaal aantal wijzigingen per dag (hele woning)", defaultPreheat: "Standaard voorverwarmtijd zolang er niets is geleerd",
+    tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
+    changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
+    log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
+    needSchedule: "Kies bij deze ruimte een comfortschema (Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren) om automatisch te regelen.",
+    pausedUntil: "Gepauzeerd tot", resume: "Hervat",
+    noDecision: "Nog geen beslissing.", setsNow: "Regelt nu:", wouldSet: "Zou instellen:",
+    preheat: "voorverwarmen", coast: "uitlopen", floor: "ondergrens", default: "standaardwaarde",
+    schedule: "Schema", schedOn: "comfort", schedOff: "geen comfort", schedUnknown: "onbekend", nextChange: "volgende wissel",
+    on: "aan", offWord: "uit",
+    comfortTemp: "Comfort", ecoTemp: "Eco", allowedDrop: "Toegestane daling",
+    sendsThermostat: "Naar thermostaat:", correction: "correctie", clamped: "begrensd",
+    comp_no_reading: "Compensatie: geen meting van thermostaat of kamersensor.",
+    comp_stale: "Compensatie uit: de kamersensor gaf al 6 uur dezelfde waarde (lege batterij?).",
+    comp_window: "Compensatie uit zolang het raam open is.",
+    compensateLabel: "Compenseer de meting van de thermostaat met de kamersensor",
+    noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
+    maxOffset: "Maximale compensatie van de thermostaatmeting",
+    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_details: "Details",
+    needsAttention: "punten vragen aandacht", needsAttentionOne: "punt vraagt aandacht", allGood: "Alles in orde",
+    awayNow: "iedereen weg", awayActive: "Afwezigheidsstand actief: iedereen is weg, geregelde ruimtes staan op eco.", moreAdvice: "Alle adviezen staan onder Details.",
+    showAll: "Toon ook waarden die nog onbekend zijn", hiddenUnknown: "nog onbekende waarden verborgen",
+    noReliableYet: "Nog geen betrouwbare waarden. Die komen na een paar dagen stoken.",
+    homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
     title: "Heating Optimizer",
@@ -143,12 +174,48 @@ const I18N = {
     humid: "humid",
     healthy: "healthy",
     dewPoint: "dew point",
+    control: "Automatic control",
+    mode_off: "Off", mode_shadow: "Shadow", mode_active: "Active",
+    modeHelp_off: "Control does nothing. Heating Optimizer only reads and advises.",
+    modeHelp_shadow: "Control calculates everything and shows per room what it would do, without changing your thermostats.",
+    modeHelp_active: "Control sets the target temperature of rooms with a comfort schedule. If you change a temperature yourself, that room pauses until the next schedule change.",
+    noSchedules: "No room has a comfort schedule yet. Create a Schedule helper and select it for the room (reconfigure).",
+    controlSettings: "Control settings",
+    maxTemp: "Maximum temperature", minInterval: "Minimum time between changes per room", maxChanges: "Maximum changes per day (whole home)", defaultPreheat: "Default preheat time until learned",
+    tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
+    changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
+    log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
+    needSchedule: "Select a comfort schedule for this room (Settings → Devices & services → Heating Optimizer → room → reconfigure) to control it automatically.",
+    pausedUntil: "Paused until", resume: "Resume",
+    noDecision: "No decision yet.", setsNow: "Now sets:", wouldSet: "Would set:",
+    preheat: "preheat", coast: "coast", floor: "lower limit", default: "default",
+    schedule: "Schedule", schedOn: "comfort", schedOff: "no comfort", schedUnknown: "unknown", nextChange: "next change",
+    on: "on", offWord: "off",
+    comfortTemp: "Comfort", ecoTemp: "Eco", allowedDrop: "Allowed drop",
+    sendsThermostat: "Sent to thermostat:", correction: "correction", clamped: "limited",
+    comp_no_reading: "Compensation: no reading from thermostat or room sensor.",
+    comp_stale: "Compensation off: the room sensor reported the same value for 6 hours (empty battery?).",
+    comp_window: "Compensation off while the window is open.",
+    compensateLabel: "Compensate the thermostat's reading with the room sensor",
+    noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
+    maxOffset: "Maximum compensation of the thermostat reading",
+    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_details: "Details",
+    needsAttention: "things need attention", needsAttentionOne: "thing needs attention", allGood: "All good",
+    awayNow: "everybody away", awayActive: "Away mode active: everybody is away, controlled rooms are at eco.", moreAdvice: "All recommendations are under Details.",
+    showAll: "Also show values that are still unknown", hiddenUnknown: "unknown values hidden",
+    noReliableYet: "No reliable values yet. They appear after a few days of heating.",
+    homeValues: "Home", exportHint: "Export to CSV or JSON with the action heating_optimizer.export_report.",
   },
 };
 
 const VENT_TYPES = {
   nl: { none: "Geen", natural: "Natuurlijk (A)", mechanical_supply: "Mechanische toevoer (B)", mechanical_exhaust: "Mechanische afzuiging (C)", balanced_hr: "Gebalanceerd met WTW (D)", hybrid: "Mechanisch en natuurlijk" },
   en: { none: "None", natural: "Natural (A)", mechanical_supply: "Mechanical supply (B)", mechanical_exhaust: "Mechanical exhaust (C)", balanced_hr: "Balanced with heat recovery (D)", hybrid: "Mechanical and natural" },
+};
+
+const REASONS = {
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "geen schema of thermostaat ingesteld", manual_change: "handmatige wijziging", daily_limit: "daglimiet bereikt" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no schedule or thermostat configured", manual_change: "manual change", daily_limit: "daily limit reached" },
 };
 
 const PROVENANCE = {
@@ -172,6 +239,9 @@ const METRICS = {
     breakeven_cop: ["Omslagpunt COP", "Een warmtepomp of airco verwarmt goedkoper dan je ketel als zijn rendement (COP) hoger is dan dit getal. Bij vorst ligt de COP van een airco vaak rond 2 tot 3."],
     house_heat_loss: ["Warmteverlies woning", "Hoeveel watt je woning verliest per graad verschil tussen binnen en buiten. 200 W/K betekent: bij 20 °C binnen en 0 °C buiten verlies je 4.000 W. Lager is beter geïsoleerd."],
     season_cost: ["Geschatte stookkosten per seizoen", "Grove schatting op basis van het warmteverlies en een normaal stookseizoen. Gratis warmte van zon en mensen is niet meegerekend, dus dit is een bovengrens."],
+    measured_savings_percent: ["Gemeten besparing", "Hoeveel minder gas je gebruikt sinds je de automatische regeling aanzette, vergeleken met wat je huis bij hetzelfde weer daarvoor gebruikte. Andere veranderingen (meer thuis, ander schema) tellen ook mee."],
+    measured_savings_gas: ["Gemeten besparing (gas)", "Bespaard gas sinds de regeling aan staat, gecorrigeerd voor het weer."],
+    measured_savings_cost: ["Gemeten besparing (geld)", "Bespaard gas sinds de regeling aan staat × gasprijs."],
     savings_potential: ["Besparingspotentieel", "Optelsom van adviezen waarvan de besparing in euro's te onderbouwen is."],
     heating_rate: ["Opwarmsnelheid", "Hoeveel graden per uur de kamer opwarmt nadat de verwarming aangaat (mediaan). Een radiator haalt meestal 1 à 3 °C per uur. Hogere waarden zijn verdacht en worden uitgesloten."],
     cooling_rate: ["Afkoelsnelheid", "Hoeveel graden per uur de kamer afkoelt in de eerste drie uur nadat de verwarming uitgaat."],
@@ -201,6 +271,9 @@ const METRICS = {
     breakeven_cop: ["Break-even COP", "A heat pump or air conditioner heats cheaper than your boiler when its COP is above this number."],
     house_heat_loss: ["House heat loss", "Watts lost per degree difference between inside and outside. 200 W/K means 4,000 W at 20 °C inside and 0 °C outside. Lower is better insulated."],
     season_cost: ["Estimated season heating cost", "Rough estimate from the heat loss and a typical heating season. Free heat from sun and people is ignored, so this is an upper estimate."],
+    measured_savings_percent: ["Measured saving", "How much less gas you use since automatic control was switched on, compared with what the home used before in the same weather. Other changes also count."],
+    measured_savings_gas: ["Measured saving (gas)", "Gas saved since control was switched on, corrected for the weather."],
+    measured_savings_cost: ["Measured saving (money)", "Gas saved since control was switched on × gas price."],
     savings_potential: ["Savings potential", "Sum of recommendations whose saving can be expressed in money."],
     heating_rate: ["Heating rate", "Degrees per hour the room warms after heating starts (median). Radiators usually manage 1–3 °C per hour; higher values are suspicious and excluded."],
     cooling_rate: ["Cooling rate", "Degrees per hour the room cools during the first three hours after heating stops."],
@@ -227,6 +300,7 @@ const UNKNOWN_HELP = {
     house_heat_loss: "Dit wordt berekend uit minstens 10 dagen gasverbruik naast de binnen- en buitentemperatuur. Daarvoor moeten alle verwarmde ruimtes zijn toegevoegd, met een temperatuursensor die statistieken bijhoudt (bijvoorbeeld sensor.<ruimte>_temperatuur van Tado). Weet je de waarde al uit een energieadvies? Vul hem in bij Instellingen → Apparaten en diensten → Heating Optimizer → Opties.",
     heat_loss_coefficient: "Bij cv-verwarming is niet te meten hoeveel warmte deze ene kamer krijgt: de gasmeter meet het hele huis. Alleen bij elektrische verwarming met een vermogensmeter in deze ruimte kan dit worden berekend.",
     season_cost: "Hiervoor is het warmteverlies van de woning nodig (gemeten of zelf ingevuld).",
+    measured_savings_percent: "Dit wordt berekend zodra de automatische regeling minstens een week op Actief staat, en er van daarvoor minstens 10 stookdagen met gasmeter- en buitentemperatuurdata zijn.",
     savings_potential: "Geen van de huidige adviezen heeft een besparing die met je metingen in euro's te onderbouwen is. Liever geen getal dan een verzonnen getal.",
     humidity_comfort: "Kies bij deze ruimte een luchtvochtigheidssensor, of een thermostaat die luchtvochtigheid meet (Tado doet dat). Er is minstens 24 uur data nodig.",
     mould_risk_hours: "Hiervoor zijn luchtvochtigheid, een buitentemperatuursensor en minstens een dag koud weer nodig.",
@@ -277,6 +351,11 @@ const NOTES_NL = [
   [/^No humidity sensor for this room/, "Geen luchtvochtigheidsmeting voor deze ruimte."],
   [/^Needs at least 24 h of humidity data/, "Vereist minstens 24 uur luchtvochtigheidsdata."],
   [/^Needs an outdoor sensor and at least 24 h of cold weather/, "Vereist een buitentemperatuursensor en minstens 24 uur koud weer."],
+  [/^Automatic control has not been switched to active yet/, "De automatische regeling heeft nog niet op Actief gestaan."],
+  [/^Needs ≥(\d+) heating days before control was activated \((\d+)\)/, "Vereist minstens $1 stookdagen van vóór de regeling (nu $2)."],
+  [/^Needs ≥(\d+) days with control active \((\d+)\)/, "Vereist minstens $1 dagen met de regeling actief (nu $2)."],
+  [/^Baseline does not follow the weather well enough/, "Het verbruik van vóór de regeling volgt het weer te slecht voor een betrouwbare vergelijking."],
+  [/^(\d+) days with control vs\. weather-normalised baseline of (\d+) days \(R²=([\d.]+)\).*/, "$1 dagen met regeling tegenover een voor het weer gecorrigeerde basis van $2 dagen (R² $3). Andere veranderingen in huis tellen ook mee."],
   [/^Choose a ventilation entity for this room/, "Kies een entiteit voor de ventilatiestand van deze ruimte."],
   [/^No ventilation entity configured/, "Geen ventilatie-entiteit ingesteld."],
   [/^Ventilation level did not change/, "De ventilatiestand veranderde niet in de geanalyseerde periode."],
@@ -313,6 +392,7 @@ const GLOSSARY = {
     ["COP", "Coefficient of Performance: hoeveel kWh warmte een warmtepomp of airco maakt uit 1 kWh stroom."],
     ["Tijdconstante", "Maat voor de traagheid van een ruimte. Een kamer met een tijdconstante van 10 uur koelt langzaam af; bij 3 uur gaat het snel."],
     ["Luchtvochtigheid en dauwpunt", "Relatieve luchtvochtigheid zegt hoeveel procent van het maximale vocht de lucht bij deze temperatuur bevat. Koelt dezelfde lucht af, dan stijgt dat percentage. Bij het dauwpunt is het 100 % en condenseert water, bijvoorbeeld op een koud raam. Vocht verandert de opwarm- of afkoelsnelheid van een kamer nauwelijks: muren en meubels bevatten veel meer warmte dan de lucht."],
+    ["Compensatie met kamersensor", "Een radiatorknop meet vlak bij de radiator, en soms achter een gordijn bij het raam. Tijdens het verwarmen meet hij te warm, met de verwarming uit vaak te koud. Heating Optimizer beslist daarom op basis van de kamersensor en stuurt de thermostaat een doeltemperatuur plus het meetverschil. Moet de kamer 18 °C zijn, meet de kamer 16,5 °C en de knop 19 °C, dan krijgt de knop 20,5 °C. Zo sluit hij pas als de kamer warm is."],
     ["Schimmelgrens 80 %", "Schimmel kan groeien als een oppervlak langere tijd 80 % luchtvochtigheid of meer heeft. Koude plekken (raamkozijnen, hoeken van buitenmuren) bereiken dat eerder dan de kamerlucht."],
   ],
   en: [
@@ -324,13 +404,28 @@ const GLOSSARY = {
     ["COP", "Coefficient of Performance: kWh of heat a heat pump makes from 1 kWh of electricity."],
     ["Time constant", "How slowly a room reacts. 10 hours: cools slowly; 3 hours: cools fast."],
     ["Humidity and dew point", "Relative humidity is the share of the maximum moisture air can hold at its temperature. When the same air cools, the percentage rises; at the dew point it reaches 100 % and water condenses, e.g. on a cold window. Humidity barely changes how fast a room heats or cools: walls and furniture hold far more heat than the air."],
+    ["Room-sensor compensation", "A radiator thermostat measures next to the radiator, sometimes behind a curtain near the window: too warm while heating, often too cold otherwise. Heating Optimizer decides from the room sensor and sends the thermostat the target plus the measurement difference, so it closes only when the room is warm."],
     ["Mould threshold 80 %", "Mould can grow when a surface stays at 80 % humidity or more for long. Cold spots (window frames, outer-wall corners) get there sooner than the room air."],
+  ],
+};
+
+const GROUPS = {
+  nl: [
+    ["Comfort", ["setpoint_deviation", "stability", "overshoot", "heating_hours_per_day", "window_open_heating_minutes"]],
+    ["Opwarmen en afkoelen", ["heating_rate", "heatup_time", "recovery_minutes_per_degree", "cooling_rate", "time_constant", "equilibrium_offset", "indoor_outdoor_slope", "heat_loss_coefficient", "ventilation_effect"]],
+    ["Luchtvochtigheid", ["humidity_comfort", "mould_risk_hours", "min_safe_temperature"]],
+  ],
+  en: [
+    ["Comfort", ["setpoint_deviation", "stability", "overshoot", "heating_hours_per_day", "window_open_heating_minutes"]],
+    ["Heating up and cooling down", ["heating_rate", "heatup_time", "recovery_minutes_per_degree", "cooling_rate", "time_constant", "equilibrium_offset", "indoor_outdoor_slope", "heat_loss_coefficient", "ventilation_effect"]],
+    ["Humidity", ["humidity_comfort", "mould_risk_hours", "min_safe_temperature"]],
   ],
 };
 
 const HOME_ORDER = [
   "heating_cost_today", "heating_cost_month", "gas_today", "heating_gas_today", "gas_cost_month",
   "heat_cost_per_kwh", "breakeven_cop", "house_heat_loss", "season_cost", "savings_potential",
+  "measured_savings_percent", "measured_savings_gas", "measured_savings_cost",
 ];
 const ROOM_ORDER = [
   "heating_rate", "cooling_rate", "heatup_time", "recovery_minutes_per_degree", "time_constant",
@@ -354,6 +449,13 @@ class HeatingOptimizerPanel extends HTMLElement {
     this._openRooms = new Set();
     this._charts = {};
     this._timer = null;
+    try {
+      this._tab = localStorage.getItem("ho_tab") || "overview";
+      this._showAll = localStorage.getItem("ho_show_all") === "1";
+    } catch (e) {
+      this._tab = "overview";
+      this._showAll = false;
+    }
   }
 
   set hass(hass) {
@@ -406,6 +508,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       this._loading = false;
       // Re-render only when the analysis changed, so opened sections stay open.
       if (key === this._dataKey) return;
+      if (this.shadowRoot?.activeElement?.tagName === "INPUT") return; // user is typing; try next round
       this._dataKey = key;
       this._data = data;
       this._charts = {};
@@ -563,6 +666,125 @@ class HeatingOptimizerPanel extends HTMLElement {
       .join("")}</ul>`;
   }
 
+  /* ------------------------------------------------------------ control UI */
+
+  _reasonText(reason) {
+    return (REASONS[this._lang] || REASONS.en)[reason] || reason;
+  }
+
+  _numInput(entity, value, step, min, max, unit) {
+    if (!entity) return "";
+    return `<span class="numwrap"><input class="num" type="number" data-act="num" data-entity="${esc(entity)}" value="${esc(value)}" step="${step}" min="${min}" max="${max}">${unit ? `<span class="unit">${esc(unit)}</span>` : ""}</span>`;
+  }
+
+  _controlSection(entry) {
+    const c = entry.control;
+    if (!c) return "";
+    const modes = ["off", "shadow", "active"]
+      .map((m) => `<button class="seg ${c.mode === m ? "act " + m : ""}" data-act="mode" data-val="${m}" data-entity="${esc(c.entities.mode || "")}">${esc(this._t("mode_" + m))}</button>`)
+      .join("");
+    const explain = this._t(`modeHelp_${c.mode}`);
+    const log = (c.log || []).slice(0, 15).map((l) => {
+      const when = new Date(l.time).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      const what = l.action === "set" ? `→ ${this._fmtNumber(l.setpoint, 1)} °C` : this._t("log_" + l.action);
+      return `<li><span class="muted">${esc(when)}</span> <b>${esc(l.room)}</b> ${esc(what)} <span class="muted">(${esc(this._reasonText(l.reason))})</span></li>`;
+    }).join("");
+    const configured = Object.values(c.rooms).filter((r) => r.schedule).length;
+    return `
+      <section>
+        <h2>${esc(this._t("control"))}</h2>
+        <div class="card ctl">
+          <div class="segs">${modes}</div>
+          <p class="muted">${esc(explain)}</p>
+          ${c.away ? `<p class="warnline">${esc(this._t("awayActive"))}</p>` : ""}
+          ${configured === 0 ? `<p class="warnline">${esc(this._t("noSchedules"))}</p>` : ""}
+          <details class="metric"><summary><span class="mlabel">${esc(this._t("controlSettings"))}</span></summary>
+            <div class="mhelp settings">
+              <label>${esc(this._t("maxTemp"))} ${this._numInput(c.entities.max_temperature, c.max_temperature, 0.5, 16, 25, "°C")}</label>
+              <label>${esc(this._t("minInterval"))} ${this._numInput(c.entities.min_interval_min, c.min_interval_min, 5, 5, 120, "min")}</label>
+              <label>${esc(this._t("maxChanges"))} ${this._numInput(c.entities.max_changes_per_day, c.max_changes_per_day, 5, 5, 500, "")}</label>
+              <label>${esc(this._t("defaultPreheat"))} ${this._numInput(c.entities.default_preheat_min, c.default_preheat_min, 5, 0, 360, "min")}</label>
+              <label>${esc(this._t("maxOffset"))} ${this._numInput(c.entities.max_offset, c.max_offset, 0.5, 0, 5, "°C")}</label>
+              <p class="muted">${esc(this._t("tadoNote"))}</p>
+            </div>
+          </details>
+          <div class="metric static"><span class="mlabel">${esc(this._t("changesToday"))}</span><span class="mvalue">${c.changes_today} / ${Math.round(c.max_changes_per_day)}</span></div>
+          <details class="metric"><summary><span class="mlabel">${esc(this._t("actionLog"))} (${(c.log || []).length})</span></summary>
+            <div class="mhelp">${log ? `<ul class="log">${log}</ul>` : `<p class="muted">${esc(this._t("noActions"))}</p>`}</div>
+          </details>
+        </div>
+      </section>`;
+  }
+
+  _roomControl(room, entry) {
+    const c = entry.control?.rooms?.[room.room_id];
+    if (!c) return "";
+    if (!c.schedule) {
+      return `<div class="rctl"><div class="rctlhead"><ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b></div><p class="muted">${esc(this._t("needSchedule"))}</p></div>`;
+    }
+    const d = c.decision;
+    const mode = entry.control.mode;
+    let status = "";
+    if (c.paused_until) {
+      const until = new Date(c.paused_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      status = `<p class="warnline">${esc(this._t("pausedUntil"))} ${esc(until)} (${esc(this._reasonText(c.pause_reason))}) <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
+    }
+    let decision = this._t("noDecision");
+    if (d && d.setpoint != null) {
+      const verb = mode === "active" && c.enabled ? this._t("setsNow") : this._t("wouldSet");
+      decision = `${verb} <b>${esc(this._fmtNumber(d.setpoint, 1))} °C</b> · ${esc(this._reasonText(d.reason))}`;
+      const extra = [];
+      if (d.preheat_minutes != null) extra.push(`${this._t("preheat")}: ${d.preheat_minutes} min${d.learned ? "" : " (" + this._t("default") + ")"}`);
+      if (d.coast_minutes != null) extra.push(`${this._t("coast")}: ${d.coast_minutes} min`);
+      if (d.floor != null) extra.push(`${this._t("floor")}: ${this._fmtNumber(d.floor, 1)} °C`);
+      if (extra.length) decision += `<br><span class="muted">${esc(extra.join(" · "))}</span>`;
+      if (d.compensation === "applied" || d.compensation === "clamped") {
+        const sign = d.offset >= 0 ? "+" : "−";
+        decision += `<br><span class="comp">${esc(this._t("sendsThermostat"))} <b>${esc(this._fmtNumber(d.command, 1))} °C</b> (${esc(this._t("correction"))} ${sign}${esc(this._fmtNumber(Math.abs(d.offset), 1))} °C${d.compensation === "clamped" ? ", " + esc(this._t("clamped")) : ""})</span>`;
+      } else if (c.room_sensor && d.compensation && d.compensation !== "off") {
+        decision += `<br><span class="muted">${esc(this._t("comp_" + d.compensation))}</span>`;
+      }
+    } else if (d) {
+      decision = esc(this._reasonText(d.reason));
+    }
+    const sched = c.schedule_state === "on" ? this._t("schedOn") : c.schedule_state === "off" ? this._t("schedOff") : this._t("schedUnknown");
+    const next = c.schedule_next ? new Date(c.schedule_next).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
+    return `
+      <div class="rctl">
+        <div class="rctlhead">
+          <ha-icon icon="mdi:thermostat-auto"></ha-icon><b>${esc(this._t("control"))}</b>
+          <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span>${esc(c.enabled ? this._t("on") : this._t("offWord"))}</span></label>
+        </div>
+        <p>${decision}</p>
+        <p class="muted">${esc(this._t("schedule"))}: ${esc(sched)}${next ? ` · ${esc(this._t("nextChange"))} ${esc(next)}` : ""}</p>
+        ${status}
+        <div class="settings inline">
+          <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
+          <label>${esc(this._t("ecoTemp"))} ${this._numInput(c.entities.eco, c.eco, 0.5, 10, 21, "°C")}</label>
+          <label>${esc(this._t("allowedDrop"))} ${this._numInput(c.entities.allowed_drop, c.allowed_drop, 0.1, 0, 2, "°C")}</label>
+        </div>
+        ${c.room_sensor ? `<label class="tgl comptgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.compensate || "")}" ${c.compensate ? "checked" : ""}><span>${esc(this._t("compensateLabel"))}</span></label>` : `<p class="muted">${esc(this._t("noRoomSensor"))}</p>`}
+      </div>`;
+  }
+
+  async _act(el) {
+    const act = el.dataset.act;
+    try {
+      if (act === "mode" && el.dataset.entity) {
+        await this._hass.callService("select", "select_option", { entity_id: el.dataset.entity, option: el.dataset.val });
+      } else if (act === "num" && el.dataset.entity && el.value !== "") {
+        await this._hass.callService("number", "set_value", { entity_id: el.dataset.entity, value: Number(el.value) });
+      } else if (act === "toggle" && el.dataset.entity) {
+        await this._hass.callService("switch", el.checked ? "turn_on" : "turn_off", { entity_id: el.dataset.entity });
+      } else if (act === "resume") {
+        await this._hass.callWS({ type: "heating_optimizer/resume", room_id: el.dataset.room });
+      }
+    } catch (err) {
+      this._error = err?.message || String(err);
+    }
+    setTimeout(() => this._load(), 400);
+  }
+
   _roomState(room) {
     const st = (id) => (id ? this._hass.states[id] : null);
     const climate = st(room.sources.climate);
@@ -645,7 +867,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         </summary>
         <div class="rbody">
           <div class="chartbox" id="chart-${esc(room.room_id)}">${open ? this._chartHtml(room) : ""}</div>
-          ${p ? ROOM_ORDER.map((k) => this._metricRow(k, p.values[k], currency)).join("") : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
+          ${p ? this._groupedMetrics(p, currency) : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
           ${p ? `<div class="metric static"><span class="mlabel">${esc(this._t("roomQuality"))}</span><span class="mvalue">${esc(this._fmtNumber(p.data_quality, 0))} %</span></div>` : ""}
           ${room.recommendations.map((r) => this._adviceCard(r, currency)).join("")}
           ${issues.length ? `<h4>${esc(this._t("dataQuality"))}</h4>${this._issueList(issues)}` : ""}
@@ -966,6 +1188,110 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
   }
 
+  /* ------------------------------------------------------------------ tabs */
+
+  _known(v) {
+    return v && v.value !== null && v.value !== undefined && v.confidence !== "insufficient";
+  }
+
+  _groupedMetrics(p, currency) {
+    const groups = (GROUPS[this._lang] || GROUPS.en).map(([title, keys]) => {
+      const shown = keys.filter((k) => this._showAll || this._known(p.values[k]));
+      const hidden = keys.length - shown.length;
+      const rows = shown.map((k) => this._metricRow(k, p.values[k], currency)).join("");
+      return `<div class="group"><h4>${esc(title)}</h4>${rows || `<p class="muted">${esc(this._t("noReliableYet"))}</p>`}${!this._showAll && hidden ? `<p class="muted small">${hidden} ${esc(this._t("hiddenUnknown"))}</p>` : ""}</div>`;
+    });
+    return groups.join("");
+  }
+
+  _attention(entry) {
+    const items = [];
+    const result = entry.result;
+    for (const i of result?.issues || []) if (i.severity !== "info") items.push(ISSUE_TEXT[this._lang]?.[i.code] || i.message);
+    for (const r of entry.rooms) {
+      for (const i of r.profile?.issues || []) {
+        if (i.severity === "info") continue;
+        const recent = i.end && Date.now() - Date.parse(i.end) < 6 * 3600e3;
+        if (i.code === "flatline" && recent) items.push(`${r.name}: ${ISSUE_TEXT[this._lang]?.flatline || i.message}`);
+      }
+      const c = entry.control?.rooms?.[r.room_id];
+      if (c?.paused_until && entry.control.mode === "active") items.push(`${r.name}: ${this._t("pausedUntil").toLowerCase()} ${new Date(c.paused_until).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" })}`);
+    }
+    for (const rec of entry.recommendations || []) {
+      if (["mould_risk_setback", "heating_window_open", "sensor_flatline", "sensor_near_heat_source"].includes(rec.code)) items.push(`${rec.room ? rec.room + ": " : ""}${rec.title}`);
+    }
+    return [...new Set(items)];
+  }
+
+  _overviewTab(entry, currency) {
+    const v = entry.result?.values || {};
+    const attention = this._attention(entry);
+    const status = attention.length
+      ? `<div class="status warn"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><div><b>${attention.length} ${esc(attention.length === 1 ? this._t("needsAttentionOne") : this._t("needsAttention"))}</b><ul>${attention.slice(0, 5).map((a) => `<li>${esc(a)}</li>`).join("")}</ul></div></div>`
+      : `<div class="status ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${esc(this._t("allGood"))}</b></div>`;
+    const tile = (k) => {
+      const m = METRICS[this._lang][k] || METRICS.en[k];
+      if (!this._known(v[k])) return "";
+      return `<div class="tile"><div class="tlabel">${esc(m[0])}</div><div class="tvalue">${esc(this._fmtValue(k, v[k], currency))}</div>${this._badge(v[k])}</div>`;
+    };
+    const tiles = ["heating_cost_today", "heating_cost_month", "measured_savings_percent", "gas_today"].map(tile).join("");
+    const c = entry.control;
+    const ctl = c ? `<div class="ctlline" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: <b>${esc(this._t("mode_" + c.mode))}</b>${c.away ? ` · <b>${esc(this._t("awayNow"))}</b>` : ""}<span class="chev">›</span></div>` : "";
+    const rooms = entry.rooms.map((r) => `
+      <div class="mini" data-room-link="${esc(r.room_id)}">
+        <div class="mname">${esc(r.name)}</div>
+        <div class="live small" id="live-${esc(r.room_id)}">${this._liveHtml(r)}</div>
+      </div>`).join("");
+    const recs = (entry.recommendations || []).slice(0, 3)
+      .map((r) => `<li data-tab="rooms" data-room-link="${esc(r.room_id || "")}">${esc(r.room ? r.room + ": " : "")}${esc(r.title)}</li>`).join("");
+    return `
+      ${status}
+      ${ctl}
+      ${tiles ? `<div class="tiles">${tiles}</div>` : ""}
+      <h2>${esc(this._t("rooms"))}</h2>
+      ${rooms ? `<div class="minis">${rooms}</div>` : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}
+      ${recs ? `<h2>${esc(this._t("advice"))}</h2><div class="card"><ul class="toprecs">${recs}</ul>${(entry.recommendations || []).length > 3 ? `<p class="muted small" data-tab="details">${esc(this._t("moreAdvice"))}</p>` : ""}</div>` : ""}`;
+  }
+
+  _roomsTab(entry, currency) {
+    if (!entry.rooms.length) return `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`;
+    return `
+      <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
+      ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
+  }
+
+  _controlTab(entry) {
+    if (!entry.control) return "";
+    return `${this._controlSection(entry)}
+      <h2>${esc(this._t("rooms"))}</h2>
+      ${entry.rooms.map((r) => `<div class="card"><div class="mname big">${esc(r.name)}</div>${this._roomControl(r, entry)}</div>`).join("")}`;
+  }
+
+  _detailsTab(entry, currency) {
+    const v = entry.result?.values || {};
+    const recs = entry.recommendations || [];
+    const homeIssues = (entry.result?.issues || []).filter((i) => i.severity !== "info" || i.code === "no_rooms");
+    const allIssues = [
+      ...homeIssues,
+      ...entry.rooms.flatMap((r) => (r.profile?.issues || []).filter((i) => i.severity !== "info").map((i) => ({ ...i, source: `${r.name}: ${i.source}` }))),
+    ];
+    const keys = HOME_ORDER.filter((k) => this._showAll || this._known(v[k]));
+    return `
+      <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
+      <h2>${esc(this._t("homeValues"))}</h2>
+      <div class="card">${keys.map((k) => this._metricRow(k, v[k], currency)).join("") || `<p class="muted">${esc(this._t("noReliableYet"))}</p>`}</div>
+      <h2>${esc(this._t("advice"))} (${recs.length})</h2>
+      ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
+      <h2>${esc(this._t("dataQuality"))} (${allIssues.length})</h2>
+      <div class="card">
+        <div class="metric static"><span class="mlabel">${esc(this._t("dataQuality"))}</span><span class="mvalue">${entry.result?.data_quality == null ? esc(this._t("unknown")) : `${esc(this._fmtNumber(entry.result.data_quality, 0))} %`}</span></div>
+        ${this._issueList(allIssues)}
+      </div>
+      <h2>${esc(this._t("glossary"))}</h2>
+      <div class="card">${(GLOSSARY[this._lang] || GLOSSARY.en).map(([k, d]) => `<details class="metric"><summary><span class="mlabel">${esc(k)}</span></summary><div class="mhelp"><p>${esc(d)}</p></div></details>`).join("")}</div>
+      <p class="muted small">${esc(this._t("exportHint"))}</p>`;
+  }
+
   _render() {
     if (!this.shadowRoot) return;
     const entry = this._data?.entries?.[0];
@@ -979,47 +1305,14 @@ class HeatingOptimizerPanel extends HTMLElement {
     } else if (!entry) {
       body = `<div class="card"><p>${esc(this._t("noEntry"))}</p></div>`;
     } else {
-      const v = result?.values || {};
-      const recs = entry.recommendations || [];
-      const homeIssues = (result?.issues || []).filter((i) => i.severity !== "info" || i.code === "no_rooms");
-      const allIssues = [
-        ...homeIssues,
-        ...entry.rooms.flatMap((r) => (r.profile?.issues || []).filter((i) => i.severity !== "info").map((i) => ({ ...i, source: `${r.name}: ${i.source}` }))),
-      ];
-      const tiles = ["heating_cost_today", "heating_cost_month", "gas_today", "breakeven_cop"]
-        .map((k) => {
-          const m = METRICS[this._lang][k] || METRICS.en[k];
-          const f = this._fmtValue(k, v[k], currency);
-          const known = f !== null && v[k]?.confidence !== "insufficient";
-          return `<div class="tile"><div class="tlabel">${esc(m[0])}</div><div class="tvalue ${known ? "" : "unknown"}">${known ? esc(f) : esc(this._t("unknown"))}</div>${known ? this._badge(v[k]) : ""}</div>`;
-        })
-        .join("");
-      body = `
-        ${!result ? `<div class="card notice"><p>${esc(this._t("noAnalysis"))}</p></div>` : ""}
-        <section>
-          <h2>${esc(this._t("overview"))}</h2>
-          <div class="tiles">${tiles}
-            <div class="tile"><div class="tlabel">${esc(this._t("dataQuality"))}</div><div class="tvalue">${result?.data_quality == null ? esc(this._t("unknown")) : `${esc(this._fmtNumber(result.data_quality, 0))} %`}</div></div>
-            <div class="tile"><div class="tlabel">${esc(this._t("advice"))}</div><div class="tvalue">${recs.length}</div></div>
-          </div>
-          <div class="card">${HOME_ORDER.map((k) => this._metricRow(k, v[k], currency)).join("")}</div>
-        </section>
-        <section>
-          <h2>${esc(this._t("rooms"))} (${entry.rooms.length})</h2>
-          ${entry.rooms.length ? entry.rooms.map((r) => this._roomCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}
-        </section>
-        <section>
-          <h2>${esc(this._t("advice"))} (${recs.length})</h2>
-          ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
-        </section>
-        <section>
-          <h2>${esc(this._t("dataQuality"))} (${allIssues.length} ${esc(this._t("issueCount"))})</h2>
-          <div class="card">${this._issueList(allIssues)}</div>
-        </section>
-        <section>
-          <h2>${esc(this._t("glossary"))}</h2>
-          <div class="card">${(GLOSSARY[this._lang] || GLOSSARY.en).map(([k, d]) => `<details class="metric"><summary><span class="mlabel">${esc(k)}</span></summary><div class="mhelp"><p>${esc(d)}</p></div></details>`).join("")}</div>
-        </section>`;
+      const tab = this._tab || "overview";
+      const inner = {
+        overview: () => this._overviewTab(entry, currency),
+        rooms: () => this._roomsTab(entry, currency),
+        control: () => this._controlTab(entry),
+        details: () => this._detailsTab(entry, currency),
+      }[tab]();
+      body = `${!result ? `<div class="card notice"><p>${esc(this._t("noAnalysis"))}</p></div>` : ""}${inner}`;
     }
     const last = entry?.result?.generated_at
       ? new Date(entry.result.generated_at).toLocaleString(this._lang, { dateStyle: "medium", timeStyle: "short" })
@@ -1032,10 +1325,35 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="last">${esc(this._t("lastAnalysis"))}: ${esc(last)}</div>
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
+      <nav class="tabs">${["overview", "rooms", "control", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
       <div class="content">${body}</div>`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
     this.shadowRoot.querySelector(".refresh")?.addEventListener("click", () => this._refresh());
+    this.shadowRoot.querySelectorAll("[data-tab], [data-room-link]").forEach((el) => {
+      if (el.matches("input, [data-act]")) return;
+      el.addEventListener("click", () => {
+        const room = el.dataset.roomLink;
+        this._tab = room ? "rooms" : el.dataset.tab;
+        if (room) this._openRooms.add(room);
+        try { localStorage.setItem("ho_tab", this._tab); } catch (e) { /* ignore */ }
+        this._render();
+        if (room) this.shadowRoot.querySelector(`details.room[data-room="${CSS.escape(room)}"]`)?.scrollIntoView({ block: "start" });
+      });
+    });
+    this.shadowRoot.querySelectorAll("input.showall").forEach((el) => el.addEventListener("change", () => {
+      this._showAll = el.checked;
+      try { localStorage.setItem("ho_show_all", this._showAll ? "1" : "0"); } catch (e) { /* ignore */ }
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-act]").forEach((el) => {
+      const ev = el.tagName === "INPUT" ? "change" : "click";
+      el.addEventListener(ev, (e) => {
+        e.stopPropagation();
+        if (el.tagName === "BUTTON") e.preventDefault();
+        this._act(el);
+      });
+    });
     this.shadowRoot.querySelectorAll("details.room").forEach((el) => {
       el.addEventListener("toggle", () => {
         const id = el.dataset.room;
@@ -1063,7 +1381,7 @@ const STYLE = `
   .last { font-size: 13px; opacity: .85; }
   .refresh { background: rgba(255,255,255,.15); color: inherit; border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 13px; }
   .refresh[disabled] { opacity: .6; cursor: default; }
-  .content { max-width: 980px; margin: 0 auto; padding: 16px; }
+  .content { max-width: 980px; margin: 0 auto; padding: 8px 16px 24px; }
   h2 { font-size: 18px; font-weight: 500; margin: 24px 4px 10px; }
   h4 { margin: 16px 0 6px; font-weight: 500; }
   .card { background: var(--card-background-color, #fff); border-radius: var(--ha-card-border-radius, 12px); box-shadow: var(--ha-card-box-shadow, none); border: 1px solid var(--divider-color); padding: 8px 16px; margin-bottom: 12px; }
@@ -1084,6 +1402,49 @@ const STYLE = `
   .mhelp { padding: 0 0 10px 23px; font-size: 14px; line-height: 1.45; }
   .mhelp p { margin: 4px 0; }
   .muted { color: var(--secondary-text-color); font-size: 13px; }
+  .ctl .segs { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 18px; overflow: hidden; margin: 8px 0; }
+  .seg { font: inherit; border: none; background: transparent; color: var(--primary-text-color); padding: 6px 16px; cursor: pointer; }
+  .seg.act.off { background: var(--secondary-background-color, #eee); font-weight: 500; }
+  .seg.act.shadow { background: rgba(3,169,244,.18); font-weight: 500; }
+  .seg.act.active { background: #2e7d32; color: #fff; font-weight: 500; }
+  .warnline { color: var(--warning-color, #ef6c00); font-size: 14px; }
+  .settings { display: grid; gap: 8px; }
+  .settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+  .settings.inline { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 6px; }
+  .settings.inline label { justify-content: flex-start; }
+  .numwrap { display: inline-flex; align-items: center; gap: 4px; }
+  input.num { width: 70px; font: inherit; padding: 4px 6px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color, #fff); color: var(--primary-text-color); }
+  .unit { color: var(--secondary-text-color); font-size: 13px; }
+  .rctl { border: 1px solid var(--divider-color); border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; font-size: 14px; }
+  .rctl p { margin: 6px 0; }
+  .rctlhead { display: flex; align-items: center; gap: 8px; }
+  .rctlhead b { flex: 1; }
+  .tgl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .comp { color: var(--primary-color); }
+  .comptgl { margin-top: 8px; font-size: 13px; }
+  .log { padding-left: 18px; margin: 4px 0; font-size: 13px; line-height: 1.6; }
+  .tabs { display: flex; gap: 4px; padding: 0 12px; background: var(--card-background-color, #fff); border-bottom: 1px solid var(--divider-color); position: sticky; top: 56px; z-index: 2; overflow-x: auto; }
+  .tab { font: inherit; border: none; background: none; color: var(--secondary-text-color); padding: 12px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.act { color: var(--primary-color); border-bottom-color: var(--primary-color); font-weight: 500; }
+  .status { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; margin: 8px 0 12px; }
+  .status.ok { background: rgba(76,175,80,.12); }
+  .status.ok ha-icon { color: var(--success-color, #2e7d32); }
+  .status.warn { background: rgba(255,152,0,.12); }
+  .status.warn ha-icon { color: var(--warning-color, #ef6c00); }
+  .status ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+  .ctlline { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--divider-color); border-radius: 12px; background: var(--card-background-color, #fff); margin-bottom: 12px; cursor: pointer; font-size: 14px; }
+  .ctlline .chev { margin-left: auto; }
+  .minis { display: grid; gap: 10px; }
+  .mini { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+  .mname { font-weight: 500; }
+  .mname.big { font-size: 17px; padding-top: 6px; }
+  .live.small { margin-top: 6px; }
+  .live.small .svalue { font-size: 16px; }
+  .group h4 { margin: 14px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
+  .small { font-size: 12px; }
+  .toprecs { margin: 6px 0; padding-left: 18px; line-height: 1.8; }
+  .toprecs li, [data-tab].muted { cursor: pointer; }
+  .tabtools { display: flex; justify-content: flex-end; margin: 4px 0 8px; font-size: 13px; }
   .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .prov { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); color: var(--primary-text-color); white-space: nowrap; }
   .cert { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }

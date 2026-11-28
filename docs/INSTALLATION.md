@@ -52,6 +52,43 @@ Liever een eigen dashboard? `frontend/dashboard_nl.yaml` gebruikt alleen
 ingebouwde kaarten. Let op: controleer de entity-ID's, Home Assistant kan er
 de naam van het gebied voor zetten.
 
+## Automatische regeling
+
+1. Maak per ruimte een **Schema**-helper: Instellingen → Apparaten en
+   diensten → Helpers → Helper aanmaken → Schema. Teken de blokken waarin
+   de ruimte warm moet zijn (bijvoorbeeld slaapkamer 21:30–07:00).
+2. Kies dat schema bij de ruimte: Heating Optimizer → ruimte → opnieuw
+   configureren → Comfortschema.
+3. Stel in de tab **Heating Optimizer** per ruimte de comfort- en
+   ecotemperatuur in.
+4. Zet de regeling op **Schaduw** om te zien wat hij zou doen, of meteen op
+   **Actief**.
+
+Goed om te weten:
+- Verander je zelf de temperatuur (app, knop, Home Assistant), dan pauzeert
+  die ruimte tot het volgende schemamoment. "Hervat" in de tab heft de
+  pauze direct op.
+- Tado: zet het standaard overlay-type op *handmatig*, anders neemt Tado's
+  eigen schema het bij het volgende tijdblok terug. Tado beperkt het aantal
+  API-opdrachten per dag; houd "Maximaal aantal wijzigingen per dag" ruim
+  daaronder.
+- Heeft een ruimte een losse kamersensor, dan compenseert de regeling de
+  meting van de thermostaat (handig bij een radiatorknop achter een gordijn
+  of bij het raam). In de tab zie je per ruimte wat er naar de thermostaat
+  gaat.
+- Zolang de opwarmsnelheid van een ruimte onbekend is, gebruikt de regeling
+  de standaard voorverwarmtijd. Een losse kamersensor (niet op de radiator)
+  maakt het voorverwarmen veel nauwkeuriger.
+
+## Afwezigheid en meldingen
+
+Opties (tandwiel bij de integratie) bevatten twee extra stappen:
+
+- **Afwezigheidsstand**: kies personen en/of een schakelaar die aan staat als
+  je weg bent, en een wachttijd. Werkt alleen met de automatische regeling.
+- **Meldingen**: kies een meldingsentiteit of vul een meldingsactie in
+  (bijvoorbeeld `mobile_app_iphone_van_ruud`) en welke meldingen je wilt.
+
 ## Ventilatie
 
 Bij een ruimte (opnieuw configureren) kies je het type ventilatie en

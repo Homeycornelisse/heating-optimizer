@@ -126,6 +126,19 @@ HOME_SENSORS: tuple[HomeSensorDescription, ...] = (
         value_fn=lambda r: r.savings_potential,
     ),
     HomeSensorDescription(
+        key="measured_savings_percent",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
+        value_fn=lambda r: r.measured_savings_percent,
+    ),
+    HomeSensorDescription(
+        key="measured_savings_cost",
+        device_class=SensorDeviceClass.MONETARY,
+        suggested_display_precision=0,
+        currency=True,
+        value_fn=lambda r: r.measured_savings_cost,
+    ),
+    HomeSensorDescription(
         key="data_quality",
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -272,7 +285,10 @@ async def async_setup_entry(
         if sub.subentry_type != SUBENTRY_ROOM:
             continue
         async_add_entities(
-            (RoomSensor(coordinator, sub.subentry_id, sub.title, d) for d in ROOM_SENSORS),
+            [
+                *(RoomSensor(coordinator, sub.subentry_id, sub.title, d) for d in ROOM_SENSORS),
+                RoomControlSensor(entry, sub.subentry_id, sub.title),
+            ],
             config_subentry_id=sub.subentry_id,
         )
 
@@ -392,3 +408,49 @@ class RoomSensor(RoomEntity, SensorEntity):
             }
         v = self.entity_description.value_fn(p)
         return _value_attrs(v) if isinstance(v, Value) else None
+
+
+class RoomControlSensor(RoomEntity, SensorEntity):
+    """What the automatic control decides for this room, and why."""
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _unrecorded_attributes = frozenset({"details"})
+
+    def __init__(self, entry: HeatingOptimizerConfigEntry, room_id: str, name: str) -> None:
+        super().__init__(entry.runtime_data.coordinator, room_id, name, "control_target")
+        self._control = entry.runtime_data.control
+        self._room_id = room_id
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._control.add_listener(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> float | None:
+        d = self._control.state.room(self._room_id).decision
+        return d.setpoint if d else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        room = self._control.state.room(self._room_id)
+        d = room.decision
+        return {
+            "mode": self._control.state.mode,
+            "room_enabled": room.enabled,
+            "reason": d.reason if d else None,
+            "command": d.command if d else None,
+            "offset": round(d.offset, 2) if d and d.offset is not None else None,
+            "compensation": d.compensation if d else None,
+            "floor": d.floor if d else None,
+            "preheat_minutes": round(d.preheat_minutes) if d and d.preheat_minutes is not None else None,
+            "coast_minutes": round(d.coast_minutes) if d and d.coast_minutes is not None else None,
+            "learned": d.learned if d else None,
+            "paused_until": room.paused_until.isoformat() if room.paused_until else None,
+            "pause_reason": room.pause_reason,
+            "details": d.details if d else None,
+        }

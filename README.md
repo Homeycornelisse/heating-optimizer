@@ -4,8 +4,11 @@
 
 Een lokale, merkonafhankelijke Home Assistant-integratie die leert hoe jouw
 woning opwarmt en afkoelt, wat verwarmen echt kost en waar je kunt besparen
-zonder comfort in te leveren. Versie 1 **leest alleen en adviseert**: hij
-verandert nooit iets aan je thermostaat of ketel.
+zonder comfort in te leveren. Standaard **leest hij alleen en adviseert hij**.
+Zet je de **automatische regeling** aan, dan stelt hij per ruimte de
+doeltemperatuur van je thermostaat in op basis van je comfortschema en wat
+hij over je huis heeft geleerd. Ketel- en veiligheidsinstellingen raakt hij
+nooit aan.
 
 > Liever "onbekend" dan een verzonnen getal. Elke waarde vermeldt of hij
 > **gemeten**, **berekend** of **geschat** is, met een betrouwbaarheid en
@@ -25,7 +28,12 @@ verandert nooit iets aan je thermostaat of ketel.
   tellerresets en eenheidsverschillen.
 - **Adviezen** met probleem, onderbouwing, oorzaak, voorstel, betrouwbaarheid
   en comfortimpact. Technische inregeling altijd via een erkende installateur.
-- **Eigen tab "Verwarming" in de zijbalk** met alle adviezen, uitleg per
+- **Automatische regeling (optioneel)**: uit, schaduw (alleen tonen) of
+  actief. Voorverwarmen op basis van de geleerde opwarmtijd, eerder
+  terugschakelen als de kamer nog warm genoeg blijft, raam-open-detectie, een
+  ondergrens tegen schimmel en een pauze zodra je zelf de temperatuur
+  verandert.
+- **Eigen tab "Heating Optimizer" in de zijbalk** met alle adviezen, uitleg per
   waarde, een temperatuurgrafiek per ruimte en de datakwaliteit.
 - **Export** naar JSON en CSV voor eigen onderzoek.
 
@@ -66,8 +74,10 @@ pytest                                   # alles, incl. integratietests
 
 ## English
 
-Heating Optimizer is a local, vendor-neutral, **read-only** Home Assistant
-integration. It learns per-room heating and cooling behaviour (rates, RC time
+Heating Optimizer is a local, vendor-neutral Home Assistant integration. It
+is read-only by default; an optional automatic control mode (off / shadow /
+active) sets room thermostat setpoints from a comfort schedule and what it
+learned about the house. It learns per-room heating and cooling behaviour (rates, RC time
 constant, heat from neighbouring rooms), estimates heating cost from your gas
 meter (split from hot water and cooking), detects data problems such as
 sensors mounted on radiators, and gives rule-based advice. Every value is

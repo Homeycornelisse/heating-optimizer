@@ -1,0 +1,427 @@
+"""Automatic room control (opt-in).
+
+Runs the pure controller in ``heating_core.control`` every minute and on
+relevant state changes. What it may do depends on the mode:
+
+* ``off``    - nothing.
+* ``shadow`` - decide and show the decision; never touches a device.
+* ``active`` - set the room thermostat's target temperature (climate
+  ``set_temperature``), nothing else.
+
+Safety rules: only rooms with a schedule and a thermostat, only when the
+room switch is on, setpoints clamped between the safe floor and the maximum,
+a minimum interval between changes per room and a daily cap for the whole
+home (cloud thermostats such as Tado have API limits). A manual change of the
+setpoint pauses that room until the next schedule change.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from homeassistant.const import ATTR_TEMPERATURE, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    COMPENSATION_DEADBAND,
+    CONTROL_TICK,
+    DEFAULT_ALLOWED_DROP,
+    DEFAULT_COMFORT,
+    DEFAULT_ECO,
+    DEFAULT_MAX_CHANGES_PER_DAY,
+    DEFAULT_MAX_OFFSET,
+    DEFAULT_MAX_TEMPERATURE,
+    DEFAULT_MIN_INTERVAL_MIN,
+    DEFAULT_PREHEAT_MIN,
+    EVENT_CONTROL_ACTION,
+    ROOM_SENSOR_STALE,
+    WINDOW_ALERT_AFTER,
+)
+from .heating_core.control.controller import ControlInput, Decision, decide
+from .heating_core.models.config import RoomConfig
+
+_LOGGER = logging.getLogger(__name__)
+
+BINARY_ON = {"on", "open"}
+
+
+@dataclass
+class RoomControl:
+    enabled: bool = True
+    comfort: float = DEFAULT_COMFORT
+    eco: float = DEFAULT_ECO
+    allowed_drop: float = DEFAULT_ALLOWED_DROP
+    compensate: bool = True
+    decision: Decision | None = None
+    last_target: float | None = None
+    last_reason: str | None = None
+    last_command: float | None = None
+    last_command_at: datetime | None = None
+    paused_until: datetime | None = None
+    pause_reason: str | None = None
+
+
+@dataclass
+class ControlState:
+    mode: str = "off"
+    max_temperature: float = DEFAULT_MAX_TEMPERATURE
+    min_interval_min: float = DEFAULT_MIN_INTERVAL_MIN
+    max_changes_per_day: float = DEFAULT_MAX_CHANGES_PER_DAY
+    default_preheat_min: float = DEFAULT_PREHEAT_MIN
+    max_offset: float = DEFAULT_MAX_OFFSET
+    rooms: dict[str, RoomControl] = field(default_factory=dict)
+    changes_day: date | None = None
+    changes_today: int = 0
+    log: deque = field(default_factory=lambda: deque(maxlen=50))
+
+    def room(self, room_id: str) -> RoomControl:
+        return self.rooms.setdefault(room_id, RoomControl())
+
+
+def _float(value: Any) -> float | None:
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f if f == f else None
+
+
+class ControlManager:
+    """Owns the control loop for one config entry."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry,
+        rooms: list[RoomConfig],
+        state: ControlState,
+        *,
+        away_persons: list[str] | None = None,
+        away_switch: str | None = None,
+        away_delay: timedelta = timedelta(minutes=15),
+        store=None,
+        notifier=None,
+    ) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.rooms = {r.room_id: r for r in rooms}
+        self.state = state
+        self.away_persons = list(away_persons or [])
+        self.away_switch = away_switch
+        self.away_delay = away_delay
+        self.store = store
+        self.notifier = notifier
+        self._away_since: datetime | None = None
+        self._window_since: dict[str, datetime] = {}
+        self._contexts: deque[str] = deque(maxlen=100)
+        self._listeners: list = []
+        self._entity_listeners: list = []
+
+    # ------------------------------------------------------------- lifecycle
+
+    @callback
+    def async_start(self) -> None:
+        self._listeners.append(async_track_time_interval(self.hass, self._tick, CONTROL_TICK))
+        watch: list[str] = []
+        for rc in self.rooms.values():
+            watch += [e for e in (rc.climate, rc.schedule) if e]
+            watch += rc.windows
+        watch += self.away_persons + ([self.away_switch] if self.away_switch else [])
+        if watch:
+            self._listeners.append(async_track_state_change_event(self.hass, watch, self._state_changed))
+
+    @callback
+    def async_stop(self) -> None:
+        while self._listeners:
+            self._listeners.pop()()
+
+    def add_listener(self, cb) -> callable:
+        self._entity_listeners.append(cb)
+
+        def remove() -> None:
+            if cb in self._entity_listeners:
+                self._entity_listeners.remove(cb)
+
+        return remove
+
+    @callback
+    def _notify(self) -> None:
+        for cb in list(self._entity_listeners):
+            cb()
+
+    # ------------------------------------------------------------- events
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        self.hass.async_create_task(self.async_evaluate(), eager_start=True)
+
+    @callback
+    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
+        entity_id = event.data["entity_id"]
+        new, old = event.data["new_state"], event.data["old_state"]
+        for room_id, rc in self.rooms.items():
+            if entity_id == rc.climate and new is not None and old is not None:
+                self._detect_override(room_id, rc, event)
+        self.hass.async_create_task(self.async_evaluate(), eager_start=True)
+
+    @callback
+    def _detect_override(self, room_id: str, rc: RoomConfig, event: Event[EventStateChangedData]) -> None:
+        new, old = event.data["new_state"], event.data["old_state"]
+        room = self.state.room(room_id)
+        if self.state.mode != "active" or not room.enabled or room.last_command is None:
+            return
+        new_sp = _float(new.attributes.get(ATTR_TEMPERATURE))
+        old_sp = _float(old.attributes.get(ATTR_TEMPERATURE))
+        if new_sp is None or new_sp == old_sp:
+            return
+        if event.context.id in self._contexts or (new.context and new.context.id in self._contexts):
+            return
+        if abs(new_sp - room.last_command) < 0.05:
+            return
+        # Someone changed the setpoint by hand (HA, app or the device itself).
+        until = self._next_schedule_change(rc) or (dt_util.utcnow() + timedelta(hours=4))
+        room.paused_until = until
+        room.pause_reason = "manual_change"
+        self._log(room_id, rc, "paused", None, "manual_change", {"setpoint": new_sp, "until": until.isoformat()})
+
+    # ------------------------------------------------------------- away mode
+
+    def _away_condition(self) -> bool:
+        """True when the configured presence says nobody is home."""
+        if self.away_switch:
+            st = self.hass.states.get(self.away_switch)
+            if st is not None and st.state == "on":
+                return True
+        if self.away_persons:
+            states = [self.hass.states.get(p) for p in self.away_persons]
+            known = [s for s in states if s is not None and s.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)]
+            # Only "away" when every person is known and none is home.
+            if known and len(known) == len(self.away_persons) and all(s.state != "home" for s in known):
+                return True
+        return False
+
+    @property
+    def away(self) -> bool:
+        if not self._away_condition():
+            self._away_since = None
+            return False
+        now = dt_util.utcnow()
+        if self._away_since is None:
+            self._away_since = now
+        return now - self._away_since >= self.away_delay
+
+    @callback
+    def set_mode(self, mode: str) -> None:
+        self.state.mode = mode
+        if mode == "active" and self.store is not None:
+            self.store.set_activated(dt_util.now().date())
+
+    # ------------------------------------------------------------- evaluation
+
+    def _next_schedule_change(self, rc: RoomConfig) -> datetime | None:
+        st = self.hass.states.get(rc.schedule) if rc.schedule else None
+        if st is None:
+            return None
+        nxt = st.attributes.get("next_event")
+        if isinstance(nxt, datetime):
+            return nxt
+        if isinstance(nxt, str):
+            return dt_util.parse_datetime(nxt)
+        return None
+
+    def build_input(self, room_id: str, rc: RoomConfig, profile) -> ControlInput:
+        room = self.state.room(room_id)
+        now = dt_util.utcnow()
+        sched = self.hass.states.get(rc.schedule) if rc.schedule else None
+        schedule_on = None
+        if sched is not None and sched.state in ("on", "off"):
+            schedule_on = sched.state == "on"
+        climate = self.hass.states.get(rc.climate) if rc.climate else None
+        available = climate is not None and climate.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+        temp = None
+        room_sensor_ok = True
+        if rc.temperature:
+            ts = self.hass.states.get(rc.temperature)
+            temp = _float(ts.state) if ts else None
+            # A sensor stuck on one value (e.g. empty battery) must not steer.
+            room_sensor_ok = ts is not None and now - ts.last_changed < ROOM_SENSOR_STALE
+        thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
+        has_room_sensor = temp is not None
+        if temp is None:
+            temp = thermostat_temp
+        window_open = any(
+            (s := self.hass.states.get(w)) is not None and s.state in BINARY_ON for w in rc.windows
+        )
+
+        def val(name: str):
+            v = getattr(profile, name, None) if profile is not None else None
+            return v
+
+        rec = val("recovery_minutes_per_degree")
+        cool = val("cooling_rate")
+        safe = val("min_safe_temperature")
+        return ControlInput(
+            now=now,
+            schedule_on=schedule_on,
+            next_change=self._next_schedule_change(rc),
+            current_temperature=temp,
+            current_setpoint=_float(climate.attributes.get(ATTR_TEMPERATURE)) if climate else None,
+            comfort=room.comfort,
+            eco=room.eco,
+            max_temperature=self.state.max_temperature,
+            safe_floor=safe.value if safe is not None and safe.is_known and safe.value <= 21.0 else None,
+            window_open=window_open,
+            away=self.away,
+            recovery_min_per_degree=rec.value if rec is not None and rec.is_known else None,
+            recovery_confidence=rec.confidence.value if rec is not None and rec.is_known else None,
+            cooling_rate=cool.value if cool is not None and cool.is_known else None,
+            cooling_confidence=cool.confidence.value if cool is not None and cool.is_known else None,
+            allowed_drop=room.allowed_drop,
+            default_preheat=timedelta(minutes=self.state.default_preheat_min),
+            step=_float(climate.attributes.get("target_temp_step")) or 0.5 if climate else 0.5,
+            thermostat_available=available,
+            compensate=room.compensate and has_room_sensor,
+            thermostat_temperature=thermostat_temp,
+            room_sensor_ok=room_sensor_ok,
+            max_offset=self.state.max_offset,
+            thermostat_min=(_float(climate.attributes.get("min_temp")) or 5.0) if climate else 5.0,
+            thermostat_max=(_float(climate.attributes.get("max_temp")) or 25.0) if climate else 25.0,
+        )
+
+    def _profile(self, room_id: str):
+        data = self.entry.runtime_data.coordinator.data
+        if data is None:
+            return None
+        return next((p for p in data.rooms if p.room_id == room_id), None)
+
+    async def async_evaluate(self) -> None:
+        now = dt_util.utcnow()
+        today = dt_util.as_local(now).date()
+        if self.state.changes_day != today:
+            self.state.changes_day, self.state.changes_today = today, 0
+        for room_id, rc in self.rooms.items():
+            room = self.state.room(room_id)
+            if not rc.climate or not rc.schedule:
+                room.decision = Decision(None, "not_configured")
+                continue
+            inp = self.build_input(room_id, rc, self._profile(room_id))
+            decision = decide(inp)
+            previous = room.decision.reason if room.decision else None
+            room.decision = decision
+            self._check_window_alert(room_id, rc, inp)
+            if room.paused_until and now >= room.paused_until:
+                room.paused_until = room.pause_reason = None
+            if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
+                continue
+            if room.paused_until:
+                continue
+            # Window opened/closed or everybody left/came home: act at once.
+            urgent = bool({"window_open", "away"} & {decision.reason, previous})
+            await self._apply(room_id, rc, room, inp, decision, urgent)
+        self._notify()
+
+    async def _apply(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput, d: Decision, urgent: bool
+    ) -> None:
+        climate = self.hass.states.get(rc.climate)
+        if climate is None:
+            return
+        is_off = climate.state == "off"
+        current = inp.current_setpoint
+        command = d.command if d.command is not None else d.setpoint
+        if not is_off and current is not None and abs(current - command) < 0.05:
+            room.last_command = command  # already right; remember for override detection
+            room.last_target, room.last_reason = d.setpoint, d.reason
+            return
+        if (
+            not is_off
+            and current is not None
+            and d.compensation in ("applied", "clamped")
+            and room.last_target == d.setpoint
+            and room.last_reason == d.reason
+            and abs(current - command) < COMPENSATION_DEADBAND
+        ):
+            return  # only the compensation drifted a little: not worth an API call
+        now = dt_util.utcnow()
+        if (
+            room.last_command_at
+            and not urgent
+            and now - room.last_command_at < timedelta(minutes=self.state.min_interval_min)
+        ):
+            return
+        if self.state.changes_today >= self.state.max_changes_per_day:
+            if room.pause_reason != "daily_limit":
+                room.pause_reason = "daily_limit"
+                self._log(room_id, rc, "skipped", d.setpoint, "daily_limit", {})
+            return
+        data: dict[str, Any] = {"entity_id": rc.climate, ATTR_TEMPERATURE: command}
+        modes = climate.attributes.get("hvac_modes") or []
+        if is_off and "heat" in modes:
+            data["hvac_mode"] = "heat"
+        context = Context()
+        self._contexts.append(context.id)
+        room.last_command, room.last_command_at = command, now
+        room.last_target, room.last_reason = d.setpoint, d.reason
+        self.state.changes_today += 1
+        try:
+            await self.hass.services.async_call("climate", "set_temperature", data, blocking=True, context=context)
+        except Exception as err:  # noqa: BLE001 - a failing thermostat must not stop the loop
+            _LOGGER.warning("Could not set %s to %s: %s", rc.climate, d.setpoint, err)
+            self._log(room_id, rc, "error", command, d.reason, {"error": str(err)})
+            return
+        self._log(
+            room_id,
+            rc,
+            "set",
+            command,
+            d.reason,
+            {"from": current, "room_target": d.setpoint, "offset": d.offset, "compensation": d.compensation, **d.details},
+        )
+
+    def _check_window_alert(self, room_id: str, rc: RoomConfig, inp: ControlInput) -> None:
+        climate = self.hass.states.get(rc.climate) if rc.climate else None
+        heating = climate is not None and climate.attributes.get("hvac_action") in ("heating", "preheating")
+        if not inp.window_open:
+            self._window_since.pop(room_id, None)
+            if self.notifier is not None:
+                self.notifier.resolve(f"window:{room_id}")
+            return
+        since = self._window_since.setdefault(room_id, dt_util.utcnow())
+        if heating and dt_util.utcnow() - since >= WINDOW_ALERT_AFTER and self.notifier is not None:
+            minutes = int((dt_util.utcnow() - since).total_seconds() // 60)
+            self.hass.async_create_task(
+                self.notifier.async_alert("window", f"window:{room_id}", {"room": rc.name, "minutes": minutes}),
+                eager_start=True,
+            )
+
+    def _log(self, room_id: str, rc: RoomConfig, action: str, setpoint, reason: str, details: dict) -> None:
+        entry = {
+            "time": dt_util.utcnow().isoformat(),
+            "room_id": room_id,
+            "room": rc.name,
+            "action": action,
+            "setpoint": setpoint,
+            "reason": reason,
+            "details": details,
+        }
+        self.state.log.appendleft(entry)
+        self.hass.bus.async_fire(EVENT_CONTROL_ACTION, entry)
+        alert = action == "error" or (action == "skipped" and reason == "daily_limit")
+        if alert and self.notifier is not None:
+            self.hass.async_create_task(
+                self.notifier.async_alert("control", f"control:{reason}", {"room": rc.name, "reason": reason}),
+                eager_start=True,
+            )
+        _LOGGER.info("%s %s %s (%s)", rc.name, action, setpoint, reason)
+
+    @callback
+    def resume(self, room_id: str) -> None:
+        room = self.state.room(room_id)
+        room.paused_until = room.pause_reason = None
+        self.hass.async_create_task(self.async_evaluate(), eager_start=True)

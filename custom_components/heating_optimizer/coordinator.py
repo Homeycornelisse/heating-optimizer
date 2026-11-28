@@ -39,6 +39,7 @@ from .const import (
     CONF_PRESENCE,
     CONF_RETURN_TEMP,
     CONF_SCAN_INTERVAL,
+    CONF_SCHEDULE,
     CONF_SEASON_DEGREE_DAYS,
     CONF_TARGET,
     CONF_TEMPERATURE,
@@ -117,6 +118,7 @@ def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]
         return_temperature=data.get(CONF_RETURN_TEMP),
         ventilation_type=data.get(CONF_VENTILATION_TYPE),
         ventilation=data.get(CONF_VENTILATION),
+        schedule=data.get(CONF_SCHEDULE),
     )
 
 
@@ -124,6 +126,9 @@ def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]
 class RuntimeData:
     coordinator: HeatingOptimizerCoordinator
     home: HomeConfig
+    control: Any = None  # ControlManager
+    notifier: Any = None
+    store: Any = None
 
 
 type HeatingOptimizerConfigEntry = ConfigEntry[RuntimeData]
@@ -151,6 +156,7 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             max_overshoot=float(settings.get(CONF_MAX_OVERSHOOT, DEFAULT_MAX_OVERSHOOT)),
         )
         self.season_degree_days = float(settings.get(CONF_SEASON_DEGREE_DAYS, DEFAULT_SEASON_DEGREE_DAYS))
+        self.store = None  # HeatingStore, set in async_setup_entry
         self.room_areas = {
             sub.subentry_id: sub.data.get(CONF_AREA) for sub in entry.subentries.values()
         }
@@ -158,6 +164,7 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
     async def _async_update_data(self) -> HomeResult | None:
         try:
             data = await async_collect(self.hass, self.home, self.comfort, self.season_degree_days)
+            data.control_activated = self.store.activated if self.store is not None else None
         except Exception as err:  # recorder errors are not typed consistently
             raise UpdateFailed(f"Could not read recorder data: {err}") from err
         try:

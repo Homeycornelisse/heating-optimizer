@@ -115,9 +115,22 @@ WebSocket-commando `heating_optimizer/result` (`websocket.py`) en de
 grafiekdata met de standaard history-API van Home Assistant. Hij kan alleen
 de eigen `refresh`-service aanroepen.
 
-**Alleen-lezen.** Versie 1 registreert alleen de services `refresh` en
-`export_report` en roept zelf nooit services aan. Er zijn geen
-schrijfacties naar thermostaten of ketels (getest).
+**Lezen standaard, regelen alleen op verzoek.** Zolang de select
+"Automatische regeling" op *uit* of *schaduw* staat (standaard: uit), roept
+de integratie geen enkele service aan (getest). In de stand *actief* roept
+`control.py` uitsluitend `climate.set_temperature` aan (eventueel met
+`hvac_mode: heat`) voor ruimtes met een comfortschema en een ingeschakelde
+ruimteschakelaar. De beslissing komt uit de pure functie
+`heating_core.control.decide()`. Veiligheid: setpoint tussen ondergrens en
+maximum, minimale tijd tussen wijzigingen per ruimte, daglimiet voor de hele
+woning, pauze bij een handmatige wijziging (andere context en andere waarde
+dan de laatste opdracht) tot het volgende schemamoment, en niets doen bij
+een onbereikbare thermostaat of onbekend schema. Met een losse kamersensor stuurt
+de regeling de thermostaat een gecompenseerde opdracht (kamerdoel plus het
+meetverschil van de thermostaat, begrensd). Elke actie gaat naar het
+logboek in de tab en naar het event `heating_optimizer_control_action`.
+Instellingen zijn gewone entiteiten (select, switch, number) die hun waarde
+herstellen na een herstart.
 
 **Geen netwerk.** Geen cloud, geen telemetrie, geen externe requests. De
 integratie heeft `iot_class: calculated`.

@@ -98,6 +98,16 @@ async def test_options_flow(hass: HomeAssistant) -> None:
     )
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"min_comfort_temperature": 19})
+    assert result["step_id"] == "presence"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"away_persons": ["person.ruud"], "away_delay_minutes": 20}
+    )
+    assert result["step_id"] == "notify"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"notify_service": "notify.mobile_app_phone", "notify_types": ["window"]}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["away_persons"] == ["person.ruud"]
+    assert entry.options["notify_service"] == "mobile_app_phone"
     assert entry.options[CONF_HEAT_SOURCE] == "heat_pump"
     assert entry.options["min_comfort_temperature"] == 19

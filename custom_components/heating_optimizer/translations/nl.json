@@ -84,6 +84,27 @@
           "known_heat_loss": "Bijvoorbeeld uit een energieadviesrapport. Wordt alleen gebruikt zolang er te weinig data is om het te meten; de gemeten waarde gaat altijd voor.",
           "show_panel": "Een overzichtspagina met alle waarden, uitleg, adviezen en grafieken (alleen lezen)."
         }
+      },
+      "presence": {
+        "title": "Afwezigheidsstand",
+        "description": "Is iedereen weg, dan gaan alle geregelde ruimtes naar hun ecotemperatuur. Laat leeg als je dit niet wilt gebruiken.",
+        "data": {
+          "away_persons": "Personen (afwezig als niemand thuis is)",
+          "away_switch": "Afwezig-schakelaar (aan = afwezig)",
+          "away_delay_minutes": "Wachttijd voordat het huis op afwezig gaat"
+        },
+        "data_description": {
+          "away_delay_minutes": "Voorkomt schakelen bij even naar de winkel."
+        }
+      },
+      "notify": {
+        "title": "Meldingen",
+        "description": "Krijg alleen een melding als er iets aandacht vraagt. Laat leeg om geen meldingen te sturen.",
+        "data": {
+          "notify_entities": "Meldingsentiteiten",
+          "notify_service": "Of een meldingsactie (bijv. mobile_app_mijn_telefoon)",
+          "notify_types": "Meld mij bij"
+        }
       }
     }
   },
@@ -119,13 +140,15 @@
             "flow_temperature_sensor": "Aanvoertemperatuur",
             "return_temperature_sensor": "Retourtemperatuur",
             "ventilation_type": "Ventilatie",
-            "ventilation_entity": "Ventilatiestand (optioneel)"
+            "ventilation_entity": "Ventilatiestand (optioneel)",
+            "schedule_entity": "Comfortschema"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
             "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
             "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk.",
-            "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling."
+            "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling.",
+            "schedule_entity": "Een Home Assistant Schema-helper: wanneer deze ruimte op comforttemperatuur moet zijn. Nodig voor automatische regeling (Instellingen → Apparaten en diensten → Helpers → Helper aanmaken → Schema)."
           }
         },
         "reconfigure": {
@@ -144,13 +167,15 @@
             "flow_temperature_sensor": "Aanvoertemperatuur",
             "return_temperature_sensor": "Retourtemperatuur",
             "ventilation_type": "Ventilatie",
-            "ventilation_entity": "Ventilatiestand (optioneel)"
+            "ventilation_entity": "Ventilatiestand (optioneel)",
+            "schedule_entity": "Comfortschema"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
             "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
             "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk.",
-            "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling."
+            "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling.",
+            "schedule_entity": "Een Home Assistant Schema-helper: wanneer deze ruimte op comforttemperatuur moet zijn. Nodig voor automatische regeling (Instellingen → Apparaten en diensten → Helpers → Helper aanmaken → Schema)."
           }
         }
       },
@@ -222,6 +247,15 @@
         "balanced_hr": "Gebalanceerd met warmteterugwinning (D, WTW)",
         "hybrid": "Mechanisch en natuurlijk (hybride)",
         "unknown": "Onbekend"
+      }
+    },
+    "notify_types": {
+      "options": {
+        "sensor": "Een sensor die vastloopt of stopt (bijv. lege batterij)",
+        "mould": "Schimmelrisico",
+        "window": "Verwarmen met een raam dat langer dan 30 minuten open staat",
+        "control": "Regeling gepauzeerd of daglimiet bereikt",
+        "weekly": "Weekoverzicht (maandagochtend)"
       }
     }
   },
@@ -316,6 +350,15 @@
       },
       "room_min_safe_temperature": {
         "name": "Laagste veilige kamertemperatuur"
+      },
+      "room_control_target": {
+        "name": "Regelaar"
+      },
+      "measured_savings_percent": {
+        "name": "Gemeten besparing"
+      },
+      "measured_savings_cost": {
+        "name": "Gemeten besparing (geld)"
       }
     },
     "binary_sensor": {
@@ -327,6 +370,50 @@
       },
       "data_problem": {
         "name": "Dataprobleem"
+      }
+    },
+    "select": {
+      "control_mode": {
+        "name": "Automatische regeling",
+        "state": {
+          "off": "Uit",
+          "shadow": "Schaduw (alleen tonen)",
+          "active": "Actief"
+        }
+      }
+    },
+    "switch": {
+      "room_control_enabled": {
+        "name": "Automatische regeling"
+      },
+      "room_compensation": {
+        "name": "Compenseren met kamersensor"
+      }
+    },
+    "number": {
+      "room_comfort_temperature": {
+        "name": "Comforttemperatuur"
+      },
+      "room_eco_temperature": {
+        "name": "Ecotemperatuur"
+      },
+      "room_allowed_drop": {
+        "name": "Toegestane daling voor terugschakelen"
+      },
+      "max_temperature": {
+        "name": "Maximumtemperatuur"
+      },
+      "min_interval": {
+        "name": "Minimale tijd tussen wijzigingen"
+      },
+      "max_changes_per_day": {
+        "name": "Maximaal aantal wijzigingen per dag"
+      },
+      "default_preheat": {
+        "name": "Standaard voorverwarmtijd"
+      },
+      "max_offset": {
+        "name": "Maximale sensorcompensatie"
       }
     }
   },

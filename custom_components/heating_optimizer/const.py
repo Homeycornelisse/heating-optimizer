@@ -30,6 +30,16 @@ CONF_SCAN_INTERVAL: Final = "scan_interval_minutes"
 CONF_SEASON_DEGREE_DAYS: Final = "season_degree_days"
 CONF_KNOWN_HEAT_LOSS: Final = "known_heat_loss"
 CONF_SHOW_PANEL: Final = "show_panel"
+CONF_AWAY_PERSONS: Final = "away_persons"
+CONF_AWAY_SWITCH: Final = "away_switch"
+CONF_AWAY_DELAY: Final = "away_delay_minutes"
+CONF_NOTIFY_ENTITIES: Final = "notify_entities"
+CONF_NOTIFY_SERVICE: Final = "notify_service"
+CONF_NOTIFY_TYPES: Final = "notify_types"
+NOTIFY_TYPES: Final = ("sensor", "mould", "window", "control", "weekly")
+DEFAULT_AWAY_DELAY: Final = 15
+WINDOW_ALERT_AFTER: Final = timedelta(minutes=30)
+ALERT_REPEAT: Final = timedelta(hours=24)
 
 # --- room (subentry data) ---------------------------------------------------
 CONF_AREA: Final = "area_id"
@@ -47,6 +57,7 @@ CONF_FLOW_TEMP: Final = "flow_temperature_sensor"
 CONF_RETURN_TEMP: Final = "return_temperature_sensor"
 CONF_VENTILATION_TYPE: Final = "ventilation_type"
 CONF_VENTILATION: Final = "ventilation_entity"
+CONF_SCHEDULE: Final = "schedule_entity"
 VENTILATION_TYPES: Final = (
     "none",
     "natural",
@@ -74,6 +85,7 @@ ROOM_ENTITY_KEYS: Final = (
     CONF_RETURN_TEMP,
     CONF_VENTILATION_TYPE,
     CONF_VENTILATION,
+    CONF_SCHEDULE,
 )
 
 HEAT_SOURCES: Final = (
@@ -107,6 +119,24 @@ STARTUP_DELAY: Final = timedelta(seconds=60)
 EXPORT_DIR: Final = "heating_optimizer"
 SERVICE_EXPORT: Final = "export_report"
 SERVICE_REFRESH: Final = "refresh"
+
+# --- automatic control -------------------------------------------------------
+CONTROL_MODES: Final = ("off", "shadow", "active")
+DEFAULT_COMFORT: Final = 20.0
+DEFAULT_ECO: Final = 16.0
+DEFAULT_ALLOWED_DROP: Final = 0.5
+DEFAULT_MAX_TEMPERATURE: Final = 22.0
+DEFAULT_MIN_INTERVAL_MIN: Final = 15
+DEFAULT_MAX_CHANGES_PER_DAY: Final = 40
+DEFAULT_PREHEAT_MIN: Final = 60
+DEFAULT_MAX_OFFSET: Final = 3.0
+#: Re-send a compensated command only when it drifted at least this much
+#: (unless the room decision itself changed) - keeps cloud API use low.
+COMPENSATION_DEADBAND: Final = 1.0
+#: A room sensor that did not change for this long is treated as stale.
+ROOM_SENSOR_STALE: Final = timedelta(hours=6)
+CONTROL_TICK: Final = timedelta(minutes=1)
+EVENT_CONTROL_ACTION: Final = "heating_optimizer_control_action"
 
 PANEL_URL: Final = "heating-optimizer"
 PANEL_COMPONENT: Final = "heating-optimizer-panel"

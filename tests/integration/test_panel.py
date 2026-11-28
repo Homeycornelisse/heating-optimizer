@@ -38,6 +38,8 @@ async def test_panel_and_websocket(hass: HomeAssistant, hass_ws_client, freezer)
     assert room["sources"]["climate"] == "climate.bedroom"
     assert room["profile"]["values"]["cooling_rate"]["value"] is not None
     assert isinstance(entry_data["recommendations"], list)
+    assert entry_data["control"]["mode"] == "off"
+    assert entry_data["control"]["entities"]["mode"].startswith("select.")
     if __import__("os").environ.get("WRITE_PANEL_PAYLOAD"):
         OUT.write_text(json.dumps(msg["result"], indent=1))
 

@@ -7,6 +7,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_AREA, DOMAIN, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
@@ -16,6 +17,89 @@ from .recommendation_texts import localize
 @callback
 def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_result)
+    websocket_api.async_register_command(hass, ws_resume)
+
+
+def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
+    control = entry.runtime_data.control
+    if control is None:
+        return None
+    reg = er.async_get(hass)
+
+    def eid(suffix: str) -> str | None:
+        return reg.async_get_entity_id(_platform(suffix), DOMAIN, f"{entry.entry_id}_{suffix}")
+
+    st = control.state
+    rooms: dict[str, Any] = {}
+    for room_id, rc in control.rooms.items():
+        room = st.room(room_id)
+        sched = hass.states.get(rc.schedule) if rc.schedule else None
+        rooms[room_id] = {
+            "enabled": room.enabled,
+            "comfort": room.comfort,
+            "eco": room.eco,
+            "allowed_drop": room.allowed_drop,
+            "compensate": room.compensate,
+            "room_sensor": rc.temperature,
+            "schedule": rc.schedule,
+            "schedule_state": sched.state if sched else None,
+            "schedule_next": sched.attributes.get("next_event").isoformat()
+            if sched and hasattr(sched.attributes.get("next_event"), "isoformat")
+            else (sched.attributes.get("next_event") if sched else None),
+            "decision": room.decision.as_dict() if room.decision else None,
+            "paused_until": room.paused_until.isoformat() if room.paused_until else None,
+            "pause_reason": room.pause_reason,
+            "entities": {
+                "enabled": eid(f"{room_id}_control_enabled"),
+                "comfort": eid(f"{room_id}_comfort_temperature"),
+                "eco": eid(f"{room_id}_eco_temperature"),
+                "allowed_drop": eid(f"{room_id}_allowed_drop"),
+                "compensate": eid(f"{room_id}_compensation"),
+            },
+        }
+    return {
+        "mode": st.mode,
+        "away": control.away,
+        "activated": control.store.activated.isoformat() if control.store and control.store.activated else None,
+        "changes_today": st.changes_today,
+        "max_changes_per_day": st.max_changes_per_day,
+        "max_temperature": st.max_temperature,
+        "min_interval_min": st.min_interval_min,
+        "default_preheat_min": st.default_preheat_min,
+        "max_offset": st.max_offset,
+        "entities": {
+            "mode": eid("control_mode"),
+            "max_temperature": eid("max_temperature"),
+            "min_interval_min": eid("min_interval"),
+            "max_changes_per_day": eid("max_changes_per_day"),
+            "default_preheat_min": eid("default_preheat"),
+            "max_offset": eid("max_offset"),
+        },
+        "rooms": rooms,
+        "log": list(st.log)[:30],
+    }
+
+
+def _platform(suffix: str) -> str:
+    if suffix == "control_mode":
+        return "select"
+    if suffix.endswith(("control_enabled", "compensation")):
+        return "switch"
+    return "number"
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/resume", vol.Required("room_id"): str}
+)
+@callback
+def ws_resume(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        control = getattr(getattr(entry, "runtime_data", None), "control", None)
+        if control is not None and msg["room_id"] in control.rooms:
+            control.resume(msg["room_id"])
+            connection.send_result(msg["id"], {"resumed": True})
+            return
+    connection.send_error(msg["id"], "not_found", "Unknown room")
 
 
 def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
@@ -44,6 +128,7 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
             "known_heat_loss": home.known_heat_loss,
         },
         "result": None,
+        "control": _control_payload(hass, entry),
         "rooms": [],
         "recommendations": [],
     }

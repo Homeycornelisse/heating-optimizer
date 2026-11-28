@@ -22,6 +22,9 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_AREA,
+    CONF_AWAY_DELAY,
+    CONF_AWAY_PERSONS,
+    CONF_AWAY_SWITCH,
     CONF_CLIMATE,
     CONF_CONSTRUCTION_YEAR,
     CONF_EFFICIENCY,
@@ -42,11 +45,15 @@ from .const import (
     CONF_KNOWN_HEAT_LOSS,
     CONF_MAX_OVERSHOOT,
     CONF_MIN_COMFORT,
+    CONF_NOTIFY_ENTITIES,
+    CONF_NOTIFY_SERVICE,
+    CONF_NOTIFY_TYPES,
     CONF_OUTDOOR_TEMPERATURE,
     CONF_POWER,
     CONF_PRESENCE,
     CONF_RETURN_TEMP,
     CONF_SCAN_INTERVAL,
+    CONF_SCHEDULE,
     CONF_SEASON_DEGREE_DAYS,
     CONF_SHOW_PANEL,
     CONF_TARGET,
@@ -55,6 +62,7 @@ from .const import (
     CONF_VENTILATION,
     CONF_VENTILATION_TYPE,
     CONF_WINDOWS,
+    DEFAULT_AWAY_DELAY,
     DEFAULT_MAX_OVERSHOOT,
     DEFAULT_MIN_COMFORT,
     DEFAULT_SCAN_INTERVAL_MIN,
@@ -64,6 +72,7 @@ from .const import (
     HEATING_SYSTEMS,
     HOUSE_TYPES,
     INSULATION_LEVELS,
+    NOTIFY_TYPES,
     ROOM_ENTITY_KEYS,
     SUBENTRY_ROOM,
     VENTILATION_TYPES,
@@ -128,9 +137,31 @@ ANALYSIS_SCHEMA = vol.Schema(
     }
 )
 
+PRESENCE_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_AWAY_PERSONS): _ent(["person", "device_tracker", "group"], multiple=True),
+        vol.Optional(CONF_AWAY_SWITCH): _ent(["input_boolean", "binary_sensor", "switch"]),
+        vol.Optional(CONF_AWAY_DELAY, default=DEFAULT_AWAY_DELAY): _num(0, 240, 5, "min"),
+    }
+)
+
+NOTIFY_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_NOTIFY_ENTITIES): _ent("notify", multiple=True),
+        vol.Optional(CONF_NOTIFY_SERVICE): selector.TextSelector(),
+        vol.Optional(CONF_NOTIFY_TYPES, default=list(NOTIFY_TYPES)): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(NOTIFY_TYPES), multiple=True, translation_key="notify_types",
+                mode=selector.SelectSelectorMode.LIST,
+            )
+        ),
+    }
+)
+
 ROOM_ENTITIES_SCHEMA = vol.Schema(
     {
         vol.Optional(CONF_CLIMATE): _ent("climate"),
+        vol.Optional(CONF_SCHEDULE): _ent("schedule"),
         vol.Optional(CONF_TEMPERATURE): _ent("sensor", "temperature"),
         vol.Optional(CONF_TARGET): _ent(["number", "input_number", "sensor"]),
         vol.Optional(CONF_HEAT_DEMAND): _ent(["sensor", "binary_sensor"]),
@@ -264,10 +295,37 @@ class HeatingOptimizerOptionsFlow(OptionsFlow):
     async def async_step_analysis(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             self._data.update(_clean(user_input))
-            return self.async_create_entry(data=self._data)
+            return await self.async_step_presence()
         current = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(
             step_id="analysis", data_schema=self.add_suggested_values_to_schema(ANALYSIS_SCHEMA, current)
+        )
+
+
+    async def async_step_presence(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            for key in PRESENCE_SCHEMA.schema:
+                self._data.pop(str(key), None)
+            self._data.update(_clean(user_input))
+            return await self.async_step_notify()
+        current = {**self.config_entry.data, **self.config_entry.options}
+        return self.async_show_form(
+            step_id="presence", data_schema=self.add_suggested_values_to_schema(PRESENCE_SCHEMA, current)
+        )
+
+    async def async_step_notify(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            for key in NOTIFY_SCHEMA.schema:
+                self._data.pop(str(key), None)
+            data = _clean(user_input)
+            if CONF_NOTIFY_SERVICE in data:
+                data[CONF_NOTIFY_SERVICE] = data[CONF_NOTIFY_SERVICE].strip().removeprefix("notify.")
+            data.setdefault(CONF_NOTIFY_TYPES, [])
+            self._data.update(data)
+            return self.async_create_entry(data=self._data)
+        current = {**self.config_entry.data, **self.config_entry.options}
+        return self.async_show_form(
+            step_id="notify", data_schema=self.add_suggested_values_to_schema(NOTIFY_SCHEMA, current)
         )
 
 

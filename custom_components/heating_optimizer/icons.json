@@ -90,6 +90,15 @@
       },
       "room_min_safe_temperature": {
         "default": "mdi:thermometer-alert"
+      },
+      "room_control_target": {
+        "default": "mdi:thermostat-auto"
+      },
+      "measured_savings_percent": {
+        "default": "mdi:chart-line-variant"
+      },
+      "measured_savings_cost": {
+        "default": "mdi:piggy-bank"
       }
     },
     "binary_sensor": {
@@ -107,6 +116,50 @@
       },
       "data_problem": {
         "default": "mdi:database-alert-outline"
+      }
+    },
+    "select": {
+      "control_mode": {
+        "default": "mdi:robot-off",
+        "state": {
+          "off": "mdi:robot-off",
+          "shadow": "mdi:eye-outline",
+          "active": "mdi:robot"
+        }
+      }
+    },
+    "switch": {
+      "room_control_enabled": {
+        "default": "mdi:thermostat-auto"
+      },
+      "room_compensation": {
+        "default": "mdi:thermometer-check"
+      }
+    },
+    "number": {
+      "room_comfort_temperature": {
+        "default": "mdi:sofa"
+      },
+      "room_eco_temperature": {
+        "default": "mdi:leaf"
+      },
+      "room_allowed_drop": {
+        "default": "mdi:thermometer-minus"
+      },
+      "max_temperature": {
+        "default": "mdi:thermometer-high"
+      },
+      "min_interval": {
+        "default": "mdi:timer-sand"
+      },
+      "max_changes_per_day": {
+        "default": "mdi:counter"
+      },
+      "default_preheat": {
+        "default": "mdi:timer-play-outline"
+      },
+      "max_offset": {
+        "default": "mdi:plus-minus-variant"
       }
     }
   },

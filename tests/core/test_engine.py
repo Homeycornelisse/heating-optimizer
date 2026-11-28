@@ -132,3 +132,14 @@ def test_user_provided_heat_loss_is_used_only_when_not_measured():
     assert result.house_heat_loss.provenance == Provenance.CONFIGURED
     # 180 W/K * 24 / 1000 * 2900 K·d * (1.25 / (9.769 * 0.9)) EUR/kWh
     assert result.season_cost.value == pytest.approx(180 * 24 / 1000 * 2900 * 1.25 / (9.769 * 0.9), abs=2)
+
+
+def test_measured_savings_wired_into_home_result():
+    data = build_home()
+    result = analyze_home(data)
+    assert result.measured_savings_percent.value is None
+    assert "not been switched" in result.measured_savings_percent.note
+    data.control_activated = data.now.date()
+    result = analyze_home(data)
+    assert result.measured_savings_percent.value is None  # only 3 days of synthetic data
+    assert "≥10" in result.measured_savings_percent.note

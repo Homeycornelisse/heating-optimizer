@@ -244,7 +244,54 @@ buitentemperatuur (koude nacht): de oppervlaktetemperatuur moet minstens
 Komt dit boven 21 °C, dan is de lucht te vochtig om met stoken op te lossen
 en adviseert Heating Optimizer de vochtigheid te verlagen.
 
-## 8. Adviezen (`recommendations/rules.py`)
+## 8. Automatische regeling
+
+Per ruimte, elke minuut en bij een wijziging van schema, raam of thermostaat:
+
+    ondergrens = max(eco, laagste veilige temperatuur)   (die laatste alleen als ≤ 21 °C)
+    comfort    = tussen ondergrens en maximum
+
+1. Thermostaat onbereikbaar of schema onbekend → niets doen.
+2. Raam open → ondergrens.
+3. In een comfortblok → comfort, behalve in de laatste *uitlooptijd*:
+   `uitlooptijd = toegestane daling / afkoelsnelheid` (alleen bij
+   betrouwbaarheid middel of hoog, maximaal 2 uur) → ondergrens.
+4. Buiten een comfortblok → ondergrens, behalve in de *voorverwarmtijd*
+   vóór het volgende blok:
+   `voorverwarmtijd = (comfort − huidige temperatuur) × hersteltijd per graad × marge`
+   met marge 1,1 (hoog), 1,25 (middel) of 1,5 (laag), maximaal 6 uur. Zonder
+   geleerde hersteltijd geldt de ingestelde standaard voorverwarmtijd.
+
+Elk setpoint wordt afgerond op de stapgrootte van de thermostaat.
+
+**Compensatie met kamersensor.** Met een losse kamersensor is de beslissing
+hierboven een *kamerdoel*. Naar de thermostaat gaat:
+
+    opdracht = kamerdoel + begrensd(meting thermostaat − meting kamer, ±max)
+
+binnen de eigen grenzen van de thermostaat (`min_temp`, `max_temp`).
+Voorbeeld: kamerdoel 18 °C, kamer 16,5 °C, radiatorknop 19 °C → opdracht
+20,5 °C. Met de verwarming uit en een knop die de koude raamlucht meet
+(16,1 tegen 19,2 °C) wordt het eco-doel 16 °C juist 13 °C. Geen compensatie
+bij open raam, zonder meting, of als de kamersensor ≥ 6 uur niet veranderde.
+Een nieuwe opdracht alleen als die ≥ 1 °C afwijkt van wat de thermostaat al
+heeft, of als het kamerdoel of de reden verandert.
+
+## 9. Gemeten besparing
+
+Basis: alle volledige dagen vóór de dag waarop de regeling voor het eerst
+op Actief ging, met meer dan 2 graaddagen. Per dag:
+
+    gas_d = a + b · graaddagen_d      (graaddagen = Σ max(0, 18 − T_buiten,uur) / 24)
+
+Voor elke dag daarna voorspelt de basis het verbruik bij dat weer.
+Besparing = Σ voorspeld − Σ werkelijk; percentage ten opzichte van
+voorspeld. Band: ±1,96 × standaardafwijking van de residuen × √dagen.
+Voorwaarden: ≥ 10 basisdagen, ≥ 7 dagen met regeling, R² ≥ 0,5.
+Betrouwbaarheid "middel" bij ≥ 20 basisdagen, ≥ 14 dagen erna en R² ≥ 0,7,
+anders "laag". Andere veranderingen in huis tellen mee in het resultaat.
+
+## 10. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |
 |---|---|---|

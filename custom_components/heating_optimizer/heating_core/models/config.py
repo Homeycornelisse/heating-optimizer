@@ -74,6 +74,8 @@ class RoomConfig:
     ventilation_type: str | None = None
     #: Entity showing the ventilation level (fan, select, number, sensor...).
     ventilation: str | None = None
+    #: Home Assistant schedule entity with this room's comfort periods.
+    schedule: str | None = None
 
 
 @dataclass(slots=True)

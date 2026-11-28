@@ -44,6 +44,8 @@ class HomeData:
     comfort: ComfortLimits = field(default_factory=ComfortLimits)
     season_degree_days: float = 2900.0
     issues: list[DataIssue] = field(default_factory=list)
+    #: Local date on which automatic control was first switched to active.
+    control_activated: date | None = None
 
 
 @dataclass(slots=True)
@@ -64,6 +66,9 @@ class HomeResult:
     data_quality: float | None
     issues: list[DataIssue]
     any_heat_demand: bool | None = None
+    measured_savings_percent: Value = field(default_factory=lambda: Value.unknown("%", "Not calculated"))
+    measured_savings_gas: Value = field(default_factory=lambda: Value.unknown("m³", "Not calculated"))
+    measured_savings_cost: Value = field(default_factory=lambda: Value.unknown("EUR", "Not calculated"))
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -83,6 +88,9 @@ class HomeResult:
                     "house_heat_loss",
                     "season_cost",
                     "savings_potential",
+                    "measured_savings_percent",
+                    "measured_savings_gas",
+                    "measured_savings_cost",
                 )
             },
             "issues": [i.as_dict() for i in self.issues],
@@ -318,7 +326,12 @@ def analyze_home(data: HomeData) -> HomeResult:
             for ts in demand_series
         )
 
+    sav_pct, sav_gas, sav_cost = _measured_savings(data, gas_price_now)
+
     return HomeResult(
+        measured_savings_percent=sav_pct,
+        measured_savings_gas=sav_gas,
+        measured_savings_cost=sav_cost,
         generated_at=data.now,
         rooms=profiles,
         recommendations=recs,
@@ -336,6 +349,49 @@ def analyze_home(data: HomeData) -> HomeResult:
         issues=issues,
         any_heat_demand=any_demand,
     )
+
+
+def daily_gas_and_degree_days(data: HomeData) -> list[tuple[date, float, float]]:
+    """(local day, gas m³, heating degree days) for complete past days."""
+    from .analytics.savings import degree_days
+
+    gas_by_day: dict[date, list[float]] = {}
+    for t, v in data.gas_hourly:
+        gas_by_day.setdefault(t.astimezone(data.tz).date(), []).append(v)
+    out_by_day: dict[date, list[float]] = {}
+    if data.outdoor_hourly is not None:
+        for t, v in data.outdoor_hourly.numeric():
+            out_by_day.setdefault(t.astimezone(data.tz).date(), []).append(v)
+    today = data.now.astimezone(data.tz).date()
+    rows = []
+    for day, gas in sorted(gas_by_day.items()):
+        outs = out_by_day.get(day, [])
+        if day >= today or len(gas) < 23 or len(outs) < 20:
+            continue
+        rows.append((day, sum(gas), degree_days(outs)))
+    return rows
+
+
+def _measured_savings(data: HomeData, gas_price: float | None) -> tuple[Value, Value, Value]:
+    from .analytics.savings import measured_savings
+
+    if data.control_activated is None:
+        note = "Automatic control has not been switched to active yet"
+        return Value.unknown("%", note), Value.unknown("m³", note), Value.unknown("EUR", note)
+    if not data.gas_hourly or data.outdoor_hourly is None:
+        note = "Needs gas meter statistics and an outdoor sensor"
+        return Value.unknown("%", note), Value.unknown("m³", note), Value.unknown("EUR", note)
+    res = measured_savings(daily_gas_and_degree_days(data), data.control_activated)
+    cost = Value.unknown("EUR", res.gas.note or "Missing price")
+    if res.gas.value is not None and gas_price is not None:
+        g = res.gas
+        cost = Value(
+            round(g.value * gas_price, 2), "EUR", g.provenance, g.confidence,
+            low=round(g.low * gas_price, 2) if g.low is not None else None,
+            high=round(g.high * gas_price, 2) if g.high is not None else None,
+            samples=g.samples, note=g.note,
+        )
+    return res.percent, res.gas, cost
 
 
 def _dynamic_cost(

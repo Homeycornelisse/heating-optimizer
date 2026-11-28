@@ -1,7 +1,8 @@
-"""Heating Optimizer - local, read-only heating analysis for Home Assistant.
+"""Heating Optimizer - local heating analysis and optional control for Home Assistant.
 
-Version 1 only reads data and gives advice. It never changes thermostats,
-boilers or any other device.
+By default it only reads data and gives advice. The opt-in automatic control
+(select "Automatic control", default off) can set room thermostat setpoints;
+it never changes boiler or safety settings.
 """
 
 from __future__ import annotations
@@ -48,7 +49,13 @@ from .heating_core.report import to_csv, to_json
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.NUMBER,
+]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 EXPORT_SCHEMA = vol.Schema(
@@ -137,8 +144,68 @@ def _write_files(folder: str, files: dict[str, str]) -> list[str]:
 async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> bool:
     home = build_home_config(entry)
     coordinator = HeatingOptimizerCoordinator(hass, entry, home)
-    entry.runtime_data = RuntimeData(coordinator=coordinator, home=home)
+    from datetime import timedelta
+
+    from .const import (
+        CONF_AWAY_DELAY,
+        CONF_AWAY_PERSONS,
+        CONF_AWAY_SWITCH,
+        CONF_NOTIFY_ENTITIES,
+        CONF_NOTIFY_SERVICE,
+        CONF_NOTIFY_TYPES,
+        DEFAULT_AWAY_DELAY,
+        NOTIFY_TYPES,
+    )
+    from .control import ControlManager, ControlState
+    from .notifier import Notifier
+    from .storage import HeatingStore
+
+    settings = entry_settings(entry)
+    store = HeatingStore(hass, entry.entry_id)
+    await store.async_load()
+    coordinator.store = store
+    notifier = Notifier(
+        hass,
+        store,
+        entities=settings.get(CONF_NOTIFY_ENTITIES),
+        service=settings.get(CONF_NOTIFY_SERVICE),
+        types=settings.get(CONF_NOTIFY_TYPES, list(NOTIFY_TYPES)),
+    )
+    control = ControlManager(
+        hass,
+        entry,
+        home.rooms,
+        ControlState(),
+        away_persons=settings.get(CONF_AWAY_PERSONS),
+        away_switch=settings.get(CONF_AWAY_SWITCH),
+        away_delay=timedelta(minutes=float(settings.get(CONF_AWAY_DELAY, DEFAULT_AWAY_DELAY))),
+        store=store,
+        notifier=notifier,
+    )
+    entry.runtime_data = RuntimeData(coordinator=coordinator, home=home, control=control)
+    entry.runtime_data.notifier = notifier
+    entry.runtime_data.store = store
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Entities have restored mode/settings by now; start the control loop.
+    control.async_start()
+    entry.async_on_unload(control.async_stop)
+
+    @callback
+    def _after_analysis() -> None:
+        hass.async_create_task(notifier.async_check_result(coordinator.data), eager_start=True)
+
+    entry.async_on_unload(coordinator.async_add_listener(_after_analysis))
+
+    async def _weekly() -> None:
+        gas = await _gas_last_week(hass, home.gas_meter)
+        body = notifier.weekly_body(
+            coordinator.data, gas, home.gas_price,
+            coordinator.data.measured_savings_percent if coordinator.data else None,
+        )
+        await notifier.async_alert("weekly", f"weekly:{dt_util.now().date().isoformat()}", {"body": body})
+
+    notifier.async_start(_weekly)
+    entry.async_on_unload(notifier.async_stop)
     _assign_room_areas(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
 
@@ -167,6 +234,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
 
     entry.async_on_unload(async_at_started(hass, _schedule_first))
     return True
+
+
+async def _gas_last_week(hass: HomeAssistant, gas_meter: str | None) -> float | None:
+    if not gas_meter:
+        return None
+    from datetime import timedelta
+
+    from homeassistant.components.recorder import get_instance, statistics
+
+    end = dt_util.utcnow()
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics.statistics_during_period,
+        hass, end - timedelta(days=7), end, {gas_meter}, "hour", {"volume": "m³"}, {"change"},
+    )
+    values = [r.get("change") for r in rows.get(gas_meter, []) if r.get("change") is not None]
+    return round(sum(v for v in values if v >= 0), 2) if values else None
 
 
 @callback

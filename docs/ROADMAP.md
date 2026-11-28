@@ -51,8 +51,10 @@ pendeldetectie, scenario's, aparte vensters 7/14/30/90 dagen per sensor.
 
 ## Fase 4: Uitbreidingen
 
-- Optionele automatische optimalisatie met expliciete toestemming,
-  comfortgrenzen en een duidelijke uitknop.
+- ✅ Optionele automatische regeling met expliciete toestemming,
+  comfortgrenzen en een duidelijke uitknop (versie 0.5.0).
+- Uitbreiding regeling: aanwezigheid, dynamische tarieven, airco versus
+  ketel, regeling op basis van weersverwachting.
 - Homey-app (adaptercontract in `ARCHITECTURE.md`).
 - Aanvullende warmtebronnen (stadsverwarming met warmtemeter, pelletkachel).
 

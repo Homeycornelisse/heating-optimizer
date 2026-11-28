@@ -1,0 +1,213 @@
+"""Room setpoint decision.
+
+The controller decides one thing per room: which setpoint the thermostat
+should have *now*. It never touches boiler or safety settings.
+
+Rules (in order):
+
+1. Without a usable schedule or thermostat: do nothing.
+2. Window open: the lower limit ("floor") so no heat is wasted.
+2b. Everybody away: the floor too (away mode).
+3. Inside a comfort block: comfort temperature, but switch back to the floor
+   early ("coasting") when the room can drift through the rest of the block
+   losing at most ``allowed_drop`` degrees.
+4. Outside a comfort block: the floor, but start heating early ("preheat") so
+   the room reaches comfort temperature when the block starts.
+
+The floor is the highest of the eco temperature and the lowest safe
+temperature against mould. Every setpoint is clamped to [floor, max] and
+rounded to the thermostat's step.
+
+External-sensor compensation: many thermostats measure next to the radiator
+or behind a curtain. The *room* target above is based on a separate room
+sensor; the *command* sent to the thermostat adds the measurement error of
+the thermostat's own sensor:
+
+    command = room target + (thermostat reading − room reading)
+
+so the thermostat closes its valve when the room, not the radiator, reaches
+the target. The correction is limited to ±``max_offset``, the command stays
+within the thermostat's own limits, and compensation is skipped when the room
+sensor looks stale or a window is open.
+
+Learned values are only used when they are known; otherwise configured
+defaults apply and the decision says so (``learned`` = False).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+#: Extra margin on learned preheat times, by confidence.
+SAFETY = {"high": 1.1, "medium": 1.25, "low": 1.5}
+MAX_PREHEAT = timedelta(hours=6)
+MAX_COAST = timedelta(hours=2)
+
+
+@dataclass(slots=True)
+class ControlInput:
+    now: datetime
+    schedule_on: bool | None  # None = schedule unavailable
+    next_change: datetime | None  # schedule attribute next_event
+    current_temperature: float | None
+    current_setpoint: float | None
+    comfort: float
+    eco: float
+    max_temperature: float = 22.0
+    safe_floor: float | None = None  # lowest safe temperature (mould)
+    window_open: bool = False
+    away: bool = False
+    recovery_min_per_degree: float | None = None
+    recovery_confidence: str | None = None
+    cooling_rate: float | None = None  # °C/h, positive
+    cooling_confidence: str | None = None
+    allowed_drop: float = 0.5
+    default_preheat: timedelta = timedelta(minutes=60)
+    step: float = 0.5
+    thermostat_available: bool = True
+    # --- external-sensor compensation ---
+    compensate: bool = False
+    thermostat_temperature: float | None = None  # thermostat's own reading
+    room_sensor_ok: bool = True  # False when the room sensor looks stale/frozen
+    max_offset: float = 3.0
+    thermostat_min: float = 5.0
+    thermostat_max: float = 25.0
+
+
+@dataclass(slots=True)
+class Decision:
+    setpoint: float | None  # room target; None = leave the thermostat alone
+    reason: str
+    floor: float | None = None
+    preheat_minutes: float | None = None
+    coast_minutes: float | None = None
+    learned: bool = False
+    details: dict[str, Any] = field(default_factory=dict)
+    #: Value to send to the thermostat (= setpoint unless compensated).
+    command: float | None = None
+    offset: float | None = None
+    compensation: str | None = None  # applied / off / no_reading / stale / window / clamped
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "setpoint": self.setpoint,
+            "command": self.command,
+            "offset": None if self.offset is None else round(self.offset, 2),
+            "compensation": self.compensation,
+            "reason": self.reason,
+            "floor": self.floor,
+            "preheat_minutes": None if self.preheat_minutes is None else round(self.preheat_minutes),
+            "coast_minutes": None if self.coast_minutes is None else round(self.coast_minutes),
+            "learned": self.learned,
+            "details": self.details,
+        }
+
+
+def _round_step(value: float, step: float) -> float:
+    step = step if step and step > 0 else 0.5
+    return round(round(value / step) * step, 2)
+
+
+def preheat_minutes(inp: ControlInput) -> tuple[float, bool]:
+    """Minutes needed to reach comfort from the current temperature."""
+    if inp.current_temperature is None:
+        return inp.default_preheat.total_seconds() / 60.0, False
+    lift = inp.comfort - inp.current_temperature
+    if lift <= 0:
+        return 0.0, inp.recovery_min_per_degree is not None
+    if inp.recovery_min_per_degree and inp.recovery_confidence in SAFETY:
+        minutes = lift * inp.recovery_min_per_degree * SAFETY[inp.recovery_confidence]
+        return min(minutes, MAX_PREHEAT.total_seconds() / 60.0), True
+    return inp.default_preheat.total_seconds() / 60.0, False
+
+
+def coast_minutes(inp: ControlInput) -> float | None:
+    """Minutes the room can drift before losing ``allowed_drop`` degrees."""
+    if (
+        inp.cooling_rate is None
+        or inp.cooling_rate <= 0.05
+        or inp.cooling_confidence not in ("high", "medium")
+        or inp.allowed_drop <= 0
+    ):
+        return None
+    minutes = inp.allowed_drop / inp.cooling_rate * 60.0
+    return min(minutes, MAX_COAST.total_seconds() / 60.0)
+
+
+def decide(inp: ControlInput) -> Decision:
+    return compensate(inp, _decide_room(inp))
+
+
+def compensate(inp: ControlInput, d: Decision) -> Decision:
+    """Translate the room target into the command for the thermostat."""
+    if d.setpoint is None:
+        return d
+    d.command = d.setpoint
+    if not inp.compensate:
+        d.compensation = "off"
+        return d
+    if inp.thermostat_temperature is None or inp.current_temperature is None:
+        d.compensation = "no_reading"
+        return d
+    if not inp.room_sensor_ok:
+        d.compensation = "stale"
+        return d
+    if d.reason == "window_open":
+        d.compensation = "window"
+        return d
+    raw = inp.thermostat_temperature - inp.current_temperature
+    offset = max(-inp.max_offset, min(inp.max_offset, raw))
+    command = d.setpoint + offset
+    command = max(inp.thermostat_min, min(inp.thermostat_max, command))
+    d.offset = offset
+    d.command = _round_step(command, inp.step)
+    d.compensation = "clamped" if abs(raw) > inp.max_offset else "applied"
+    return d
+
+
+def _decide_room(inp: ControlInput) -> Decision:
+    if not inp.thermostat_available:
+        return Decision(None, "thermostat_unavailable")
+    if inp.schedule_on is None:
+        return Decision(None, "no_schedule")
+
+    floor = max(inp.eco, inp.safe_floor) if inp.safe_floor is not None else inp.eco
+    floor = min(floor, inp.max_temperature)
+    comfort = min(max(inp.comfort, floor), inp.max_temperature)
+
+    def make(target: float, reason: str, **kw: Any) -> Decision:
+        value = _round_step(min(max(target, floor), inp.max_temperature), inp.step)
+        return Decision(value, reason, floor=_round_step(floor, inp.step), **kw)
+
+    if inp.window_open:
+        return make(floor, "window_open")
+    if inp.away:
+        return make(floor, "away")
+
+    if inp.schedule_on:
+        coast = coast_minutes(inp)
+        if coast is not None and inp.next_change is not None:
+            remaining = (inp.next_change - inp.now).total_seconds() / 60.0
+            if 0 <= remaining <= coast:
+                return make(floor, "coast", coast_minutes=coast, learned=True,
+                            details={"minutes_left": round(remaining)})
+        return make(comfort, "comfort", coast_minutes=coast, learned=coast is not None)
+
+    minutes, learned = preheat_minutes(replace_comfort(inp, comfort))
+    if inp.next_change is not None:
+        until = (inp.next_change - inp.now).total_seconds() / 60.0
+        if 0 <= until <= minutes:
+            return make(comfort, "preheat", preheat_minutes=minutes, learned=learned,
+                        details={"minutes_to_comfort": round(until)})
+    return make(floor, "eco", preheat_minutes=minutes, learned=learned)
+
+
+def replace_comfort(inp: ControlInput, comfort: float) -> ControlInput:
+    if math.isclose(inp.comfort, comfort):
+        return inp
+    from dataclasses import replace
+
+    return replace(inp, comfort=comfort)
