@@ -58,7 +58,9 @@ de naam van het gebied voor zetten.
    diensten → Helpers → Helper aanmaken → Schema. Teken de blokken waarin
    de ruimte warm moet zijn (bijvoorbeeld slaapkamer 21:30–07:00).
 2. Kies dat schema bij de ruimte: Heating Optimizer → ruimte → opnieuw
-   configureren → Comfortschema.
+   configureren → Comfortschema. Of kies twee tijd-entiteiten ("Comfort
+   vanaf" en "Comfort tot"), bijvoorbeeld bedtijd en opstaantijd van een
+   slaapcoach; dan schuift de verwarming automatisch mee.
 3. Stel in de tab **Heating Optimizer** per ruimte de comfort- en
    ecotemperatuur in.
 4. Zet de regeling op **Schaduw** om te zien wat hij zou doen, of meteen op

@@ -225,3 +225,45 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     control.state.room(sub).compensate = False
     await control.async_evaluate()
     assert control.state.room(sub).decision.compensation == "off"
+
+
+async def test_comfort_from_time_entities(hass: HomeAssistant, freezer) -> None:
+    """Bedtime/wake-up times from a sleep coach instead of a schedule (SYNTHETIC)."""
+    freezer.move_to("2026-12-01 21:00:00+00:00")  # 22:00 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
+    hass.states.async_set("input_text.slaap_bedtijd", "23:00")
+    hass.states.async_set("input_datetime.slaap_opstaan", "07:30:00", {"has_date": False, "has_time": True})
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "bedroom", "climate_entity": "climate.bedroom",
+                      "comfort_start_entity": "input_text.slaap_bedtijd",
+                      "comfort_end_entity": "input_datetime.slaap_opstaan"},
+                subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    control.set_mode("active")
+    await control.async_evaluate()
+    d = control.state.room(sub).decision
+    # 22:00, bedtime 23:00, default preheat 60 min -> start heating now
+    assert d.reason == "preheat" and calls[-1].data["temperature"] == 20.0
+
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+
+    # the sleep coach moves bedtime to 01:00: back to eco until preheat time
+    hass.states.async_set("input_text.slaap_bedtijd", "01:00")
+    control.state.room(sub).last_command_at = None
+    await hass.async_block_till_done()
+    assert control.state.room(sub).decision.reason == "eco"
+    assert calls[-1].data["temperature"] == 16.0

@@ -15,6 +15,8 @@ from .adapters.ha_recorder import async_collect
 from .const import (
     CONF_AREA,
     CONF_CLIMATE,
+    CONF_COMFORT_END,
+    CONF_COMFORT_START,
     CONF_CONSTRUCTION_YEAR,
     CONF_EFFICIENCY,
     CONF_ELECTRICITY_METER,
@@ -119,6 +121,8 @@ def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]
         ventilation_type=data.get(CONF_VENTILATION_TYPE),
         ventilation=data.get(CONF_VENTILATION),
         schedule=data.get(CONF_SCHEDULE),
+        comfort_start=data.get(CONF_COMFORT_START),
+        comfort_end=data.get(CONF_COMFORT_END),
     )
 
 

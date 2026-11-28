@@ -58,6 +58,8 @@ CONF_RETURN_TEMP: Final = "return_temperature_sensor"
 CONF_VENTILATION_TYPE: Final = "ventilation_type"
 CONF_VENTILATION: Final = "ventilation_entity"
 CONF_SCHEDULE: Final = "schedule_entity"
+CONF_COMFORT_START: Final = "comfort_start_entity"
+CONF_COMFORT_END: Final = "comfort_end_entity"
 VENTILATION_TYPES: Final = (
     "none",
     "natural",
@@ -86,6 +88,8 @@ ROOM_ENTITY_KEYS: Final = (
     CONF_VENTILATION_TYPE,
     CONF_VENTILATION,
     CONF_SCHEDULE,
+    CONF_COMFORT_START,
+    CONF_COMFORT_END,
 )
 
 HEAT_SOURCES: Final = (

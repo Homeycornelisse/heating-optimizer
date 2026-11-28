@@ -141,14 +141,18 @@
             "return_temperature_sensor": "Retourtemperatuur",
             "ventilation_type": "Ventilatie",
             "ventilation_entity": "Ventilatiestand (optioneel)",
-            "schedule_entity": "Comfortschema"
+            "schedule_entity": "Comfortschema",
+            "comfort_start_entity": "Comfort vanaf (tijd-entiteit)",
+            "comfort_end_entity": "Comfort tot (tijd-entiteit)"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
             "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
             "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk.",
             "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling.",
-            "schedule_entity": "Een Home Assistant Schema-helper: wanneer deze ruimte op comforttemperatuur moet zijn. Nodig voor automatische regeling (Instellingen → Apparaten en diensten → Helpers → Helper aanmaken → Schema)."
+            "schedule_entity": "Een Home Assistant Schema-helper: wanneer deze ruimte op comforttemperatuur moet zijn. Nodig voor automatische regeling (Instellingen → Apparaten en diensten → Helpers → Helper aanmaken → Schema).",
+            "comfort_start_entity": "In plaats van een schema: een entiteit met een tijd, bijvoorbeeld je bedtijd uit een slaapcoach (input_datetime of tekst zoals 01:00). Vanaf dit moment is de ruimte warm.",
+            "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan."
           }
         },
         "reconfigure": {
@@ -168,14 +172,18 @@
             "return_temperature_sensor": "Retourtemperatuur",
             "ventilation_type": "Ventilatie",
             "ventilation_entity": "Ventilatiestand (optioneel)",
-            "schedule_entity": "Comfortschema"
+            "schedule_entity": "Comfortschema",
+            "comfort_start_entity": "Comfort vanaf (tijd-entiteit)",
+            "comfort_end_entity": "Comfort tot (tijd-entiteit)"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
             "heat_demand_entity": "Bijvoorbeeld een verwarmingspercentage. Wordt alleen gebruikt als 'warmtevraag ja/nee', nooit als vermogen.",
             "power_sensor": "Alleen voor elektrische verwarming in deze ruimte. Maakt een warmteverliesschatting in W/K mogelijk.",
             "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling.",
-            "schedule_entity": "Een Home Assistant Schema-helper: wanneer deze ruimte op comforttemperatuur moet zijn. Nodig voor automatische regeling (Instellingen → Apparaten en diensten → Helpers → Helper aanmaken → Schema)."
+            "schedule_entity": "Een Home Assistant Schema-helper: wanneer deze ruimte op comforttemperatuur moet zijn. Nodig voor automatische regeling (Instellingen → Apparaten en diensten → Helpers → Helper aanmaken → Schema).",
+            "comfort_start_entity": "In plaats van een schema: een entiteit met een tijd, bijvoorbeeld je bedtijd uit een slaapcoach (input_datetime of tekst zoals 01:00). Vanaf dit moment is de ruimte warm.",
+            "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan."
           }
         }
       },

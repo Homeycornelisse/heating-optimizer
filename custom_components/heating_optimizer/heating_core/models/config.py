@@ -76,6 +76,10 @@ class RoomConfig:
     ventilation: str | None = None
     #: Home Assistant schedule entity with this room's comfort periods.
     schedule: str | None = None
+    #: Alternative to a schedule: entities holding a time of day (e.g. bedtime
+    #: and wake-up time from a sleep coach). Comfort from start until end.
+    comfort_start: str | None = None
+    comfort_end: str | None = None
 
 
 @dataclass(slots=True)

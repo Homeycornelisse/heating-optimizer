@@ -2,6 +2,18 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.7.1] - 2026-11-28
+
+### Toegevoegd
+- Comforttijden uit **tijd-entiteiten** in plaats van een schema: per ruimte
+  "Comfort vanaf" en "Comfort tot" (input_datetime, tekst zoals `01:00`, of
+  een tijdstempel-sensor). Handig voor een slaapcoach die je bedtijd
+  verschuift: de verwarming schuift mee, inclusief voorverwarmen. Tijden
+  mogen over middernacht gaan.
+
+### Opgelost
+- Instelvakjes in de tab staan netjes uitgelijnd.
+
 ## [0.7.0] - 2026-11-28
 
 ### Toegevoegd

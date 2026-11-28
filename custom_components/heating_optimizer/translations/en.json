@@ -141,14 +141,18 @@
             "return_temperature_sensor": "Return temperature",
             "ventilation_type": "Ventilation",
             "ventilation_entity": "Ventilation level (optional)",
-            "schedule_entity": "Comfort schedule"
+            "schedule_entity": "Comfort schedule",
+            "comfort_start_entity": "Comfort from (time entity)",
+            "comfort_end_entity": "Comfort until (time entity)"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
             "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
             "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K.",
             "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling.",
-            "schedule_entity": "A Home Assistant Schedule helper: when this room should be at comfort temperature. Needed for automatic control (Settings → Devices & services → Helpers → Create helper → Schedule)."
+            "schedule_entity": "A Home Assistant Schedule helper: when this room should be at comfort temperature. Needed for automatic control (Settings → Devices & services → Helpers → Create helper → Schedule).",
+            "comfort_start_entity": "Instead of a schedule: an entity holding a time, e.g. your bedtime from a sleep coach (input_datetime or a text like 01:00). The room is warm from this time.",
+            "comfort_end_entity": "For example your wake-up time. Times may cross midnight."
           }
         },
         "reconfigure": {
@@ -168,14 +172,18 @@
             "return_temperature_sensor": "Return temperature",
             "ventilation_type": "Ventilation",
             "ventilation_entity": "Ventilation level (optional)",
-            "schedule_entity": "Comfort schedule"
+            "schedule_entity": "Comfort schedule",
+            "comfort_start_entity": "Comfort from (time entity)",
+            "comfort_end_entity": "Comfort until (time entity)"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
             "heat_demand_entity": "For example a heating percentage. It is only used as 'heat requested yes/no', never as power.",
             "power_sensor": "Only for electric heating in this room. Enables a heat-loss estimate in W/K.",
             "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling.",
-            "schedule_entity": "A Home Assistant Schedule helper: when this room should be at comfort temperature. Needed for automatic control (Settings → Devices & services → Helpers → Create helper → Schedule)."
+            "schedule_entity": "A Home Assistant Schedule helper: when this room should be at comfort temperature. Needed for automatic control (Settings → Devices & services → Helpers → Create helper → Schedule).",
+            "comfort_start_entity": "Instead of a schedule: an entity holding a time, e.g. your bedtime from a sleep coach (input_datetime or a text like 01:00). The room is warm from this time.",
+            "comfort_end_entity": "For example your wake-up time. Times may cross midnight."
           }
         }
       },

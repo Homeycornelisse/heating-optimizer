@@ -33,7 +33,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
     rooms: dict[str, Any] = {}
     for room_id, rc in control.rooms.items():
         room = st.room(room_id)
-        sched = hass.states.get(rc.schedule) if rc.schedule else None
+        on, nxt, source = control.comfort_state(rc)
         rooms[room_id] = {
             "enabled": room.enabled,
             "comfort": room.comfort,
@@ -41,11 +41,16 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "allowed_drop": room.allowed_drop,
             "compensate": room.compensate,
             "room_sensor": rc.temperature,
-            "schedule": rc.schedule,
-            "schedule_state": sched.state if sched else None,
-            "schedule_next": sched.attributes.get("next_event").isoformat()
-            if sched and hasattr(sched.attributes.get("next_event"), "isoformat")
-            else (sched.attributes.get("next_event") if sched else None),
+            "schedule": rc.schedule or (f"{rc.comfort_start} → {rc.comfort_end}" if source == "times" else None),
+            "schedule_source": source,
+            "comfort_times": [
+                getattr(hass.states.get(rc.comfort_start), "state", None),
+                getattr(hass.states.get(rc.comfort_end), "state", None),
+            ]
+            if source == "times"
+            else None,
+            "schedule_state": None if on is None else ("on" if on else "off"),
+            "schedule_next": nxt.isoformat() if nxt else None,
             "decision": room.decision.as_dict() if room.decision else None,
             "paused_until": room.paused_until.isoformat() if room.paused_until else None,
             "pause_reason": room.pause_reason,

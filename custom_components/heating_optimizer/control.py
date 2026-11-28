@@ -44,6 +44,7 @@ from .const import (
     WINDOW_ALERT_AFTER,
 )
 from .heating_core.control.controller import ControlInput, Decision, decide
+from .heating_core.control.timewindow import comfort_window, parse_time_of_day
 from .heating_core.models.config import RoomConfig
 
 _LOGGER = logging.getLogger(__name__)
@@ -130,7 +131,7 @@ class ControlManager:
         self._listeners.append(async_track_time_interval(self.hass, self._tick, CONTROL_TICK))
         watch: list[str] = []
         for rc in self.rooms.values():
-            watch += [e for e in (rc.climate, rc.schedule) if e]
+            watch += [e for e in (rc.climate, rc.schedule, rc.comfort_start, rc.comfort_end) if e]
             watch += rc.windows
         watch += self.away_persons + ([self.away_switch] if self.away_switch else [])
         if watch:
@@ -224,8 +225,28 @@ class ControlManager:
 
     # ------------------------------------------------------------- evaluation
 
+    def comfort_state(self, rc: RoomConfig) -> tuple[bool | None, datetime | None, str | None]:
+        """(comfort now, next change, source) from a schedule or two time entities."""
+        if rc.schedule:
+            sched = self.hass.states.get(rc.schedule)
+            on = sched.state == "on" if sched is not None and sched.state in ("on", "off") else None
+            return on, self._next_schedule_change(rc), "schedule"
+        if rc.comfort_start and rc.comfort_end:
+            start = parse_time_of_day(getattr(self.hass.states.get(rc.comfort_start), "state", None))
+            end = parse_time_of_day(getattr(self.hass.states.get(rc.comfort_end), "state", None))
+            if start is None or end is None:
+                return None, None, "times"
+            on, nxt = comfort_window(dt_util.now(), start, end)
+            return on, dt_util.as_utc(nxt), "times"
+        return None, None, None
+
+    def has_comfort_source(self, rc: RoomConfig) -> bool:
+        return bool(rc.schedule or (rc.comfort_start and rc.comfort_end))
+
     def _next_schedule_change(self, rc: RoomConfig) -> datetime | None:
-        st = self.hass.states.get(rc.schedule) if rc.schedule else None
+        if not rc.schedule:
+            return self.comfort_state(rc)[1]
+        st = self.hass.states.get(rc.schedule)
         if st is None:
             return None
         nxt = st.attributes.get("next_event")
@@ -238,10 +259,7 @@ class ControlManager:
     def build_input(self, room_id: str, rc: RoomConfig, profile) -> ControlInput:
         room = self.state.room(room_id)
         now = dt_util.utcnow()
-        sched = self.hass.states.get(rc.schedule) if rc.schedule else None
-        schedule_on = None
-        if sched is not None and sched.state in ("on", "off"):
-            schedule_on = sched.state == "on"
+        schedule_on, next_change, _source = self.comfort_state(rc)
         climate = self.hass.states.get(rc.climate) if rc.climate else None
         available = climate is not None and climate.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
         temp = None
@@ -269,7 +287,7 @@ class ControlManager:
         return ControlInput(
             now=now,
             schedule_on=schedule_on,
-            next_change=self._next_schedule_change(rc),
+            next_change=next_change,
             current_temperature=temp,
             current_setpoint=_float(climate.attributes.get(ATTR_TEMPERATURE)) if climate else None,
             comfort=room.comfort,
@@ -307,7 +325,7 @@ class ControlManager:
             self.state.changes_day, self.state.changes_today = today, 0
         for room_id, rc in self.rooms.items():
             room = self.state.room(room_id)
-            if not rc.climate or not rc.schedule:
+            if not rc.climate or not self.has_comfort_source(rc):
                 room.decision = Decision(None, "not_configured")
                 continue
             inp = self.build_input(room_id, rc, self._profile(room_id))

@@ -86,8 +86,9 @@ const I18N = {
     tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
     changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
     log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
-    needSchedule: "Kies bij deze ruimte een comfortschema (Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren) om automatisch te regelen.",
+    needSchedule: "Kies bij deze ruimte een comfortschema, of twee tijd-entiteiten (comfort vanaf en tot, bijvoorbeeld bedtijd en opstaantijd), via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
+    fromTimes: "uit tijd-entiteiten",
     noDecision: "Nog geen beslissing.", setsNow: "Regelt nu:", wouldSet: "Zou instellen:",
     preheat: "voorverwarmen", coast: "uitlopen", floor: "ondergrens", default: "standaardwaarde",
     schedule: "Schema", schedOn: "comfort", schedOff: "geen comfort", schedUnknown: "onbekend", nextChange: "volgende wissel",
@@ -185,8 +186,9 @@ const I18N = {
     tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
     changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
     log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
-    needSchedule: "Select a comfort schedule for this room (Settings → Devices & services → Heating Optimizer → room → reconfigure) to control it automatically.",
+    needSchedule: "Select a comfort schedule, or two time entities (comfort from and until, e.g. bedtime and wake-up time), via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
+    fromTimes: "from time entities",
     noDecision: "No decision yet.", setsNow: "Now sets:", wouldSet: "Would set:",
     preheat: "preheat", coast: "coast", floor: "lower limit", default: "default",
     schedule: "Schedule", schedOn: "comfort", schedOff: "no comfort", schedUnknown: "unknown", nextChange: "next change",
@@ -674,7 +676,7 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _numInput(entity, value, step, min, max, unit) {
     if (!entity) return "";
-    return `<span class="numwrap"><input class="num" type="number" data-act="num" data-entity="${esc(entity)}" value="${esc(value)}" step="${step}" min="${min}" max="${max}">${unit ? `<span class="unit">${esc(unit)}</span>` : ""}</span>`;
+    return `<span class="numwrap"><input class="num" type="number" data-act="num" data-entity="${esc(entity)}" value="${esc(value)}" step="${step}" min="${min}" max="${max}"><span class="unit">${esc(unit || "")}</span></span>`;
   }
 
   _controlSection(entry) {
@@ -747,7 +749,11 @@ class HeatingOptimizerPanel extends HTMLElement {
     } else if (d) {
       decision = esc(this._reasonText(d.reason));
     }
-    const sched = c.schedule_state === "on" ? this._t("schedOn") : c.schedule_state === "off" ? this._t("schedOff") : this._t("schedUnknown");
+    let sched = c.schedule_state === "on" ? this._t("schedOn") : c.schedule_state === "off" ? this._t("schedOff") : this._t("schedUnknown");
+    if (c.schedule_source === "times" && c.comfort_times) {
+      const [a, b] = c.comfort_times.map((t) => (t || "?").slice(0, 5));
+      sched = `${a}–${b} (${this._t("fromTimes")}) · ${sched}`;
+    }
     const next = c.schedule_next ? new Date(c.schedule_next).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
     return `
       <div class="rctl">
@@ -1409,11 +1415,12 @@ const STYLE = `
   .seg.act.active { background: #2e7d32; color: #fff; font-weight: 500; }
   .warnline { color: var(--warning-color, #ef6c00); font-size: 14px; }
   .settings { display: grid; gap: 8px; }
-  .settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+  .settings label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; font-size: 14px; }
   .settings.inline { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 6px; }
-  .settings.inline label { justify-content: flex-start; }
+  .settings.inline label { grid-template-columns: auto auto; justify-content: start; }
   .numwrap { display: inline-flex; align-items: center; gap: 4px; }
-  input.num { width: 70px; font: inherit; padding: 4px 6px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color, #fff); color: var(--primary-text-color); }
+  .unit { display: inline-block; width: 30px; }
+  input.num { width: 80px; box-sizing: border-box; font: inherit; padding: 4px 6px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--card-background-color, #fff); color: var(--primary-text-color); }
   .unit { color: var(--secondary-text-color); font-size: 13px; }
   .rctl { border: 1px solid var(--divider-color); border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; font-size: 14px; }
   .rctl p { margin: 6px 0; }

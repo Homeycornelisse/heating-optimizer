@@ -6,7 +6,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parents[2] / "custom_components" / "heating_optimizer" / "heating_core"
 ALLOWED_TOP = {
     "__future__", "bisect", "collections", "csv", "dataclasses", "datetime", "enum",
-    "io", "json", "math", "statistics", "typing",
+    "io", "json", "math", "re", "statistics", "typing",
 }
 
 

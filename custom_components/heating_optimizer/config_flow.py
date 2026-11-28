@@ -26,6 +26,8 @@ from .const import (
     CONF_AWAY_PERSONS,
     CONF_AWAY_SWITCH,
     CONF_CLIMATE,
+    CONF_COMFORT_END,
+    CONF_COMFORT_START,
     CONF_CONSTRUCTION_YEAR,
     CONF_EFFICIENCY,
     CONF_ELECTRICITY_METER,
@@ -162,6 +164,8 @@ ROOM_ENTITIES_SCHEMA = vol.Schema(
     {
         vol.Optional(CONF_CLIMATE): _ent("climate"),
         vol.Optional(CONF_SCHEDULE): _ent("schedule"),
+        vol.Optional(CONF_COMFORT_START): _ent(["input_datetime", "input_text", "text", "sensor"]),
+        vol.Optional(CONF_COMFORT_END): _ent(["input_datetime", "input_text", "text", "sensor"]),
         vol.Optional(CONF_TEMPERATURE): _ent("sensor", "temperature"),
         vol.Optional(CONF_TARGET): _ent(["number", "input_number", "sensor"]),
         vol.Optional(CONF_HEAT_DEMAND): _ent(["sensor", "binary_sensor"]),
