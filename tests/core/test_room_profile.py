@@ -216,3 +216,34 @@ def test_ventilation_effect_unknown_without_variation_or_entity():
     data.ventilation = None
     v = analyze_room(data).ventilation_effect
     assert v.value is None and "ventilation entity" in v.note
+
+
+def test_lowest_temperature_ignores_frost_setpoint():
+    """A 5 °C frost setpoint is not a room temperature (SYNTHETIC)."""
+    from heating_core.models.timeseries import TimeSeries
+
+    temp, sp, act, out = simulate_room(days=3, outdoor=5.0)
+    frost = TimeSeries.from_pairs(
+        "sp", [(s.time, 5.0 if s.value is None else s.value) for s in sp.samples], "°C"
+    )
+    profile = analyze_room(
+        RoomData(room_id="x", name="X", window_start=temp.start, window_end=temp.end,
+                 temperature=temp, setpoint=frost, heating_active=act, outdoor=out)
+    )
+    lowest = profile.humidity_info["lowest_room_temperature"]
+    measured = min(s.value for s in temp.samples)
+    assert lowest is not None and lowest >= measured - 0.01 and lowest > 5.0
+
+
+def test_heater_that_never_ran_gives_no_heat_loss():
+    """0 W all the time means no data, not a perfectly insulated room (SYNTHETIC)."""
+    from heating_core.models.timeseries import TimeSeries
+
+    temp, sp, act, out = simulate_room(days=4, outdoor=2.0)
+    power = TimeSeries.from_pairs("p", [(s.time, 0.0) for s in temp.samples], "W")
+    profile = analyze_room(
+        RoomData(room_id="x", name="X", window_start=temp.start, window_end=temp.end,
+                 temperature=temp, setpoint=sp, heating_active=act, outdoor=out, power=power)
+    )
+    assert profile.heat_loss_coefficient.value is None
+    assert "hardly ran" in profile.heat_loss_coefficient.note

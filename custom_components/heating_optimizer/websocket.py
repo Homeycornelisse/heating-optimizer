@@ -33,7 +33,8 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
     rooms: dict[str, Any] = {}
     for room_id, rc in control.rooms.items():
         room = st.room(room_id)
-        on, nxt, source = control.comfort_state(rc)
+        ci = control.comfort_info(rc)
+        on, nxt, source = ci["on"], ci["next"], ci["source"]
         rooms[room_id] = {
             "enabled": room.enabled,
             "comfort": room.comfort,
@@ -41,14 +42,13 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "allowed_drop": room.allowed_drop,
             "compensate": room.compensate,
             "room_sensor": rc.temperature,
-            "schedule": rc.schedule or (f"{rc.comfort_start} → {rc.comfort_end}" if source == "times" else None),
+            "schedule": rc.schedule,
+            "schedule_name": _name(hass, rc.schedule),
             "schedule_source": source,
-            "comfort_times": [
-                getattr(hass.states.get(rc.comfort_start), "state", None),
-                getattr(hass.states.get(rc.comfort_end), "state", None),
-            ]
-            if source == "times"
-            else None,
+            "comfort_start_entity": rc.comfort_start,
+            "comfort_end_entity": rc.comfort_end,
+            "comfort_times": [ci["start"], ci["end"]] if ci["start"] else None,
+            "comfort_problems": ci["problems"],
             "schedule_state": None if on is None else ("on" if on else "off"),
             "schedule_next": nxt.isoformat() if nxt else None,
             "decision": room.decision.as_dict() if room.decision else None,
@@ -186,3 +186,10 @@ def ws_result(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         e for e in hass.config_entries.async_loaded_entries(DOMAIN) if getattr(e, "runtime_data", None)
     ]
     connection.send_result(msg["id"], {"entries": [entry_payload(hass, e) for e in entries]})
+
+
+def _name(hass: HomeAssistant, entity_id: str | None) -> str | None:
+    if not entity_id:
+        return None
+    st = hass.states.get(entity_id)
+    return st.name if st is not None else None

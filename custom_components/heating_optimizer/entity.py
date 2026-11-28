@@ -28,7 +28,6 @@ def room_device(entry_id: str, subentry_id: str, name: str) -> DeviceInfo:
         manufacturer=MANUFACTURER,
         model="Room analysis",
         entry_type=DeviceEntryType.SERVICE,
-        via_device=(DOMAIN, entry_id),
     )
 
 

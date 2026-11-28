@@ -226,29 +226,51 @@ class ControlManager:
     # ------------------------------------------------------------- evaluation
 
     def comfort_state(self, rc: RoomConfig) -> tuple[bool | None, datetime | None, str | None]:
-        """(comfort now, next change, source) from a schedule or two time entities."""
-        if rc.schedule:
-            sched = self.hass.states.get(rc.schedule)
-            on = sched.state == "on" if sched is not None and sched.state in ("on", "off") else None
-            return on, self._next_schedule_change(rc), "schedule"
+        """(comfort now, next change, source) from time entities or a schedule.
+
+        Time entities come first: they are the more specific choice (for
+        example a sleep coach that moves the bedtime every day). A source that
+        gives no usable answer does not block the next one, so a deleted or
+        unavailable schedule falls back to the times and vice versa.
+        """
+        info = self.comfort_info(rc)
+        return info["on"], info["next"], info["source"]
+
+    def comfort_info(self, rc: RoomConfig) -> dict[str, Any]:
+        """Comfort state plus the details the panel shows, per source."""
+        info: dict[str, Any] = {"on": None, "next": None, "source": None, "start": None, "end": None, "problems": []}
         if rc.comfort_start and rc.comfort_end:
             start = parse_time_of_day(getattr(self.hass.states.get(rc.comfort_start), "state", None))
             end = parse_time_of_day(getattr(self.hass.states.get(rc.comfort_end), "state", None))
-            if start is None or end is None:
-                return None, None, "times"
-            on, nxt = comfort_window(dt_util.now(), start, end)
-            return on, dt_util.as_utc(nxt), "times"
-        return None, None, None
+            if start is not None and end is not None:
+                on, nxt = comfort_window(dt_util.now(), start, end)
+                info.update(
+                    on=on,
+                    next=dt_util.as_utc(nxt),
+                    source="times",
+                    start=start.strftime("%H:%M"),
+                    end=end.strftime("%H:%M"),
+                )
+                return info
+            info["problems"].append("times_unreadable")
+        if rc.schedule:
+            sched = self.hass.states.get(rc.schedule)
+            if sched is not None and sched.state in ("on", "off"):
+                info.update(on=sched.state == "on", next=self._schedule_next_event(sched), source="schedule")
+                return info
+            info["problems"].append("schedule_missing" if sched is None else "schedule_unavailable")
+        if info["problems"]:
+            info["source"] = "times" if "times_unreadable" in info["problems"] else "schedule"
+        return info
 
     def has_comfort_source(self, rc: RoomConfig) -> bool:
         return bool(rc.schedule or (rc.comfort_start and rc.comfort_end))
 
     def _next_schedule_change(self, rc: RoomConfig) -> datetime | None:
-        if not rc.schedule:
-            return self.comfort_state(rc)[1]
-        st = self.hass.states.get(rc.schedule)
-        if st is None:
-            return None
+        return self.comfort_info(rc)["next"]
+
+    @staticmethod
+    def _schedule_next_event(st) -> datetime | None:
         nxt = st.attributes.get("next_event")
         if isinstance(nxt, datetime):
             return nxt

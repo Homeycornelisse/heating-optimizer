@@ -88,7 +88,13 @@ const I18N = {
     log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
     needSchedule: "Kies bij deze ruimte een comfortschema, of twee tijd-entiteiten (comfort vanaf en tot, bijvoorbeeld bedtijd en opstaantijd), via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
-    fromTimes: "uit tijd-entiteiten",
+    fromTimes: "uit tijd-entiteiten", fromSchedule: "uit schema", comfortSource: "Comforttijd",
+    noSource: "geen comforttijd ingesteld", nowWord: "nu",
+    prob_times_unreadable: "De tijd-entiteiten geven geen geldige tijd (verwacht bijvoorbeeld 01:00).",
+    prob_schedule_missing: "Het gekozen schema bestaat niet (meer).",
+    prob_schedule_unavailable: "Het gekozen schema geeft geen aan/uit.",
+    probFallback: "Daarom worden de tijden gebruikt.", probNone: "Er is dus geen comforttijd: de regeling wacht.",
+    noDecisionOff: "Nog geen beslissing: de regeling staat uit.",
     noDecision: "Nog geen beslissing.", setsNow: "Regelt nu:", wouldSet: "Zou instellen:",
     preheat: "voorverwarmen", coast: "uitlopen", floor: "ondergrens", default: "standaardwaarde",
     schedule: "Schema", schedOn: "comfort", schedOff: "geen comfort", schedUnknown: "onbekend", nextChange: "volgende wissel",
@@ -188,7 +194,13 @@ const I18N = {
     log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
     needSchedule: "Select a comfort schedule, or two time entities (comfort from and until, e.g. bedtime and wake-up time), via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
-    fromTimes: "from time entities",
+    fromTimes: "from time entities", fromSchedule: "from schedule", comfortSource: "Comfort time",
+    noSource: "no comfort time configured", nowWord: "now",
+    prob_times_unreadable: "The time entities do not hold a valid time (expected e.g. 01:00).",
+    prob_schedule_missing: "The selected schedule does not exist (any more).",
+    prob_schedule_unavailable: "The selected schedule gives no on/off.",
+    probFallback: "So the times are used.", probNone: "So there is no comfort time: control waits.",
+    noDecisionOff: "No decision yet: control is off.",
     noDecision: "No decision yet.", setsNow: "Now sets:", wouldSet: "Would set:",
     preheat: "preheat", coast: "coast", floor: "lower limit", default: "default",
     schedule: "Schedule", schedOn: "comfort", schedOff: "no comfort", schedUnknown: "unknown", nextChange: "next change",
@@ -731,7 +743,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       const until = new Date(c.paused_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
       status = `<p class="warnline">${esc(this._t("pausedUntil"))} ${esc(until)} (${esc(this._reasonText(c.pause_reason))}) <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
     }
-    let decision = this._t("noDecision");
+    let decision = mode === "off" ? this._t("noDecisionOff") : this._t("noDecision");
     if (d && d.setpoint != null) {
       const verb = mode === "active" && c.enabled ? this._t("setsNow") : this._t("wouldSet");
       decision = `${verb} <b>${esc(this._fmtNumber(d.setpoint, 1))} °C</b> · ${esc(this._reasonText(d.reason))}`;
@@ -749,12 +761,22 @@ class HeatingOptimizerPanel extends HTMLElement {
     } else if (d) {
       decision = esc(this._reasonText(d.reason));
     }
-    let sched = c.schedule_state === "on" ? this._t("schedOn") : c.schedule_state === "off" ? this._t("schedOff") : this._t("schedUnknown");
+    const stateWord = c.schedule_state === "on" ? this._t("schedOn") : c.schedule_state === "off" ? this._t("schedOff") : this._t("schedUnknown");
+    let sched;
     if (c.schedule_source === "times" && c.comfort_times) {
-      const [a, b] = c.comfort_times.map((t) => (t || "?").slice(0, 5));
-      sched = `${a}–${b} (${this._t("fromTimes")}) · ${sched}`;
+      const [a, b] = c.comfort_times;
+      sched = `${a}–${b} ${this._t("fromTimes")} · ${this._t("nowWord")} ${stateWord}`;
+    } else if (c.schedule_source === "schedule" && c.schedule_state) {
+      sched = `${this._t("fromSchedule")} ${c.schedule_name || c.schedule} · ${this._t("nowWord")} ${stateWord}`;
+    } else if (!c.schedule_source) {
+      sched = this._t("noSource");
+    } else {
+      sched = stateWord;
     }
+    const probs = (c.comfort_problems || []).map((p) => this._t("prob_" + p));
+    if (probs.length) probs.push(c.schedule_state ? this._t("probFallback") : this._t("probNone"));
     const next = c.schedule_next ? new Date(c.schedule_next).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
+    const probLine = probs.length ? `<p class="warnline">${esc(probs.join(" "))}</p>` : "";
     return `
       <div class="rctl">
         <div class="rctlhead">
@@ -762,7 +784,8 @@ class HeatingOptimizerPanel extends HTMLElement {
           <label class="tgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span>${esc(c.enabled ? this._t("on") : this._t("offWord"))}</span></label>
         </div>
         <p>${decision}</p>
-        <p class="muted">${esc(this._t("schedule"))}: ${esc(sched)}${next ? ` · ${esc(this._t("nextChange"))} ${esc(next)}` : ""}</p>
+        <p class="muted">${esc(this._t("comfortSource"))}: ${esc(sched)}${next ? ` · ${esc(this._t("nextChange"))} ${esc(next)}` : ""}</p>
+        ${probLine}
         ${status}
         <div class="settings inline">
           <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
@@ -1538,4 +1561,6 @@ const STYLE = `
   }
 `;
 
-customElements.define("heating-optimizer-panel", HeatingOptimizerPanel);
+if (!customElements.get("heating-optimizer-panel")) {
+  customElements.define("heating-optimizer-panel", HeatingOptimizerPanel);
+}
