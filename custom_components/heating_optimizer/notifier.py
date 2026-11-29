@@ -24,7 +24,7 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     "nl": {
         "sensor": ("Sensor geeft al lang dezelfde waarde", "{room}: {source} staat al {hours} uur op {value}. Controleer de batterij of de verbinding. Heating Optimizer gebruikt deze meting nu niet."),
         "mould": ("Kans op schimmel in {room}", "Het koudste oppervlak komt naar schatting {hours} uur per koude dag boven 80 % luchtvochtigheid. Ventileer meer of laat de ruimte minder ver afkoelen."),
-        "window": ("Raam open terwijl {room} verwarmt", "Het raam staat al {minutes} minuten open en de verwarming staat aan."),
+        "window": ("Raam of deur open terwijl {room} verwarmt", "Een raam of deur staat al {minutes} minuten open en de verwarming staat aan."),
         "control": ("Automatische regeling: {reason}", "{room}: {reason}. Bekijk het logboek in Heating Optimizer."),
         "weekly": ("Heating Optimizer: je week", "{body}"),
         "airing": ("{room} is gelucht", "Het is nu {temp} °C (doel {target} °C). Je kunt {opening} weer dichtdoen."),
@@ -33,7 +33,7 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     "en": {
         "sensor": ("Sensor reports the same value for a long time", "{room}: {source} has been {value} for {hours} hours. Check its battery or connection. Heating Optimizer ignores this reading for now."),
         "mould": ("Mould risk in {room}", "The coldest surface is estimated above 80 % humidity for {hours} hours per cold day. Ventilate more or let the room cool down less."),
-        "window": ("Window open while {room} is heating", "The window has been open for {minutes} minutes while heating."),
+        "window": ("Window or door open while {room} is heating", "A window or door has been open for {minutes} minutes while heating."),
         "control": ("Automatic control: {reason}", "{room}: {reason}. See the log in Heating Optimizer."),
         "weekly": ("Heating Optimizer: your week", "{body}"),
         "airing": ("{room} has been aired", "It is now {temp} °C (target {target} °C). You can close {opening} again."),

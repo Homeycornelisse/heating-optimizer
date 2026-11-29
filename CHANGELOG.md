@@ -2,6 +2,12 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.3] - 2026-11-29
+
+### Gewijzigd
+- Het label van de regeling en de melding zeggen nu "raam of deur open" in
+  plaats van "raam open", want het kan ook een deur zijn.
+
 ## [0.12.2] - 2026-11-29
 
 ### Gewijzigd
