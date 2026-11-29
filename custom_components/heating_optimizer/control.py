@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import math
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -61,6 +61,14 @@ from .heating_core.models.config import RoomConfig
 
 _LOGGER = logging.getLogger(__name__)
 
+#: a room with a radiator without thermostat head this far above its target
+#: counts as "too warm"; other rooms then warm up in steps of BYPASS_RAMP_STEP
+BYPASS_MARGIN = 1.0
+BYPASS_RAMP_STEP = 0.5
+#: hot water must be ready this long before a linked room's comfort time
+DHW_ROOM_LEAD = timedelta(minutes=30)
+DHW_LEARN_PERIOD = timedelta(days=28)
+
 BINARY_ON = {"on", "open"}
 
 
@@ -70,6 +78,8 @@ class RoomControl:
     comfort: float = DEFAULT_COMFORT
     eco: float = DEFAULT_ECO
     allowed_drop: float = DEFAULT_ALLOWED_DROP
+    #: eco at most this far below comfort (0 = no limit): smaller swings
+    max_setback: float = 0.0
     compensate: bool = True
     decision: Decision | None = None
     last_target: float | None = None
@@ -107,6 +117,11 @@ class ControlState:
     default_preheat_min: float = DEFAULT_PREHEAT_MIN
     max_offset: float = DEFAULT_MAX_OFFSET
     rooms: dict[str, RoomControl] = field(default_factory=dict)
+    #: names of rooms with a radiator without thermostat head that are too
+    #: warm right now; other rooms then warm up in small steps
+    bypass_hot: list[str] = field(default_factory=list)
+    #: rooms whose comfort time needs hot water now or soon
+    dhw_rooms_need: list[str] = field(default_factory=list)
     changes_day: date | None = None
     changes_today: int = 0
     log: deque = field(default_factory=lambda: deque(maxlen=50))
@@ -172,6 +187,8 @@ class ControlManager:
         self.notifier = notifier
         self._away_since: datetime | None = None
         self._started_at = dt_util.utcnow()
+        self._dhw_profile = None
+        self._dhw_profile_at: datetime | None = None
         self._window_since: dict[str, datetime] = {}
         self._contexts: deque[str] = deque(maxlen=100)
         self._listeners: list = []
@@ -495,6 +512,7 @@ class ControlManager:
             cooling_rate=cool.value if cool is not None and cool.is_known else None,
             cooling_confidence=cool.confidence.value if cool is not None and cool.is_known else None,
             allowed_drop=room.allowed_drop,
+            max_setback=room.max_setback or None,
             default_preheat=timedelta(minutes=self.state.default_preheat_min),
             step=_float(climate.attributes.get("target_temp_step")) or 0.5 if climate else 0.5,
             thermostat_available=available,
@@ -539,13 +557,39 @@ class ControlManager:
         today = dt_util.as_local(now).date()
         if self.state.changes_day != today:
             self.state.changes_day, self.state.changes_today = today, 0
+        inputs: dict[str, ControlInput] = {}
         for room_id, rc in self.rooms.items():
             room = self.state.room(room_id)
             if not rc.climate or not self.has_comfort_source(rc):
                 room.decision = Decision(None, "not_configured")
                 continue
-            inp = self.build_input(room_id, rc, self._profile(room_id))
+            inputs[room_id] = self.build_input(room_id, rc, self._profile(room_id))
+        # Meestook-bescherming: a room with a radiator without thermostat
+        # head gets hot water whenever any room asks heat. While it is more
+        # than 1 °C above its own target, the other rooms warm up in steps of
+        # half a degree: a small difference makes an OpenTherm boiler send
+        # cooler water, so that radiator gives off less.
+        self.state.bypass_hot = [
+            rc.name
+            for room_id, rc in self.rooms.items()
+            if rc.uncontrolled_radiator
+            and (inp := inputs.get(room_id)) is not None
+            and inp.current_temperature is not None
+            and (target := decide(inp).setpoint) is not None
+            and inp.current_temperature - target > BYPASS_MARGIN
+        ]
+        need: list[str] = []
+        dhw_rooms = set((self.store.boiler if self.store is not None else {}).get("dhw_rooms") or [])
+        for room_id, rc in self.rooms.items():
+            if room_id not in inputs:
+                continue
+            room = self.state.room(room_id)
+            inp = inputs[room_id]
+            if self.state.bypass_hot and not rc.uncontrolled_radiator:
+                inp = replace(inp, ramp_step=BYPASS_RAMP_STEP)
             decision = self._no_effect_guard(room_id, rc, room, inp, decide(inp), now)
+            if room_id in dhw_rooms and self._needs_hot_water(inp, decision, now):
+                need.append(rc.name)
             previous = room.decision.reason if room.decision else None
             room.decision = decision
             self._check_window_alert(room_id, rc, inp)
@@ -567,8 +611,19 @@ class ControlManager:
                 {"window_open", "away", "presence", "absent", "summer", "no_effect"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)
+        self.state.dhw_rooms_need = need
+        await self._dhw_refresh_profile(now)
         await self._dhw_control()
         self._notify()
+
+    @staticmethod
+    def _needs_hot_water(inp: ControlInput, d: Decision, now: datetime) -> bool:
+        """A room linked to hot water is (about to be) in its comfort time."""
+        if d.reason in ("comfort", "preheat", "presence", "coast"):
+            return True
+        if inp.schedule_on is False and inp.next_change is not None:
+            return timedelta(0) <= inp.next_change - now <= DHW_ROOM_LEAD
+        return False
 
     # ------------------------------------------------------------- hot water
 
@@ -590,11 +645,24 @@ class ControlManager:
             next_change = dt_util.as_utc(nxt).isoformat()
         away = bool(cfg.get("dhw_away_off")) and self.away
         data = self.store.data if self.store is not None else {}
+        smart = bool(cfg.get("dhw_smart"))
+        profile = self._dhw_profile
+        learned = profile.needed(dt_util.now()) if smart and profile is not None else None
+        # Smart: off when the learned habits say nobody uses hot water this
+        # hour or the next. Too little data (None): leave it on.
+        idle = smart and learned is False
+        room_need = list(self.state.dhw_rooms_need)
         return {
             "off_window": [start.strftime("%H:%M"), end.strftime("%H:%M")] if start and end else None,
             "in_window": in_window,
             "away": away,
-            "want_off": bool(in_window) or away,
+            "smart": smart,
+            "learned_need": learned,
+            "learned_days": profile.days if profile is not None else 0,
+            "learned_hours": profile.hours() if profile is not None else None,
+            "room_need": room_need,
+            "idle": idle,
+            "want_off": (bool(in_window) or away or idle) and not room_need,
             "switched_off": data.get("dhw_prev") is not None,
             "override": bool(data.get("dhw_override")),
             "next_change": next_change,
@@ -634,6 +702,49 @@ class ControlManager:
             if st.state == "off":
                 await self._set_dhw(entity, prev, "dhw_on")
         self.store.save()
+
+    async def _dhw_refresh_profile(self, now: datetime) -> None:
+        """Relearn the hot water habits once an hour (smart hot water only)."""
+        cfg = self.store.boiler if self.store is not None else {}
+        if not cfg.get("dhw_smart") or not cfg.get("water_entity"):
+            self._dhw_profile = None
+            return
+        if self._dhw_profile_at is not None and now - self._dhw_profile_at < timedelta(hours=1):
+            return
+        self._dhw_profile_at = now
+        try:
+            self._dhw_profile = await self._dhw_learn(cfg, now)
+        except Exception as err:  # noqa: BLE001 - learning must never stop control
+            _LOGGER.debug("Could not learn hot water habits: %s", err)
+
+    async def _dhw_learn(self, cfg: dict[str, Any], now: datetime):
+        from homeassistant.components.recorder import get_instance, statistics
+
+        from .heating_core.analytics.boiler import hot_water_profile
+
+        water, power = cfg["water_entity"], cfg.get("power_entity")
+        ids = {water} | ({power} if power else set())
+        start = now - DHW_LEARN_PERIOD
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics.statistics_during_period, self.hass, start, now, ids, "hour", None, {"change", "mean"}
+        )
+        st = self.hass.states.get(water)
+        unit = (st.attributes.get("unit_of_measurement") if st is not None else None) or "m³"
+        factor = 1000.0 if unit.lower() in ("m³", "m3") else 1.0
+        watts = {r["start"]: r.get("mean") for r in stats.get(power, [])} if power else {}
+
+        def as_dt(v):
+            return dt_util.utc_from_timestamp(v) if isinstance(v, (int, float)) else v
+
+        rows = []
+        for r in stats.get(water, []):
+            change = r.get("change")
+            rows.append((
+                dt_util.as_local(as_dt(r["start"])),
+                None if change is None else change * factor,
+                watts.get(r["start"]),
+            ))
+        return hot_water_profile(rows)
 
     async def _set_dhw(self, entity: str, mode: str, reason: str) -> None:
         try:

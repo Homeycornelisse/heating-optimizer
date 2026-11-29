@@ -61,6 +61,8 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "comfort": room.comfort,
             "eco": room.eco,
             "allowed_drop": room.allowed_drop,
+            "max_setback": room.max_setback,
+            "uncontrolled_radiator": rc.uncontrolled_radiator,
             "compensate": room.compensate,
             "room_sensor": rc.temperature,
             "schedule": rc.schedule,
@@ -100,6 +102,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
                 "comfort": eid(f"{room_id}_comfort_temperature"),
                 "eco": eid(f"{room_id}_eco_temperature"),
                 "allowed_drop": eid(f"{room_id}_allowed_drop"),
+                "max_setback": eid(f"{room_id}_max_setback"),
                 "compensate": eid(f"{room_id}_compensation"),
                 "heat_on_presence": eid(f"{room_id}_heat_on_presence"),
                 "eco_on_absence": eid(f"{room_id}_eco_on_absence"),
@@ -111,6 +114,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
     return {
         "mode": st.mode,
         "away": control.away,
+        "bypass_hot": list(st.bypass_hot),
         "activated": control.store.activated.isoformat() if control.store and control.store.activated else None,
         "changes_today": st.changes_today,
         "max_changes_per_day": st.max_changes_per_day,
@@ -564,6 +568,10 @@ BOILER_SCHEMA = vol.Schema(
         vol.Optional("dhw_off_start"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
         vol.Optional("dhw_off_end"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
         vol.Optional("dhw_away_off"): bool,
+        # learn when hot water is used and keep it warm only then
+        vol.Optional("dhw_smart"): bool,
+        # rooms (ids) whose comfort time needs hot water, e.g. the bathroom
+        vol.Optional("dhw_rooms"): [vol.All(str, vol.Length(max=64))],
         vol.Optional("max_flow_history"): [
             vol.Schema({vol.Required("date"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
                         vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=25, max=90))})
@@ -597,7 +605,13 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     """Boiler details and what it did in the last 24 hours."""
     from homeassistant.components.recorder import get_instance, history
 
-    from .heating_core.analytics.boiler import analyze_boiler, condensing, running_periods
+    from .heating_core.analytics.boiler import (
+        analyze_boiler,
+        condensing,
+        energy_kwh,
+        running_periods,
+        water_periods_from_meter,
+    )
 
     entry = _entry(hass)
     store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
@@ -651,7 +665,13 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                 pts.append((max(s.last_changed, start), v))
             return pts
 
-        runs = running_periods(series(power), run_t, end)
+        power_pts = series(power)
+        out["power_now"] = p_now
+        kwh = energy_kwh(power_pts, end)
+        out["kwh_24h"] = kwh
+        price = entry_settings(entry).get("electricity_price")
+        out["cost_24h"] = round(kwh * float(price), 2) if kwh is not None and isinstance(price, (int, float)) else None
+        runs = running_periods(power_pts, run_t, end)
         demand = None
         if demand_ids:
             demand = []
@@ -662,9 +682,10 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             pts = series(water_id)
             wst = hass.states.get(water_id)
             if wst is not None and wst.attributes.get("state_class") in ("total", "total_increasing"):
-                # a meter reading: water flowed between two rising readings
-                water = [(a[0], b[0]) for a, b in zip(pts, pts[1:], strict=False)
-                         if isinstance(a[1], float) and isinstance(b[1], float) and b[1] > a[1]]
+                # a meter reading: place each increase just before the new reading
+                unit = str(wst.attributes.get("unit_of_measurement") or "m³").lower()
+                per_unit = 1.0 if unit in ("l", "liter", "litre") else 1000.0
+                water = water_periods_from_meter(pts, per_unit)
             else:
                 water = running_periods(pts, 0.0, end)
         out["day"] = analyze_boiler(runs, demand, water).as_dict()

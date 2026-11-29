@@ -361,7 +361,19 @@ kamertemperatuur.
 
 **Radiator zonder thermostaatkop.** Telt per uur waarin een andere ruimte
 warmte vroeg en deze niet: is deze ruimte > 1 °C boven het eigen doel, dan
-is dat een uur "meegewarmd". Advies vanaf gemiddeld 1 uur per dag.
+is dat een uur "meegewarmd". Advies vanaf gemiddeld 1 uur per dag. Per
+meegewarmd uur wordt ook geteld welke andere ruimtes toen warmte vroegen;
+het advies noemt de top 3 ("wie stookte er").
+
+**Meestook-bescherming (live).** Is een ruimte met radiator zonder
+thermostaatkop meer dan 1 °C boven het eigen doel, dan zet de regeling het
+doel van de andere ruimtes hooguit 0,5 °C boven hun huidige temperatuur
+(nooit onder hun eco/vloer). Bij een modulerende (OpenTherm) ketel geeft
+een klein verschil koeler aanvoerwater, waardoor de open radiator minder
+afgeeft. Opwarmen duurt dan wat langer.
+
+**Kleinere sprongen.** Per ruimte "maximaal omlaag": de vloer buiten
+comforttijd is minstens comfort min dit getal (0 = geen grens).
 
 ## 12. Ketel (`analytics/boiler.py`)
 
@@ -372,6 +384,15 @@ kort, en ≥ 4 starts per branduur. Draaien zonder warmtevraag: de looptijd
 die niet samenvalt met een periode waarin een ruimte warmte vroeg.
 Condenseren: retour < 55 °C; daarboven condenseert de waterdamp in het
 rookgas niet en mist een HR-ketel zijn extra rendement.
+
+**Slim warm water.** Uit de uurstatistiek van de afgelopen 28 dagen: een uur
+telt als "warm water gebruikt" bij ≥ 3 liter water én (als de stroom van de
+ketel bekend is) gemiddeld > 15 W. Per weekdag en uur: het aandeel van die
+weekdagen waarop dat gebeurde. Warm water blijft aan als dat aandeel ≥ 0,3
+is voor dit uur of het volgende; anders houdt de ketel het niet warm. Met
+minder dan 7 dagen data blijft het aan. Gekoppelde ruimtes (bijvoorbeeld de
+badkamer) winnen altijd: vanaf 30 minuten voor hun comforttijd tot het eind
+staat warm water aan.
 
 ## 13. Adviezen (`recommendations/rules.py`)
 

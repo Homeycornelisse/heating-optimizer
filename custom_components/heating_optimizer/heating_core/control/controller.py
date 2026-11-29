@@ -69,6 +69,13 @@ class ControlInput:
     window_open: bool = False
     away: bool = False
     summer: bool = False
+    #: Eco never more than this below comfort (None = no limit). Smaller
+    #: swings mean shorter boiler runs.
+    max_setback: float | None = None
+    #: Raise the target at most this far above the room temperature at a
+    #: time (None = no limit). Used to warm up gently while a room with a
+    #: radiator without thermostat head is already too warm.
+    ramp_step: float | None = None
     # --- presence (per room, optional) ---
     occupied: bool | None = None  # None = no presence sensor or unavailable
     heat_on_presence: bool = False
@@ -151,7 +158,31 @@ def coast_minutes(inp: ControlInput) -> float | None:
 
 
 def decide(inp: ControlInput) -> Decision:
-    return compensate(inp, _decide_room(inp))
+    return compensate(inp, _ramp(inp, _decide_room(inp)))
+
+
+def _ramp(inp: ControlInput, d: Decision) -> Decision:
+    """Warm up in small steps: the target at most ``ramp_step`` above the room.
+
+    With a modulating (OpenTherm) boiler a small difference between room and
+    target asks for cooler water, so a radiator without thermostat head
+    elsewhere gives off less heat. Never below the floor; window/away/summer
+    and lower targets are not affected.
+    """
+    if (
+        inp.ramp_step is None
+        or d.setpoint is None
+        or inp.current_temperature is None
+        or d.reason not in ("comfort", "preheat", "presence")
+    ):
+        return d
+    cap = _round_step(inp.current_temperature + inp.ramp_step, inp.step)
+    if d.floor is not None:
+        cap = max(cap, d.floor)
+    if d.setpoint > cap:
+        d.details = {**d.details, "ramped_from": d.setpoint}
+        d.setpoint = cap
+    return d
 
 
 def compensate(inp: ControlInput, d: Decision) -> Decision:
@@ -192,6 +223,8 @@ def _decide_room(inp: ControlInput) -> Decision:
     # what this room should get. Too humid air is then an advice (ventilate),
     # not a reason to heat a bedroom to 21 °C.
     floor = max(inp.eco, inp.safe_floor) if inp.safe_floor is not None else inp.eco
+    if inp.max_setback is not None and inp.max_setback > 0:
+        floor = max(floor, inp.comfort - inp.max_setback)
     floor = min(floor, max(inp.comfort, inp.eco), inp.max_temperature)
     comfort = min(max(inp.comfort, floor), inp.max_temperature)
 

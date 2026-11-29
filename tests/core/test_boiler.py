@@ -59,3 +59,53 @@ def test_hot_water_from_water_meter_and_settings_comparison():
     res = compare_settings(rows, [(date(2026, 11, 10), 60.0), (date(2026, 11, 1), 70.0)])
     assert [x["value"] for x in res] == [70.0, 60.0]
     assert res[0]["gas_per_dd"] == 0.2 and res[1]["gas_per_dd"] == 0.16 and res[1]["until"] is None
+
+
+def test_meter_readings_become_short_flow_periods():
+    """+20 L reported hours after the last reading: about 3 minutes of flow, not hours (SYNTHETIC)."""
+    from heating_core.analytics.boiler import water_periods_from_meter
+
+    readings = [(T0, 74.257), (T0 + timedelta(hours=4, minutes=35), 74.277), (T0 + timedelta(hours=5), 74.277)]
+    periods = water_periods_from_meter(readings)
+    assert len(periods) == 1
+    start, end = periods[0]
+    assert end == T0 + timedelta(hours=4, minutes=35)
+    assert timedelta(minutes=3) <= end - start <= timedelta(minutes=4)
+    # boiler ran 4 hours around it with no room demand: only the overlap counts as hot water
+    runs = [(T0 + timedelta(hours=1), T0 + timedelta(hours=5))]
+    assert analyze_boiler(runs, [], periods).hot_water_minutes in (3, 4)
+
+
+def test_energy_from_power_series():
+    from heating_core.analytics.boiler import energy_kwh
+
+    # 1 h at 2 W, 1 h at 60 W -> 0.062 kWh
+    data, end = series([(60, 2), (60, 60)])
+    assert energy_kwh(data, end) == 0.062
+    assert energy_kwh([], end) is None
+
+
+def test_hot_water_profile_learns_weekday_hours():
+    """SYNTHETIC: shower on weekdays at 7, never in the weekend; toilet use ignored."""
+    from heating_core.analytics.boiler import hot_water_profile
+
+    start = datetime(2026, 1, 5)  # a Monday
+    rows = []
+    for day in range(14):
+        for hour in range(24):
+            t = start + timedelta(days=day, hours=hour)
+            liters, power = 0.0, 2.0
+            if hour == 7 and t.weekday() < 5:
+                liters, power = 40.0, 60.0  # shower
+            if hour == 12:
+                liters, power = 6.0, 2.0  # toilet: cold water, boiler idle
+            rows.append((t, liters, power))
+    p = hot_water_profile(rows)
+    assert p.days == 14
+    assert p.share[(0, 7)] == 1.0 and (5, 7) not in p.share and (0, 12) not in p.share
+    assert p.needed(datetime(2026, 1, 19, 6, 10)) is True  # Monday, the hour before
+    assert p.needed(datetime(2026, 1, 19, 14, 0)) is False
+    assert p.needed(datetime(2026, 1, 24, 7, 0)) is False  # Saturday
+    assert p.hours()[0] == [7]
+    # too little data: unknown
+    assert hot_water_profile(rows[:24 * 3]).needed(datetime(2026, 1, 19, 7)) is None

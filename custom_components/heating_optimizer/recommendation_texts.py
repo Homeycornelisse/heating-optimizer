@@ -22,7 +22,8 @@ TEXTS: dict[str, dict[str, dict[str, str]]] = {
         },
         "uncontrolled_overheating": {
             "title": "Warm door de radiator zonder thermostaatkop",
-            "problem": "{hours} uur per dag was het hier meer dan 1 °C warmer dan ingesteld, terwijl deze ruimte zelf geen warmte vroeg maar een andere ruimte wel.",
+            "problem": "{hours} uur per dag was het hier meer dan 1 °C warmer dan ingesteld, terwijl deze ruimte zelf geen warmte vroeg maar een andere ruimte wel. Wie stookte er toen (uren): {who}.",
+            "problem_alt": "{hours} uur per dag was het hier meer dan 1 °C warmer dan ingesteld, terwijl deze ruimte zelf geen warmte vroeg maar een andere ruimte wel.",
             "cause": "De radiator zonder thermostaatkop krijgt warm water zodra de ketel voor welke ruimte dan ook brandt. Hij is er vaak zodat de cv kan rondpompen.",
             "suggestion": "Draai die radiator half dicht met het voetventiel, zodat er nog wel water doorheen kan. Beter: laat een installateur een automatisch overstortventiel (bypass) bij de ketel plaatsen; dan kan op die radiator ook een thermostaatkop.",
             "comfort": "Positief: deze ruimte wordt niet meer te warm.",
@@ -103,7 +104,8 @@ TEXTS: dict[str, dict[str, dict[str, str]]] = {
         },
         "uncontrolled_overheating": {
             "title": "Warm because of the radiator without thermostat head",
-            "problem": "For {hours} hours a day this room was more than 1 °C warmer than set, while it asked for no heat itself but another room did.",
+            "problem": "For {hours} hours a day this room was more than 1 °C warmer than set, while it asked for no heat itself but another room did. Who was heating then (hours): {who}.",
+            "problem_alt": "For {hours} hours a day this room was more than 1 °C warmer than set, while it asked for no heat itself but another room did.",
             "cause": "The radiator without thermostat head gets hot water whenever the boiler runs for any room. It is often there so the heating water can circulate.",
             "suggestion": "Close that radiator half with its lockshield valve, so water can still flow. Better: have an installer fit an automatic bypass valve at the boiler; then this radiator can get a thermostat head too.",
             "comfort": "Positive: this room no longer overheats.",

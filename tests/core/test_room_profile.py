@@ -289,5 +289,11 @@ def test_uncontrolled_radiator_overheating():
     other_demand = set(times[:20])  # 20 hours in 2 days -> ~10 h/day
     rec = uncontrolled_overheating(room, other_demand)
     assert rec is not None and rec.params["hours"] >= 9
+    # who heats it: the office asked heat in the first 12 of those hours
+    office_on = TimeSeries.from_pairs("o", [(times[0], True), (times[12], False)])
+    office = RoomData(room_id="o", name="Office", window_start=times[0], window_end=times[-1],
+                      temperature=temp, setpoint=sp, heating_active=office_on)
+    rec = uncontrolled_overheating(room, other_demand, others=[room, office])
+    assert rec.evidence["by_room"] == {"Office": 12} and rec.params["who"] == "Office 12"
     room.uncontrolled_radiator = False
     assert uncontrolled_overheating(room, other_demand) is None

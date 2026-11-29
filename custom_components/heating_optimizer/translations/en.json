@@ -435,6 +435,9 @@
       "room_allowed_drop": {
         "name": "Allowed drop before switching back"
       },
+      "room_max_setback": {
+        "name": "Max setback below comfort"
+      },
       "max_temperature": {
         "name": "Maximum temperature"
       },

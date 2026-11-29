@@ -180,3 +180,4 @@ async def test_boiler_section(hass: HomeAssistant, hass_ws_client, freezer) -> N
     assert res["day"]["starts"] == 6 and res["day"]["short_runs"] == 6
     assert res["day"]["short_cycling"] is True
     assert res["condensing"] is False  # return 61 °C
+    assert res["power_now"] == 2.0 and res["kwh_24h"] > 0

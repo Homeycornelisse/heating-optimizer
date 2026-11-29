@@ -378,15 +378,24 @@ def _parse(s: str | None):
     return datetime.fromisoformat(s) if s else datetime.min
 
 
+def _asks_heat(room, at) -> bool:
+    if room.heating_active is None:
+        return False
+    v = room.heating_active.value_at(at)
+    return v is True or (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0)
+
+
 def uncontrolled_overheating(
-    data, any_demand_hours: set, comfort_margin: float = 1.0
+    data, any_demand_hours: set, comfort_margin: float = 1.0, others: list | None = None
 ) -> Recommendation | None:
     """A room with a radiator without thermostat head that overheats because
     other rooms ask for heat.
 
     Counted per hour in which some room asked for heat but this room did
     not, and this room was more than ``comfort_margin`` above its own
-    setpoint. Reported from one hour per day on average.
+    setpoint. Reported from one hour per day on average. With ``others``
+    (the other rooms) it also counts, per room, in how many of those hours
+    that room asked for heat: who heats this room.
     """
     from datetime import timedelta
 
@@ -394,20 +403,25 @@ def uncontrolled_overheating(
         return None
     days = max(1.0, (data.window_end - data.window_start).total_seconds() / 86400.0)
     hours = 0
+    by_room: dict[str, int] = {}
     for hour in any_demand_hours:
         if not (data.window_start <= hour < data.window_end):
             continue
         mid = hour + timedelta(minutes=30)
-        own = data.heating_active.value_at(mid) if data.heating_active is not None else None
-        if own is True or (isinstance(own, (int, float)) and not isinstance(own, bool) and own > 0):
+        if _asks_heat(data, mid):
             continue
         t = data.temperature.value_at(mid)
         sp = data.setpoint.value_at(mid)
         if isinstance(t, (int, float)) and isinstance(sp, (int, float)) and t - sp > comfort_margin:
             hours += 1
+            for other in others or []:
+                if other is not data and _asks_heat(other, mid):
+                    by_room[other.name] = by_room.get(other.name, 0) + 1
     per_day = round(hours / days, 1)
     if per_day < 1.0:
         return None
+    culprits = sorted(by_room.items(), key=lambda kv: -kv[1])
+    who = ", ".join(f"{name} {n}" for name, n in culprits[:3]) or None
     return Recommendation(
         code="uncontrolled_overheating",
         room=data.name,
@@ -416,7 +430,7 @@ def uncontrolled_overheating(
             f"For {per_day} hours a day this room was more than 1 °C warmer than set, while it asked "
             "for no heat itself but another room did."
         ),
-        evidence={"hours_per_day": per_day, "hours": hours},
+        evidence={"hours_per_day": per_day, "hours": hours, "by_room": dict(culprits)},
         possible_cause=(
             "The radiator without thermostat head gets hot water whenever the boiler runs for any room."
         ),
@@ -429,5 +443,5 @@ def uncontrolled_overheating(
         requires_installer=True,
         energy_saving=_no_saving("Not measured per room"),
         financial_saving=_no_money("Not measured per room"),
-        params={"hours": per_day},
+        params={"hours": per_day, "who": who},
     )

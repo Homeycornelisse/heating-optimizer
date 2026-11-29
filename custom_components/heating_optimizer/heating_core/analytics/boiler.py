@@ -167,3 +167,115 @@ def condensing(return_temperature: float | None) -> bool | None:
     if return_temperature is None:
         return None
     return return_temperature < CONDENSING_RETURN_MAX
+
+
+#: A tap or shower uses roughly this much water per minute; used to turn a
+#: meter-reading increase into the few minutes water actually flowed.
+TYPICAL_FLOW_L_PER_MIN = 6.0
+MAX_FLOW_WINDOW = timedelta(minutes=15)
+
+
+def water_periods_from_meter(
+    readings: list[tuple[datetime, float | None]], liters_per_unit: float = 1000.0
+) -> list[tuple[datetime, datetime]]:
+    """Periods with water flowing, from a cumulative meter reading.
+
+    A meter reports a new reading only after water was used, so the time
+    between two readings says nothing about how long water flowed. Each
+    increase is placed just before the new reading, lasting as long as that
+    volume takes at a typical tap flow (at least 30 s, at most 15 min).
+    Example: +20 L reported at 12:35 means water flowed about 12:32-12:35,
+    not since the previous reading hours earlier.
+    """
+    out: list[tuple[datetime, datetime]] = []
+    prev: float | None = None
+    for t, v in readings:
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            continue
+        if prev is not None and v > prev:
+            liters = (v - prev) * liters_per_unit
+            minutes = max(0.5, liters / TYPICAL_FLOW_L_PER_MIN)
+            length = min(timedelta(minutes=minutes), MAX_FLOW_WINDOW)
+            out.append((t - length, t))
+        prev = v
+    return out
+
+
+def energy_kwh(samples: list[tuple[datetime, float | bool | None]], end: datetime) -> float | None:
+    """Electricity used (kWh) from a power series in watts, step-wise."""
+    total_wh = 0.0
+    seen = False
+    for (t, v), nxt in zip(samples, [*samples[1:], (end, None)], strict=False):
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 and nxt[0] > t:
+            total_wh += v * (nxt[0] - t).total_seconds() / 3600.0
+            seen = True
+    return round(total_wh / 1000.0, 3) if seen else None
+
+
+# ------------------------------------------------------------ hot water habits
+
+#: An hour counts as "hot water used" from this much water (a hand wash is
+#: less, a shower or the kitchen tap for dishes is more).
+HOT_WATER_MIN_LITERS = 3.0
+#: ... and, when the boiler power is known, with the burner on for part of
+#: that hour (mean power above standby plus pump).
+HOT_WATER_MIN_MEAN_W = 15.0
+#: Keep water warm in an hour (or the hour before it) used on at least this
+#: share of those weekdays.
+HOT_WATER_NEEDED_SHARE = 0.3
+HOT_WATER_MIN_DAYS = 7
+
+
+@dataclass(slots=True)
+class HotWaterProfile:
+    """Share of days on which hot water was used, per weekday (0=Mon) and hour."""
+
+    days: int
+    share: dict[tuple[int, int], float] = field(default_factory=dict)
+
+    def needed(self, now: datetime, threshold: float = HOT_WATER_NEEDED_SHARE) -> bool | None:
+        """Hot water likely needed this hour or the next. None: too little data."""
+        if self.days < HOT_WATER_MIN_DAYS:
+            return None
+        nxt = now + timedelta(hours=1)
+        return any(
+            self.share.get((t.weekday(), t.hour), 0.0) >= threshold for t in (now, nxt)
+        )
+
+    def hours(self, threshold: float = HOT_WATER_NEEDED_SHARE) -> dict[int, list[int]]:
+        """Per weekday the hours with hot water use, for display."""
+        out: dict[int, list[int]] = {d: [] for d in range(7)}
+        for (d, h), v in sorted(self.share.items()):
+            if v >= threshold:
+                out[d].append(h)
+        return out
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"days": self.days, "hours": self.hours()}
+
+
+def hot_water_profile(rows: list[tuple[datetime, float | None, float | None]]) -> HotWaterProfile:
+    """Learn when hot water is used, from hourly values.
+
+    ``rows``: (local start of hour, litres used in that hour, mean boiler
+    power in W or None). An hour counts when enough water flowed and, if the
+    power is known, the boiler ran: cold water for the toilet or garden
+    does not count. The result is per weekday and hour the share of those
+    weekdays on which it happened; habits differ between a Monday and a
+    Sunday, so weekdays are kept apart.
+    """
+    dates: dict[int, set[date]] = {d: set() for d in range(7)}
+    used: dict[tuple[int, int], set[date]] = {}
+    for t, liters, power in rows:
+        if not isinstance(liters, (int, float)) or isinstance(liters, bool):
+            continue
+        dates[t.weekday()].add(t.date())
+        if liters < HOT_WATER_MIN_LITERS:
+            continue
+        if isinstance(power, (int, float)) and not isinstance(power, bool) and power < HOT_WATER_MIN_MEAN_W:
+            continue
+        used.setdefault((t.weekday(), t.hour), set()).add(t.date())
+    share = {
+        key: round(len(ds) / len(dates[key[0]]), 2) for key, ds in used.items() if dates[key[0]]
+    }
+    return HotWaterProfile(len(set().union(*dates.values())), share)

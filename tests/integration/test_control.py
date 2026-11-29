@@ -725,3 +725,75 @@ async def test_hot_water_schedule(hass: HomeAssistant, freezer) -> None:
     await control.async_evaluate()
     assert modes[-1].data["operation_mode"] == "auto"
     assert control.store.data["dhw_prev"] is None and not control.dhw_status()["override"]
+
+
+async def test_smart_hot_water_and_linked_room(hass: HomeAssistant, freezer) -> None:
+    """Learned habits switch hot water off in quiet hours; a linked room in comfort keeps it on (SYNTHETIC)."""
+    from unittest.mock import patch
+
+    from custom_components.heating_optimizer.heating_core.analytics.boiler import HotWaterProfile
+
+    freezer.move_to("2026-12-01 13:00:00+00:00")  # Tuesday 14:00 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    entry, _calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("water_heater.dhw", "auto", {"operation_list": ["auto", "heat", "off"]})
+    hass.states.async_set("sensor.water", "1.0", {"unit_of_measurement": "m³"})
+    modes = async_mock_service(hass, "water_heater", "set_operation_mode")
+    profile = HotWaterProfile(days=14, share={(1, 7): 1.0})  # only Tuesday 07:00
+    await control.store.async_set_boiler(
+        {"dhw_entity": "water_heater.dhw", "water_entity": "sensor.water", "dhw_smart": True}
+    )
+    control.set_mode("active")
+    # the bedroom is in comfort (schedule on): not linked yet -> learned habits decide
+    with patch.object(type(control), "_dhw_learn", return_value=profile):
+        await control.async_evaluate()
+    st = control.dhw_status()
+    assert st["learned_need"] is False and st["want_off"] and st["learned_hours"][1] == [7]
+    assert modes[-1].data["operation_mode"] == "off"
+    hass.states.async_set("water_heater.dhw", "off")
+
+    # link the bedroom: it is in comfort, so hot water must be available
+    await control.store.async_set_boiler(
+        {"dhw_entity": "water_heater.dhw", "water_entity": "sensor.water", "dhw_smart": True, "dhw_rooms": [sub]}
+    )
+    await control.async_evaluate()
+    st = control.dhw_status()
+    assert st["room_need"] == ["Bedroom"] and not st["want_off"]
+    assert modes[-1].data["operation_mode"] == "auto"
+
+
+async def test_too_little_data_keeps_hot_water_on(hass: HomeAssistant) -> None:
+    from unittest.mock import patch
+
+    from custom_components.heating_optimizer.heating_core.analytics.boiler import HotWaterProfile
+
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("water_heater.dhw", "auto", {"operation_list": ["auto", "heat", "off"]})
+    modes = async_mock_service(hass, "water_heater", "set_operation_mode")
+    await control.store.async_set_boiler(
+        {"dhw_entity": "water_heater.dhw", "water_entity": "sensor.water", "dhw_smart": True}
+    )
+    control.set_mode("active")
+    with patch.object(type(control), "_dhw_learn", return_value=HotWaterProfile(days=3)):
+        await control.async_evaluate()
+    assert control.dhw_status()["learned_need"] is None and not control.dhw_status()["want_off"]
+    assert modes == []
+
+
+async def test_bypass_room_too_warm_is_reported(hass: HomeAssistant) -> None:
+    """A room with a radiator without thermostat head, 3 °C above its target (SYNTHETIC)."""
+    from dataclasses import replace
+
+    entry, _calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.rooms[sub] = replace(control.rooms[sub], uncontrolled_radiator=True)
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=23.0))
+    control.state.room(sub).comfort = 20.0
+    control.state.room(sub).compensate = False
+    await control.async_evaluate()
+    assert control.state.bypass_hot == ["Bedroom"]
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=20.5))
+    await control.async_evaluate()
+    assert control.state.bypass_hot == []
