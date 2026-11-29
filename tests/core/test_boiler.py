@@ -74,3 +74,12 @@ def test_meter_readings_become_short_flow_periods():
     # boiler ran 4 hours around it with no room demand: only the overlap counts as hot water
     runs = [(T0 + timedelta(hours=1), T0 + timedelta(hours=5))]
     assert analyze_boiler(runs, [], periods).hot_water_minutes in (3, 4)
+
+
+def test_energy_from_power_series():
+    from heating_core.analytics.boiler import energy_kwh
+
+    # 1 h at 2 W, 1 h at 60 W -> 0.062 kWh
+    data, end = series([(60, 2), (60, 60)])
+    assert energy_kwh(data, end) == 0.062
+    assert energy_kwh([], end) is None

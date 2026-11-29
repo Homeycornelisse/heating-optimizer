@@ -600,6 +600,7 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     from .heating_core.analytics.boiler import (
         analyze_boiler,
         condensing,
+        energy_kwh,
         running_periods,
         water_periods_from_meter,
     )
@@ -656,7 +657,13 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                 pts.append((max(s.last_changed, start), v))
             return pts
 
-        runs = running_periods(series(power), run_t, end)
+        power_pts = series(power)
+        out["power_now"] = p_now
+        kwh = energy_kwh(power_pts, end)
+        out["kwh_24h"] = kwh
+        price = entry_settings(entry).get("electricity_price")
+        out["cost_24h"] = round(kwh * float(price), 2) if kwh is not None and isinstance(price, (int, float)) else None
+        runs = running_periods(power_pts, run_t, end)
         demand = None
         if demand_ids:
             demand = []

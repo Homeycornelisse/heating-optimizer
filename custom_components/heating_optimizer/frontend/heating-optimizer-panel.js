@@ -23,6 +23,7 @@ const I18N = {
     mfWait: "nog {n} dag(en), minstens 3 nodig", mfAdd: "Nieuwe instelling vanaf vandaag",
     mfBetter: "Van {a} naar {b} °C: {p}% minder gas bij hetzelfde weer.", mfWorse: "Van {a} naar {b} °C: {p}% meer gas bij hetzelfde weer.",
     log_set_dhw: "warm water",
+    bPowerNow: "Vermogen nu", bKwh: "Stroom 24 uur",
     bTitle: "Ketel", bUnknown: "Ketel (nog geen gegevens)", bYear: "Bouwjaar", bService: "Laatste onderhoud", bDue: "volgend onderhoud", bDueSoon: "onderhoud nodig vóór",
     bNow: "Ketel nu", bOn: "draait", bOff: "staat stil", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
     bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
@@ -223,6 +224,7 @@ const I18N = {
     mfWait: "{n} day(s) so far, at least 3 needed", mfAdd: "New setting from today",
     mfBetter: "From {a} to {b} °C: {p}% less gas in the same weather.", mfWorse: "From {a} to {b} °C: {p}% more gas in the same weather.",
     log_set_dhw: "hot water",
+    bPowerNow: "Power now", bKwh: "Electricity 24 h",
     bTitle: "Boiler", bUnknown: "Boiler (no details yet)", bYear: "Built", bService: "Last service", bDue: "next service", bDueSoon: "service due before",
     bNow: "Boiler now", bOn: "running", bOff: "idle", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
     bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
@@ -2196,6 +2198,8 @@ class HeatingOptimizerPanel extends HTMLElement {
     const d = r.burner || r.day;
     const stats = [];
     if (r.now != null) stats.push(`<div class="bstat ${r.now ? "bon" : ""}"><span>${esc(this._t("bNow"))}</span><b>${esc(r.now ? this._t("bOn") : this._t("bOff"))}</b></div>`);
+    if (r.power_now != null) stats.push(`<div class="bstat"><span>${esc(this._t("bPowerNow"))}</span><b>${esc(this._fmtNumber(r.power_now, 0))} W</b></div>`);
+    if (r.kwh_24h != null) stats.push(`<div class="bstat"><span>${esc(this._t("bKwh"))}</span><b>${esc(this._fmtNumber(r.kwh_24h, 2))} kWh</b>${r.cost_24h != null ? `<span>${esc(this._money(r.cost_24h, this._data?.entries?.[0]?.currency))}</span>` : ""}</div>`);
     if (d) {
       stats.push(`<div class="bstat"><span>${esc(this._t("bHours"))}</span><b>${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}</b></div>`);
       stats.push(`<div class="bstat"><span>${esc(this._t("bStarts"))}</span><b>${d.starts}</b></div>`);

@@ -2,6 +2,12 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.7] - 2026-11-29
+
+### Toegevoegd
+- Ketelkaart: "Vermogen nu" (W) en "Stroom 24 uur" (kWh, met kosten volgens
+  de ingestelde stroomprijs), uit de stroommeting van de tussenstekker.
+
 ## [0.12.6] - 2026-11-29
 
 ### Opgelost

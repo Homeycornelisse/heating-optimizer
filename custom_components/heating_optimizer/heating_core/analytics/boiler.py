@@ -199,3 +199,14 @@ def water_periods_from_meter(
             out.append((t - length, t))
         prev = v
     return out
+
+
+def energy_kwh(samples: list[tuple[datetime, float | bool | None]], end: datetime) -> float | None:
+    """Electricity used (kWh) from a power series in watts, step-wise."""
+    total_wh = 0.0
+    seen = False
+    for (t, v), nxt in zip(samples, [*samples[1:], (end, None)], strict=False):
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 and nxt[0] > t:
+            total_wh += v * (nxt[0] - t).total_seconds() / 3600.0
+            seen = True
+    return round(total_wh / 1000.0, 3) if seen else None
