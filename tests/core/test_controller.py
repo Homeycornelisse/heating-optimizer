@@ -160,3 +160,17 @@ def test_mould_floor_never_above_the_rooms_comfort():
     assert d.reason == "comfort" and d.setpoint == 18.0 and d.floor == 18.0
     d = decide(base(comfort=18.0, eco=15.0, safe_floor=16.5))
     assert d.reason == "eco" and d.setpoint == 16.5  # still lifts eco below comfort
+
+
+def test_max_setback_and_ramp():
+    # eco 15 but never more than 2 below comfort 19 -> 17
+    d = decide(base(comfort=19.0, eco=15.0, max_setback=2.0))
+    assert d.reason == "eco" and d.setpoint == 17.0
+    # ramp: room at 15, comfort 19 -> 15.5, but never below the floor (eco 16)
+    d = decide(base(schedule_on=True, current_temperature=15.0, comfort=19.0, ramp_step=0.5))
+    assert d.reason == "comfort" and d.setpoint == 16.0 and d.details["ramped_from"] == 19.0
+    # ramp never below the floor, and not for windows
+    d = decide(base(schedule_on=True, current_temperature=12.0, comfort=19.0, eco=16.0, ramp_step=0.5))
+    assert d.setpoint == 16.0
+    d = decide(base(schedule_on=True, window_open=True, ramp_step=0.5))
+    assert d.reason == "window_open"

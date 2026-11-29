@@ -35,6 +35,8 @@ ROOM_NUMBERS = (
                           native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
     RoomNumberDescription(key="allowed_drop", attr="allowed_drop", native_min_value=0, native_max_value=2,
                           native_step=0.1, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
+    RoomNumberDescription(key="max_setback", attr="max_setback", native_min_value=0, native_max_value=6,
+                          native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
 )
 # Only for rooms with a presence sensor.
 PRESENCE_NUMBERS = (

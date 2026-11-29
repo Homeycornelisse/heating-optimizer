@@ -14,7 +14,19 @@ const I18N = {
     dhwOffWindow: "uit van {a} tot {b}", dhwNeedsActive: "Het warmwaterschema werkt alleen als de regeling op Actief staat.",
     dhwOverride: "Handmatig aangezet: blijft aan tot het einde van dit venster.",
     dhwMinutes: "Warm water vandaag: {m} minuten branden ({p}% van de branduren).",
-    dhwEntity: "Warmwater-entiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
+    dhwSmart: "Slim: leer wanneer we warm water gebruiken",
+    dhwSmartHelp: "Hij kijkt naar je watermeter en ketel van de afgelopen 4 weken, per dag van de week. In uren waarin je zelden warm water gebruikt, houdt de ketel het water niet warm. De eerste week leert hij alleen en blijft warm water aan.",
+    dhwRooms: "Warm water klaar als deze ruimte op comfort gaat",
+    dhwRoomsHelp: "Bijvoorbeeld de badkamer: een half uur voor de comforttijd staat warm water aan, wat er ook geleerd is.",
+    dhwForRoom: "Warm water aan voor: {r}.",
+    dhwLearning: "Aan het leren ({d} van 7 dagen). Warm water blijft voorlopig aan.",
+    dhwLikely: "Rond deze tijd gebruik je meestal warm water: het blijft aan.",
+    dhwIdle: "Rond deze tijd gebruik je zelden warm water: de ketel houdt het niet warm.",
+    dhwHabits: "Geleerde uren",
+    maxSetback: "Maximaal omlaag",
+    maxSetbackHelp: "Maximaal omlaag: hoeveel graden de ruimte buiten comforttijd onder comfort mag zakken. Kleinere sprongen geven rustiger stoken en minder overwarming elders. 0 = geen grens.",
+    bypassActive: "Rustig opwarmen: {r} is te warm door de radiator zonder thermostaatkop. Andere ruimtes warmen in stapjes van een halve graad op.",
+    dhwEntity: "Warmwaterentiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
     dhwHelp: "Kies voor 'uit vanaf' en 'weer aan om' een tijd-entiteit (bijvoorbeeld bedtijd en opstaantijd) of typ een tijd zoals 23:00. In dat venster gaat het warme water uit; daarna terug naar de stand van daarvoor. Let op: in dat venster is er ook geen warm water uit de kraan.",
     bWater: "Watermeter", bWaterHelp: "Draait de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als warm water.",
     mfDelete: "Verwijderen", mfDeleteConfirm: "Deze instelling uit de vergelijking halen?",
@@ -215,6 +227,18 @@ const I18N = {
     dhwOffWindow: "off from {a} to {b}", dhwNeedsActive: "The hot water schedule only works when control is Active.",
     dhwOverride: "Switched on by hand: stays on until the end of this window.",
     dhwMinutes: "Hot water today: {m} minutes of burning ({p}% of burner hours).",
+    dhwSmart: "Smart: learn when we use hot water",
+    dhwSmartHelp: "It looks at your water meter and boiler over the last 4 weeks, per day of the week. In hours when you rarely use hot water, the boiler does not keep it warm. The first week it only learns and hot water stays on.",
+    dhwRooms: "Hot water ready when this room goes to comfort",
+    dhwRoomsHelp: "For example the bathroom: half an hour before its comfort time hot water is on, whatever was learned.",
+    dhwForRoom: "Hot water on for: {r}.",
+    dhwLearning: "Learning ({d} of 7 days). Hot water stays on for now.",
+    dhwLikely: "Around this time you usually use hot water: it stays on.",
+    dhwIdle: "Around this time you rarely use hot water: the boiler does not keep it warm.",
+    dhwHabits: "Learned hours",
+    maxSetback: "Max setback",
+    maxSetbackHelp: "Max setback: how many degrees below comfort the room may drop outside comfort time. Smaller jumps mean calmer heating and less overheating elsewhere. 0 = no limit.",
+    bypassActive: "Gentle warm-up: {r} is too warm because of the radiator without thermostat head. Other rooms warm up in steps of half a degree.",
     dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
     dhwHelp: "For 'off from' and 'on again at' pick a time entity (e.g. bedtime and wake-up time) or type a time like 23:00. In that window hot water is off; afterwards back to the previous mode. Note: there is no hot tap water in that window either.",
     bWater: "Water meter", bWaterHelp: "Boiler time while water flows and no room asks heat counts as hot water.",
@@ -1021,7 +1045,9 @@ class HeatingOptimizerPanel extends HTMLElement {
         <label>${esc(this._t("comfortTemp"))} ${this._numInput(c.entities.comfort, c.comfort, 0.5, 12, 24, "°C")}</label>
         <label>${esc(this._t("ecoTemp"))} ${this._numInput(c.entities.eco, c.eco, 0.5, 10, 21, "°C")}</label>
         <label>${esc(this._t("allowedDrop"))} ${this._numInput(c.entities.allowed_drop, c.allowed_drop, 0.1, 0, 2, "°C")}</label>
+        ${c.entities.max_setback ? `<label>${esc(this._t("maxSetback"))} ${this._numInput(c.entities.max_setback, c.max_setback, 0.5, 0, 6, "°C")}</label>` : ""}
       </div>
+      <p class="muted">${esc(this._t("maxSetbackHelp"))}</p>
       ${c.room_sensor ? `<label class="tgl comptgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.compensate || "")}" ${c.compensate ? "checked" : ""}><span>${esc(this._t("compensateLabel"))}</span></label>` : `<p class="muted">${esc(this._t("noRoomSensor"))}</p>`}
       <p class="muted">${esc(this._t("tempHelp"))}</p>
       ${this._windowSettings(c)}`;
@@ -1137,6 +1163,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <p class="muted">${esc(this._t(`modeHelp_${c.mode}`))}</p>
         <p class="muted">${seasonNow}</p>
         ${c.away ? `<p class="warnline">${esc(this._t("awayActive"))}</p>` : ""}
+        ${c.bypass_hot?.length ? `<p class="okline">${esc(this._t("bypassActive").replace("{r}", c.bypass_hot.join(", ")))}</p>` : ""}
       </div>
       <div class="rcards">${entry.rooms.map((r) => this._roomCtlCard(r, entry)).join("")}</div>`;
   }
@@ -1152,7 +1179,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     let tabs = "";
     if (m.kind === "boiler") {
       title = this._t("bTitle");
-      body = this._boilerEditHtml();
+      body = this._boilerEditHtml(entry);
     } else if (m.kind === "roomedit") {
       title = this._edit?.room_id ? (this._edit.name || "") : this._rl("newRoom");
       body = this._roomEditorHtml();
@@ -2246,7 +2273,19 @@ class HeatingOptimizerPanel extends HTMLElement {
       if (sch.off_window) line += ` · ${esc(this._t("dhwOffWindow").replace("{a}", sch.off_window[0]).replace("{b}", sch.off_window[1]))}`;
       const warn = sch.off_window && !sch.active ? `<p class="muted">${esc(this._t("dhwNeedsActive"))}</p>` : "";
       const ovr = sch.override ? `<p class="muted">${esc(this._t("dhwOverride"))}</p>` : "";
-      parts.push(`<p class="body14">${line}</p>${warn}${ovr}`);
+      let smart = "";
+      if (sch.smart) {
+        let why;
+        if (sch.room_need?.length) why = this._t("dhwForRoom").replace("{r}", sch.room_need.join(", "));
+        else if (sch.learned_need == null) why = this._t("dhwLearning").replace("{d}", sch.learned_days || 0);
+        else why = sch.learned_need ? this._t("dhwLikely") : this._t("dhwIdle");
+        const days = this._lang.startsWith("nl") ? ["ma", "di", "wo", "do", "vr", "za", "zo"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        const hrs = sch.learned_hours && sch.learned_need != null
+          ? Object.entries(sch.learned_hours).filter(([, h]) => h.length).map(([d, h]) => `${days[d]} ${h.map((x) => String(x).padStart(2, "0")).join(", ")}`).join(" · ")
+          : "";
+        smart = `<p class="body14">${esc(why)}</p>${hrs ? `<p class="muted">${esc(this._t("dhwHabits"))}: ${esc(hrs)}</p>` : ""}`;
+      }
+      parts.push(`<p class="body14">${line}</p>${smart}${warn}${ovr}`);
     }
     return parts.length ? `<h4>${esc(this._t("dhwTitle"))}</h4>${parts.join("")}` : "";
   }
@@ -2268,8 +2307,10 @@ class HeatingOptimizerPanel extends HTMLElement {
       <div class="sactions"><input class="num" type="number" min="25" max="90" step="1" data-mf-new="1" placeholder="°C"><button class="zbtn" data-mf-add="1">${esc(this._t("mfAdd"))}</button></div>`;
   }
 
-  _boilerEditHtml() {
+  _boilerEditHtml(entry) {
     const e = this._bedit || {};
+    const linked = new Set(e.dhw_rooms || []);
+    const roomBoxes = (entry?.rooms || []).map((r) => `<label class="tgl frow"><input type="checkbox" data-be-room="${esc(r.room_id)}" ${linked.has(r.room_id) ? "checked" : ""}><span>${esc(r.name)}</span></label>`).join("");
     const ent = (key, f) => {
       const opts = this._entityOptions(f);
       return `<input class="ent" list="be-${key}-dl" data-be="${key}" value="${esc(e[key] || "")}" placeholder="${esc(this._rl("none"))}"><datalist id="be-${key}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
@@ -2301,6 +2342,9 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${row(this._t("dhwOffTo"), ent("dhw_off_end", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
         <label class="tgl frow"><input type="checkbox" data-be-bool="dhw_away_off" ${e.dhw_away_off ? "checked" : ""}><span>${esc(this._t("dhwAway"))}</span></label>
         <p class="muted">${esc(this._t("dhwHelp"))}</p>
+        <label class="tgl frow"><input type="checkbox" data-be-bool="dhw_smart" ${e.dhw_smart ? "checked" : ""}><span>${esc(this._t("dhwSmart"))}</span></label>
+        <p class="muted">${esc(this._t("dhwSmartHelp"))}</p>
+        ${roomBoxes ? `<div class="clabel">${esc(this._t("dhwRooms"))}</div>${roomBoxes}<p class="muted">${esc(this._t("dhwRoomsHelp"))}</p>` : ""}
         <div class="sactions"><button class="zbtn act" data-be-save="1">${esc(this._rl("save"))}</button><button class="zbtn" data-close-modal="1">${esc(this._rl("cancel"))}</button></div>
       </div>`;
   }
@@ -2310,10 +2354,15 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (!e) return;
     root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
     root.querySelectorAll("[data-be-bool]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.beBool] = el.checked; }));
+    root.querySelectorAll("[data-be-room]").forEach((el) => el.addEventListener("change", () => {
+      e.dhw_rooms = [...root.querySelectorAll("[data-be-room]")].filter((x) => x.checked).map((x) => x.dataset.beRoom);
+    }));
     root.querySelector("[data-be-save]")?.addEventListener("click", async () => {
       const boiler = {};
       for (const k of ["brand", "model", "last_service", "photo", "power_entity", "flow_entity", "return_entity", "water_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
       if (e.dhw_away_off) boiler.dhw_away_off = true;
+      if (e.dhw_smart) boiler.dhw_smart = true;
+      if (Array.isArray(e.dhw_rooms) && e.dhw_rooms.length) boiler.dhw_rooms = e.dhw_rooms;
       if (Array.isArray(e.max_flow_history) && e.max_flow_history.length) boiler.max_flow_history = e.max_flow_history;
       for (const k of ["year", "run_threshold", "burner_threshold"]) if (e[k] !== "" && e[k] != null && !Number.isNaN(Number(e[k]))) boiler[k] = Number(e[k]);
       try {

@@ -435,6 +435,9 @@
       "room_allowed_drop": {
         "name": "Toegestane daling voor terugschakelen"
       },
+      "room_max_setback": {
+        "name": "Maximaal omlaag t.o.v. comfort"
+      },
       "max_temperature": {
         "name": "Maximumtemperatuur"
       },

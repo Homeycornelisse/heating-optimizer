@@ -61,6 +61,8 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "comfort": room.comfort,
             "eco": room.eco,
             "allowed_drop": room.allowed_drop,
+            "max_setback": room.max_setback,
+            "uncontrolled_radiator": rc.uncontrolled_radiator,
             "compensate": room.compensate,
             "room_sensor": rc.temperature,
             "schedule": rc.schedule,
@@ -100,6 +102,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
                 "comfort": eid(f"{room_id}_comfort_temperature"),
                 "eco": eid(f"{room_id}_eco_temperature"),
                 "allowed_drop": eid(f"{room_id}_allowed_drop"),
+                "max_setback": eid(f"{room_id}_max_setback"),
                 "compensate": eid(f"{room_id}_compensation"),
                 "heat_on_presence": eid(f"{room_id}_heat_on_presence"),
                 "eco_on_absence": eid(f"{room_id}_eco_on_absence"),
@@ -111,6 +114,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
     return {
         "mode": st.mode,
         "away": control.away,
+        "bypass_hot": list(st.bypass_hot),
         "activated": control.store.activated.isoformat() if control.store and control.store.activated else None,
         "changes_today": st.changes_today,
         "max_changes_per_day": st.max_changes_per_day,
@@ -564,6 +568,10 @@ BOILER_SCHEMA = vol.Schema(
         vol.Optional("dhw_off_start"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
         vol.Optional("dhw_off_end"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
         vol.Optional("dhw_away_off"): bool,
+        # learn when hot water is used and keep it warm only then
+        vol.Optional("dhw_smart"): bool,
+        # rooms (ids) whose comfort time needs hot water, e.g. the bathroom
+        vol.Optional("dhw_rooms"): [vol.All(str, vol.Length(max=64))],
         vol.Optional("max_flow_history"): [
             vol.Schema({vol.Required("date"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
                         vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=25, max=90))})

@@ -83,3 +83,29 @@ def test_energy_from_power_series():
     data, end = series([(60, 2), (60, 60)])
     assert energy_kwh(data, end) == 0.062
     assert energy_kwh([], end) is None
+
+
+def test_hot_water_profile_learns_weekday_hours():
+    """SYNTHETIC: shower on weekdays at 7, never in the weekend; toilet use ignored."""
+    from heating_core.analytics.boiler import hot_water_profile
+
+    start = datetime(2026, 1, 5)  # a Monday
+    rows = []
+    for day in range(14):
+        for hour in range(24):
+            t = start + timedelta(days=day, hours=hour)
+            liters, power = 0.0, 2.0
+            if hour == 7 and t.weekday() < 5:
+                liters, power = 40.0, 60.0  # shower
+            if hour == 12:
+                liters, power = 6.0, 2.0  # toilet: cold water, boiler idle
+            rows.append((t, liters, power))
+    p = hot_water_profile(rows)
+    assert p.days == 14
+    assert p.share[(0, 7)] == 1.0 and (5, 7) not in p.share and (0, 12) not in p.share
+    assert p.needed(datetime(2026, 1, 19, 6, 10)) is True  # Monday, the hour before
+    assert p.needed(datetime(2026, 1, 19, 14, 0)) is False
+    assert p.needed(datetime(2026, 1, 24, 7, 0)) is False  # Saturday
+    assert p.hours()[0] == [7]
+    # too little data: unknown
+    assert hot_water_profile(rows[:24 * 3]).needed(datetime(2026, 1, 19, 7)) is None

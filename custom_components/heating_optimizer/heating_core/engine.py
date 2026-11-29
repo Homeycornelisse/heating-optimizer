@@ -182,7 +182,7 @@ def analyze_home(data: HomeData) -> HomeResult:
     for p in profiles:
         recs.extend(room_recommendations(p, data.comfort))
     for room in data.rooms:
-        rec = uncontrolled_overheating(room, data.heating_hours)
+        rec = uncontrolled_overheating(room, data.heating_hours, others=data.rooms)
         if rec is not None:
             recs.append(rec)
 

@@ -41,8 +41,10 @@ regelt hij op het gemiddelde.
 - Eén lijst met verbeterpunten, op volgorde van wat het oplevert.
 
 **Het kijkt naar je ketel** (optioneel). Met een slimme stekker, watermeter
-of OpenTherm: branduren, pendelen, hoeveel tijd naar warm water gaat, warm
-water 's nachts uit, en meten wat een lagere aanvoertemperatuur oplevert.
+of OpenTherm: branduren, pendelen, hoeveel tijd naar warm water gaat, en
+meten wat een lagere aanvoertemperatuur oplevert. Warm water kan slim: hij
+leert wanneer je het gebruikt, houdt het alleen dan warm, en zorgt dat het
+klaar is als bijvoorbeeld de badkamer op comfort gaat.
 
 Ketel- en veiligheidsinstellingen raakt hij nooit aan. Hij zet alleen de
 doeltemperatuur van je thermostaten (en, als je dat kiest, het warme water).
