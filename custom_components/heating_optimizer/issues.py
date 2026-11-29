@@ -33,6 +33,7 @@ from .const import (
 )
 
 ISSUE_MISSING = "missing_entities"
+ISSUE_BAD_DEMAND = "invalid_heat_demand"
 _ENTITY_ID = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 
 _SETTING_KEYS = (
@@ -164,4 +165,39 @@ def async_report_conflict(hass: HomeAssistant, automation: str, thermostat: str,
             "thermostat": therm_st.name if therm_st is not None else thermostat,
             "room": room,
         },
+    )
+
+
+@callback
+def async_check_heat_demand(hass: HomeAssistant, rooms: list) -> None:
+    """A heat-demand entity must be a percentage or on/off, not text.
+
+    Example: a Tado "mode" sensor (HOME/AWAY) picked by mistake. Read as a
+    heat demand, "HOME" would mean "asking heat all day".
+    """
+    from .adapters.ha_recorder import DEMAND_OFF, DEMAND_ON
+
+    bad: list[str] = []
+    for rc in rooms:
+        st = hass.states.get(rc.heat_demand) if rc.heat_demand else None
+        if st is None or st.state in ("unavailable", "unknown"):
+            continue
+        try:
+            float(st.state)
+            continue
+        except ValueError:
+            pass
+        if st.state.lower() not in DEMAND_ON | DEMAND_OFF:
+            bad.append(f"- {rc.name}: `{rc.heat_demand}` = {st.state}")
+    if not bad:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_BAD_DEMAND)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        ISSUE_BAD_DEMAND,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_BAD_DEMAND,
+        translation_placeholders={"rooms": "\n".join(bad)},
     )

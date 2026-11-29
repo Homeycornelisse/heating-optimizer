@@ -69,3 +69,9 @@ def test_fetch_plan_covers_all_inputs():
     assert {"climate.r", "fan.v"} <= plan.attribute_ids
     assert {"sensor.t", "sensor.d", "binary_sensor.w", "sensor.o", "sensor.g", "sensor.gp", "sensor.ep"} <= plan.history_ids
     assert "sensor.g" in plan.stat_change_ids and {"sensor.t", "sensor.o", "sensor.gp"} <= plan.stat_mean_ids
+
+
+def test_demand_series_ignores_text_such_as_a_tado_mode():
+    ts = rec.demand_series("d", [_st("s.x", "45", 0), _st("s.x", "0", 1), _st("s.x", "heating", 2),
+                                 _st("s.x", "HOME", 3), _st("s.x", "off", 4)])
+    assert [s.value for s in ts.samples] == [True, False, True, None, False]

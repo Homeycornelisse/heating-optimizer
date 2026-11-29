@@ -573,6 +573,10 @@
     "automation_conflict": {
       "title": "Een andere automatisering stuurt ook {thermostat}",
       "description": "De automatisering **{automation}** (`{automation_id}`) heeft de thermostaat {thermostat} in {room} aangepast. Heating Optimizer pauzeert die ruimte dan, want twee regelaars op één thermostaat werken elkaar tegen.\n\nLaat er één de baas zijn: haal de thermostaat uit de automatisering, of zet de regeling van Heating Optimizer voor {room} uit. Heating Optimizer zet de verwarming zelf al lager als iedereen weg is, als een raam openstaat en in de zomer."
+    },
+    "invalid_heat_demand": {
+      "title": "Heating Optimizer: een warmtevraag-entiteit geeft geen warmtevraag",
+      "description": "De warmtevraag van deze ruimtes is gekoppeld aan een entiteit die tekst geeft in plaats van een percentage of aan/uit:\n\n{rooms}\n\nDie wordt genegeerd; voorlopig gebruikt Heating Optimizer of de thermostaat zelf aan het verwarmen is. Kies de juiste entiteit in het paneel (Instellingen, Ruimtes); bij Tado meestal `sensor.<ruimte>_verwarmen`."
     }
   }
 }

@@ -75,6 +75,23 @@ def binary_series(name: str, states: list[State]) -> TimeSeries:
     return TimeSeries(name, None, samples)
 
 
+#: Words that mean "asking for heat" / "not asking" in a heat-demand entity.
+#: Anything else (e.g. a Tado mode "HOME") is not a heat demand at all.
+DEMAND_ON = {"on", "true", "heating", "heat"}
+DEMAND_OFF = {"off", "false", "idle", "cooling", "fan"}
+
+
+def demand_series(name: str, states: list[State]) -> TimeSeries:
+    """Heat demand: a number above 0 (percentage) or on/heating. Other text is unknown."""
+    samples: list[Sample] = []
+    for st in states:
+        num = _float(st.state)
+        word = st.state.lower()
+        value = num > 0 if num is not None else True if word in DEMAND_ON else False if word in DEMAND_OFF else None
+        samples.append(Sample(_utc(st.last_changed), value))
+    return TimeSeries(name, None, samples)
+
+
 def climate_series(entity_id: str, states: list[State], unit: str | None) -> dict[str, TimeSeries]:
     """Split climate history into temperature, setpoint, action and humidity."""
     temp, sp, act, hum = [], [], [], []
@@ -398,8 +415,9 @@ def _room_data(
         setpoint = clim["setpoint"]
 
     heating_active: TimeSeries | None = None
-    if rc.heat_demand and states.get(rc.heat_demand):
-        heating_active = binary_series(rc.heat_demand, states[rc.heat_demand])
+    demand = demand_series(rc.heat_demand, states[rc.heat_demand]) if rc.heat_demand and states.get(rc.heat_demand) else None
+    if demand is not None and any(s.value is not None for s in demand.samples):
+        heating_active = demand
     elif clim is not None and any(s.value is not None for s in clim["action"].samples):
         heating_active = clim["action"]
 

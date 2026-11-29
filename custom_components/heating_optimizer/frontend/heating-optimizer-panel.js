@@ -94,7 +94,8 @@ const I18N = {
     why_use_reference_less: "Verbruik: {pct}% minder gas per graaddag dan je huis nodig had vóór de automatische regeling ({week} tegen {expected} m³).",
     why_use_reference_same: "Verbruik: gelijk aan wat je huis vóór de automatische regeling per graaddag nodig had ({week} m³).",
     why_waste: "Verspilling: {pct}% van de verwarmingsuren was verspild ({hours} van {heat} uur per dag: raam open, radiator zonder effect of meestoken).",
-    why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur; {cold}% van de comforturen was een ruimte meer dan 1 °C te koud.",
+    why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur.",
+    why_comfort_cold: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur; {cold}% van de comforturen was een ruimte meer dan 1 °C te koud.",
     why_learning: "Nog aan het leren: {parts}. Die tellen mee zodra er genoeg metingen zijn.",
     part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
@@ -325,7 +326,8 @@ const I18N = {
     why_use_reference_less: "Use: {pct}% less gas per degree day than your house needed before automatic control ({week} vs {expected} m³).",
     why_use_reference_same: "Use: the same per degree day as your house needed before automatic control ({week} m³).",
     why_waste: "Waste: {pct}% of the heating hours were wasted ({hours} of {heat} hours a day: window open, radiator without effect or a radiator without thermostat head).",
-    why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature; {cold}% of the comfort hours a room was more than 1 °C too cold.",
+    why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature.",
+    why_comfort_cold: "Comfort: rooms are on average {dev} °C away from their set temperature; {cold}% of the comfort hours a room was more than 1 °C too cold.",
     why_learning: "Still learning: {parts}. They count once there are enough measurements.",
     part_use: "use", part_waste: "waste", part_comfort: "comfort", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
@@ -1955,6 +1957,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       const key = r.pct > 2 ? "_more" : r.pct < -2 ? "_less" : "_same";
       return t(r.code + key).replace("{pct}", Math.abs(r.pct)).replace("{week}", num(r.week, 2)).replace("{expected}", num(r.expected, 2));
     }
+    if (r.code === "comfort" && r.cold_pct != null) return t("comfort_cold").replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct);
     if (r.code === "learning") return t("learning").replace("{parts}", (r.parts || []).map((p) => this._t("part_" + p)).join(", "));
     return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "")
       .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–");

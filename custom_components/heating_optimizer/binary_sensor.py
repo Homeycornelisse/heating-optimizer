@@ -16,7 +16,7 @@ from homeassistant.core import Event, EventStateChangedData, HomeAssistant, Stat
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .adapters.ha_recorder import BINARY_ON, HEATING_ACTIONS
+from .adapters.ha_recorder import DEMAND_OFF, DEMAND_ON, HEATING_ACTIONS
 from .const import SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, HeatingOptimizerCoordinator
 from .entity import HomeEntity, RoomEntity
@@ -39,7 +39,12 @@ def demand_from_state(state: State | None, *, is_climate: bool) -> bool | None:
     try:
         return float(state.state) > 0
     except ValueError:
-        return state.state.lower() in BINARY_ON
+        word = state.state.lower()
+        if word in DEMAND_ON:
+            return True
+        if word in DEMAND_OFF:
+            return False
+        return None  # text such as a Tado mode "HOME" is no heat demand
 
 
 def room_demand_source(room: RoomConfig) -> tuple[str | None, bool]:

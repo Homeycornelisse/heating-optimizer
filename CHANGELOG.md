@@ -2,6 +2,19 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.17.1] - 2026-11-29
+
+### Opgelost
+- Een warmtevraag-entiteit die tekst geeft (bijvoorbeeld een Tado-modus
+  "HOME") telde als "vraagt warmte". Daardoor leek een ruimte 24 uur per dag
+  te stoken en werd een ruimte met een radiator zonder thermostaatkop
+  onterecht als "meegestookt" geteld. Tekst wordt nu genegeerd (dan geldt de
+  stookstand van de thermostaat zelf) en er komt een melding onder
+  Reparaties.
+- Het paneel kreeg de details van de stookgrens (weggelaten dagen,
+  validatie) niet door; nu wel.
+- Comfort zonder gemeten comforturen toonde "–%".
+
 ## [0.17.0] - 2026-11-29
 
 ### Verbeterd: stookgrens

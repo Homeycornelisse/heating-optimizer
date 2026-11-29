@@ -303,6 +303,8 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
         "values": data["values"],
         "issues": data["issues"],
         "heat_cost_now": data["heat_cost_now"],
+        "score_inputs": data.get("score_inputs"),
+        "heating_limit_details": data.get("heating_limit_details"),
     }
     profiles = {r["room_id"]: r for r in data["rooms"]}
     for room in payload["rooms"]:

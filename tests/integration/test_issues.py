@@ -66,3 +66,22 @@ async def test_change_by_automation_is_named(hass: HomeAssistant) -> None:
     assert issue.translation_placeholders["automation"] == "Leaving home"
     assert issue.translation_placeholders["room"] == "Bedroom"
     assert control.state.log[0]["details"]["automation"] == "automation.leaving"
+
+
+async def test_text_heat_demand_is_reported_and_ignored(hass: HomeAssistant) -> None:
+    from custom_components.heating_optimizer.binary_sensor import demand_from_state
+    from custom_components.heating_optimizer.issues import ISSUE_BAD_DEMAND, async_check_heat_demand
+
+    rooms = [RoomConfig(room_id="k", name="Kantoor", heat_demand="sensor.werkkamer_tado_mode"),
+             RoomConfig(room_id="g", name="Gang", heat_demand="sensor.gang_verwarmen")]
+    hass.states.async_set("sensor.werkkamer_tado_mode", "HOME")
+    hass.states.async_set("sensor.gang_verwarmen", "61.0")
+    assert demand_from_state(hass.states.get("sensor.werkkamer_tado_mode"), is_climate=False) is None
+    assert demand_from_state(hass.states.get("sensor.gang_verwarmen"), is_climate=False) is True
+    async_check_heat_demand(hass, rooms)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_BAD_DEMAND)
+    assert issue is not None and "Kantoor" in issue.translation_placeholders["rooms"]
+    assert "Gang" not in issue.translation_placeholders["rooms"]
+    hass.states.async_set("sensor.werkkamer_tado_mode", "0")
+    async_check_heat_demand(hass, rooms)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_BAD_DEMAND) is None

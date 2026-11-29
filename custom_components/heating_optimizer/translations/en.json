@@ -573,6 +573,10 @@
     "automation_conflict": {
       "title": "Another automation also controls {thermostat}",
       "description": "The automation **{automation}** (`{automation_id}`) changed the thermostat {thermostat} in {room}. Heating Optimizer then pauses that room, because two controllers on one thermostat work against each other.\n\nLet one of them be in charge: remove the thermostat from the automation, or switch off Heating Optimizer's control for {room}. Heating Optimizer already turns heating down when everybody is away, when a window is open and in summer."
+    },
+    "invalid_heat_demand": {
+      "title": "Heating Optimizer: a heat-demand entity does not show heat demand",
+      "description": "The heat demand of these rooms is linked to an entity that gives text instead of a percentage or on/off:\n\n{rooms}\n\nIt is ignored; for now the thermostat's own heating state is used. Pick the right entity in the panel (Settings, Rooms); for Tado usually the room's heating percentage sensor."
     }
   }
 }
