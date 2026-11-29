@@ -10,7 +10,7 @@ from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_PRESENCE, SUBENTRY_ROOM
+from .const import CONF_PRESENCE, CONF_WINDOWS, SUBENTRY_ROOM
 from .control import ControlState, RoomControl
 from .coordinator import HeatingOptimizerConfigEntry
 from .entity import HomeEntity, RoomEntity
@@ -43,6 +43,11 @@ PRESENCE_NUMBERS = (
     RoomNumberDescription(key="absence_delay", attr="absence_delay_min", native_min_value=5, native_max_value=480,
                           native_step=5, native_unit_of_measurement=UnitOfTime.MINUTES),
 )
+# Only for rooms with window or door sensors.
+WINDOW_NUMBERS = (
+    RoomNumberDescription(key="window_delay", attr="window_delay_min", native_min_value=0, native_max_value=60,
+                          native_step=1, native_unit_of_measurement=UnitOfTime.MINUTES),
+)
 HOME_NUMBERS = (
     HomeNumberDescription(key="max_temperature", attr="max_temperature", native_min_value=16, native_max_value=25,
                           native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
@@ -68,7 +73,9 @@ async def async_setup_entry(
             async_add_entities(
                 (
                     RoomControlNumber(entry, room_id, sub.title, d, lambda r=room_id: control.state.room(r))
-                    for d in ROOM_NUMBERS + (PRESENCE_NUMBERS if sub.data.get(CONF_PRESENCE) else ())
+                    for d in ROOM_NUMBERS
+                    + (PRESENCE_NUMBERS if sub.data.get(CONF_PRESENCE) else ())
+                    + (WINDOW_NUMBERS if sub.data.get(CONF_WINDOWS) else ())
                 ),
                 config_subentry_id=room_id,
             )

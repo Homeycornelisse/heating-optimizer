@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .adapters.ha_recorder import async_collect
 from .const import (
     CONF_AREA,
+    CONF_BATTERIES,
     CONF_CLIMATE,
     CONF_COMFORT_END,
     CONF_COMFORT_START,
@@ -115,6 +116,7 @@ def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]
         valve_position=data.get(CONF_VALVE),
         windows=list(data.get(CONF_WINDOWS) or []),
         presence=data.get(CONF_PRESENCE),
+        batteries=list(data.get(CONF_BATTERIES, [])),
         power=data.get(CONF_POWER),
         energy=data.get(CONF_ENERGY),
         flow_temperature=data.get(CONF_FLOW_TEMP),

@@ -66,6 +66,9 @@ class RoomConfig:
     valve_position: str | None = None
     windows: list[str] = field(default_factory=list)
     presence: str | None = None
+    #: Extra battery entities for this room (e.g. radiator valves that are a
+    #: separate device). Batteries of the room's own devices are found automatically.
+    batteries: list[str] = field(default_factory=list)
     power: str | None = None
     energy: str | None = None
     flow_temperature: str | None = None

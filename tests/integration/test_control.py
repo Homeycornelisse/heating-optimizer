@@ -89,7 +89,8 @@ async def test_active_mode_sets_setpoint_and_respects_limits(hass: HomeAssistant
     await hass.async_block_till_done()
     assert len(calls) == 1
 
-    # Opening a window acts at once (eco = 16 °C), despite the interval.
+    # Opening a window acts at once with a delay of 0 (eco = 16 °C), despite the interval.
+    control.state.room(sub).window_delay_min = 0
     hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
     await hass.async_block_till_done()
     assert len(calls) == 2 and calls[1].data["temperature"] == 16.0
@@ -539,3 +540,80 @@ async def test_radiator_without_effect_is_protected(hass: HomeAssistant, freezer
     control.resume(sub)  # the user fixed the radiator
     await hass.async_block_till_done()
     assert room.no_effect_until is None
+
+
+async def test_window_or_door_delay(hass: HomeAssistant, freezer) -> None:
+    """A door opened briefly changes nothing; open longer: eco; closed: program resumes (SYNTHETIC)."""
+    entry, calls, ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    assert f"{entry.entry_id}_{sub}_window_delay" in {
+        e.unique_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    }
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert calls[-1].data["temperature"] == 20.0
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert room.window_delay_min == 2
+
+    async def step(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set(
+            "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=5)).isoformat()}
+        )
+        await control.async_evaluate()
+
+    # walking through: open 1 minute, then closed -> nothing sent
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    await step(1)
+    assert room.decision.reason == "comfort" and room.window_open_since is not None
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await step(1)
+    assert len(calls) == 1
+
+    # airing: open for longer than the delay -> heating down to eco
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    await step(3)
+    assert room.decision.reason == "window_open" and calls[-1].data["temperature"] == 16.0
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+
+    # closed again: the program resumes at once
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert room.decision.reason == "comfort" and calls[-1].data["temperature"] == 20.0
+
+
+async def test_room_batteries(hass: HomeAssistant) -> None:
+    """Batteries: picked by the user, or found in the room's area; low at <= 20 % (SYNTHETIC)."""
+    from custom_components.heating_optimizer.websocket import entry_payload
+
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(18.0))
+    hass.states.async_set("binary_sensor.valve_battery", "on", {"device_class": "battery", "friendly_name": "Valve"})
+    ent_reg = er.async_get(hass)
+    for uid, eid in (("pir", "sensor.pir_battery"), ("door", "sensor.door_battery")):
+        e = ent_reg.async_get_or_create("sensor", "test", uid, suggested_object_id=eid.split(".")[1])
+        ent_reg.async_update_entity(e.entity_id, area_id="bedroom")
+    hass.states.async_set("sensor.pir_battery", "64", {"device_class": "battery", "unit_of_measurement": "%"})
+    hass.states.async_set("sensor.door_battery", "12", {"device_class": "battery", "unit_of_measurement": "%"})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "bedroom", "climate_entity": "climate.bedroom",
+                      "battery_entities": ["binary_sensor.valve_battery"]},
+                subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    bats = entry_payload(hass, entry)["rooms"][0]["batteries"]
+    by_id = {b["entity_id"]: b for b in bats}
+    assert set(by_id) == {"binary_sensor.valve_battery", "sensor.pir_battery", "sensor.door_battery"}
+    assert by_id["binary_sensor.valve_battery"]["low"] and by_id["sensor.door_battery"]["low"]
+    assert not by_id["sensor.pir_battery"]["low"] and by_id["sensor.pir_battery"]["level"] == 64
+    assert bats[-1]["entity_id"] == "sensor.pir_battery"  # low ones first

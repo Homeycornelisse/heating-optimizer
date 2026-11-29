@@ -144,7 +144,8 @@
             "schedule_entity": "Comfortschema",
             "comfort_start_entity": "Comfort vanaf (tijd-entiteit)",
             "comfort_end_entity": "Comfort tot (tijd-entiteit)",
-            "uncontrolled_radiator": "Radiator zonder thermostaatkop"
+            "uncontrolled_radiator": "Radiator zonder thermostaatkop",
+            "battery_entities": "Batterijen (optioneel)"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
@@ -154,7 +155,8 @@
             "schedule_entity": "Optioneel. Makkelijker is een eigen weekschema in de tab Heating Optimizer → Regeling. Kies hier alleen een bestaande Schema-helper van Home Assistant als je die al gebruikt.",
             "comfort_start_entity": "In plaats van een schema: een entiteit met een tijd, bijvoorbeeld je bedtijd uit een slaapcoach (input_datetime of tekst zoals 01:00). Vanaf dit moment is de ruimte warm.",
             "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan.",
-            "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt."
+            "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt.",
+            "battery_entities": "Batterijsensoren van apparaten in deze ruimte. Batterijen van de gekozen thermostaat en sensoren, en van apparaten in dit gebied, worden automatisch gevonden. Voeg hier andere toe, bijvoorbeeld radiatorkranen die een apart apparaat zijn."
           }
         },
         "reconfigure": {
@@ -177,7 +179,8 @@
             "schedule_entity": "Comfortschema",
             "comfort_start_entity": "Comfort vanaf (tijd-entiteit)",
             "comfort_end_entity": "Comfort tot (tijd-entiteit)",
-            "uncontrolled_radiator": "Radiator zonder thermostaatkop"
+            "uncontrolled_radiator": "Radiator zonder thermostaatkop",
+            "battery_entities": "Batterijen (optioneel)"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
@@ -187,7 +190,8 @@
             "schedule_entity": "Optioneel. Makkelijker is een eigen weekschema in de tab Heating Optimizer → Regeling. Kies hier alleen een bestaande Schema-helper van Home Assistant als je die al gebruikt.",
             "comfort_start_entity": "In plaats van een schema: een entiteit met een tijd, bijvoorbeeld je bedtijd uit een slaapcoach (input_datetime of tekst zoals 01:00). Vanaf dit moment is de ruimte warm.",
             "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan.",
-            "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt."
+            "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt.",
+            "battery_entities": "Batterijsensoren van apparaten in deze ruimte. Batterijen van de gekozen thermostaat en sensoren, en van apparaten in dit gebied, worden automatisch gevonden. Voeg hier andere toe, bijvoorbeeld radiatorkranen die een apart apparaat zijn."
           }
         }
       },
@@ -446,6 +450,9 @@
       },
       "room_absence_delay": {
         "name": "Afwezig na"
+      },
+      "room_window_delay": {
+        "name": "Raam/deur open: verwarming lager na"
       }
     }
   },

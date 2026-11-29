@@ -25,6 +25,7 @@ from .const import (
     CONF_AWAY_DELAY,
     CONF_AWAY_PERSONS,
     CONF_AWAY_SWITCH,
+    CONF_BATTERIES,
     CONF_CLIMATE,
     CONF_COMFORT_END,
     CONF_COMFORT_START,
@@ -173,6 +174,15 @@ ROOM_ENTITIES_SCHEMA = vol.Schema(
         vol.Optional(CONF_HUMIDITY): _ent("sensor", "humidity"),
         vol.Optional(CONF_VALVE): _ent(["sensor", "number", "valve"]),
         vol.Optional(CONF_WINDOWS): _ent("binary_sensor", ["window", "door", "opening"], multiple=True),
+        vol.Optional(CONF_BATTERIES): selector.EntitySelector(
+            selector.EntitySelectorConfig(
+                filter=[
+                    selector.EntityFilterSelectorConfig(domain="sensor", device_class="battery"),
+                    selector.EntityFilterSelectorConfig(domain="binary_sensor", device_class="battery"),
+                ],
+                multiple=True,
+            )
+        ),
         vol.Optional(CONF_PRESENCE): _ent("binary_sensor", ["occupancy", "presence", "motion"]),
         vol.Optional(CONF_POWER): _ent("sensor", "power"),
         vol.Optional(CONF_ENERGY): _ent("sensor", "energy"),

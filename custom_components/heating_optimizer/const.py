@@ -57,6 +57,8 @@ CONF_FLOW_TEMP: Final = "flow_temperature_sensor"
 CONF_RETURN_TEMP: Final = "return_temperature_sensor"
 CONF_VENTILATION_TYPE: Final = "ventilation_type"
 CONF_UNCONTROLLED_RADIATOR: Final = "uncontrolled_radiator"
+CONF_BATTERIES: Final = "battery_entities"
+BATTERY_LOW_PERCENT: Final = 20
 CONF_VENTILATION: Final = "ventilation_entity"
 CONF_SCHEDULE: Final = "schedule_entity"
 CONF_COMFORT_START: Final = "comfort_start_entity"
@@ -89,6 +91,7 @@ ROOM_ENTITY_KEYS: Final = (
     CONF_VENTILATION_TYPE,
     CONF_VENTILATION,
     CONF_UNCONTROLLED_RADIATOR,
+    CONF_BATTERIES,
     CONF_SCHEDULE,
     CONF_COMFORT_START,
     CONF_COMFORT_END,
@@ -142,6 +145,7 @@ DEFAULT_MAX_OFFSET: Final = 3.0
 COMPENSATION_DEADBAND: Final = 1.0
 #: A room sensor that did not change for this long is treated as stale.
 ROOM_SENSOR_STALE: Final = timedelta(hours=6)
+DEFAULT_WINDOW_DELAY: Final = 2  # minutes a window/door must be open before heating goes down
 DEFAULT_PRESENCE_DELAY: Final = 5  # minutes of presence before heating starts
 DEFAULT_ABSENCE_DELAY: Final = 30  # minutes without presence before heating stops
 NO_EFFECT_AFTER: Final = timedelta(hours=3)  # full heat request without warming

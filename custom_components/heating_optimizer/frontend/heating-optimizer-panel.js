@@ -10,6 +10,12 @@
 
 const I18N = {
   nl: {
+    batTitle: "Batterijen", batLow: "bijna leeg", batOk: "in orde", batChip: "{n} batterij(en) bijna leeg",
+    batNone: "Geen batterijen gevonden. Kies ze bij de ruimte (opnieuw configureren → Batterijen), of zet het apparaat in het gebied van deze ruimte.",
+    windowsTitle: "Ramen en deuren", noWindows: "Nog geen raam- of deursensoren. Kies ze via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren (je kunt er meerdere kiezen).",
+    windowDelay: "Verwarming lager na", openWord: "open", closedWord: "dicht",
+    windowHelp: "Staat een raam of deur langer open dan deze tijd, dan gaat de verwarming naar de ondergrens (eco, nooit lager dan veilig tegen vocht). Zo start de verwarming niet als je even een deur doorloopt. Is alles weer dicht, dan gaat het programma meteen verder en warmt de kamer weer op als dat nodig is. 0 minuten = direct.",
+    windowCounting: "raam of deur open, nog binnen de wachttijd",
     noEffectLine: "De radiator gaf 3 uur geen warmte. Om de ketel niet voor niets te laten draaien, vraagt de regeling geen warmte tot", seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
     season_auto: "Automatisch", season_heating: "Stookseizoen", season_summer: "Zomer",
     seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer", outdoor72: "buiten gemiddeld (3 dagen)",
@@ -159,6 +165,12 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
+    batTitle: "Batteries", batLow: "almost empty", batOk: "OK", batChip: "{n} batter(y/ies) almost empty",
+    batNone: "No batteries found. Pick them for the room (reconfigure → Batteries), or put the device in this room's area.",
+    windowsTitle: "Windows and doors", noWindows: "No window or door sensors yet. Pick them via Settings → Devices & services → Heating Optimizer → room → reconfigure (you can pick several).",
+    windowDelay: "Heating down after", openWord: "open", closedWord: "closed",
+    windowHelp: "If a window or door is open longer than this, heating goes to the lower limit (eco, never below what is safe against damp). Walking through a door does not change anything. When everything is closed again, the program continues at once and the room warms up again if needed. 0 minutes = at once.",
+    windowCounting: "window or door open, still within the delay",
     noEffectLine: "The radiator gave no heat for 3 hours. So the boiler does not run for nothing, control asks no heat until", seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
     season_auto: "Automatic", season_heating: "Heating season", season_summer: "Summer",
     seasonNow_heating: "heating season", seasonNow_summer: "summer", outdoor72: "outdoor mean (3 days)",
@@ -854,7 +866,19 @@ class HeatingOptimizerPanel extends HTMLElement {
         <label>${esc(this._t("allowedDrop"))} ${this._numInput(c.entities.allowed_drop, c.allowed_drop, 0.1, 0, 2, "°C")}</label>
       </div>
       ${c.room_sensor ? `<label class="tgl comptgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.compensate || "")}" ${c.compensate ? "checked" : ""}><span>${esc(this._t("compensateLabel"))}</span></label>` : `<p class="muted">${esc(this._t("noRoomSensor"))}</p>`}
-      <p class="muted">${esc(this._t("tempHelp"))}</p>`;
+      <p class="muted">${esc(this._t("tempHelp"))}</p>
+      ${this._windowSettings(c)}`;
+  }
+
+  _windowSettings(c) {
+    const wins = c.windows || [];
+    if (!wins.length) return `<h4>${esc(this._t("windowsTitle"))}</h4><p class="muted">${esc(this._t("noWindows"))}</p>`;
+    const list = wins.map((w) => `<li><ha-icon icon="${w.open ? "mdi:window-open-variant" : "mdi:window-closed-variant"}"></ha-icon>${esc(w.name)} <span class="muted">${esc(w.open ? this._t("openWord") : this._t("closedWord"))}</span></li>`).join("");
+    return `
+      <h4>${esc(this._t("windowsTitle"))}</h4>
+      <ul class="wins">${list}</ul>
+      <div class="settings"><label>${esc(this._t("windowDelay"))} ${this._numInput(c.entities.window_delay, c.window_delay, 1, 0, 60, "min")}</label></div>
+      <p class="muted">${esc(this._t("windowHelp"))}</p>`;
   }
 
   /* --------------------------------------------------- control: room card */
@@ -889,6 +913,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       const occ = c.presence.occupied === true ? "mdi:account" : c.presence.occupied === false ? "mdi:account-off-outline" : "mdi:account-question-outline";
       if (on) icons.push(`<ha-icon icon="${occ}" title="${esc(this._t("presenceTitle"))}"></ha-icon>`);
     }
+    if (c.window_open_since && d?.reason !== "window_open") icons.push(`<ha-icon icon="mdi:window-open-variant" title="${esc(this._t("windowCounting"))}"></ha-icon>`);
     if (d?.reason === "window_open") icons.push(`<ha-icon class="warnicon" icon="mdi:window-open-variant" title="${esc(this._reasonText("window_open"))}"></ha-icon>`);
     if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
     if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
@@ -898,6 +923,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
         <div class="rchead">
           <span class="rcname">${esc(room.name)}</span>
+          ${this._batteryIcon(room)}
           <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
           <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
         </div>
@@ -985,6 +1011,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${this._probLine(rc)}
         ${this._pauseLine(room, rc)}
         <p class="muted">${esc(this._t("thermostat"))}: ${esc(room.sources.climate || "–")}${rc.room_sensor ? ` · ${esc(this._t("roomSensor"))}: ${esc(rc.room_sensor)}` : ""}</p>
+        <h4>${esc(this._t("batTitle"))}</h4>
+        ${this._batteryList(room)}
         <p class="muted">${esc(this._t("reconfigureHint"))}</p>`;
     }
     return `
@@ -995,6 +1023,22 @@ class HeatingOptimizerPanel extends HTMLElement {
           <div class="mbody">${body}</div>
         </div>
       </div>`;
+  }
+
+  _batteryIcon(room) {
+    const bats = room.batteries || [];
+    if (!bats.length) return "";
+    const low = bats.filter((b) => b.low);
+    const title = bats.map((b) => `${b.name}: ${b.level != null ? b.level + " %" : b.low ? this._t("batLow") : this._t("batOk")}`).join("\n");
+    return low.length
+      ? `<ha-icon class="batlow" icon="mdi:battery-alert-variant-outline" title="${esc(title)}"></ha-icon>`
+      : `<ha-icon class="batok" icon="mdi:battery-high" title="${esc(title)}"></ha-icon>`;
+  }
+
+  _batteryList(room) {
+    const bats = room.batteries || [];
+    if (!bats.length) return `<p class="muted">${esc(this._t("batNone"))}</p>`;
+    return `<ul class="wins">${bats.map((b) => `<li><ha-icon class="${b.low ? "batlow" : "batok"}" icon="${b.low ? "mdi:battery-alert-variant-outline" : "mdi:battery-high"}"></ha-icon>${esc(b.name)} <span class="${b.low ? "warnline" : "muted"}">${b.level != null ? esc(b.level + " %") : ""}${b.low ? " · " + esc(this._t("batLow")) : b.level == null ? esc(this._t("batOk")) : ""}</span></li>`).join("")}</ul>`;
   }
 
   _hasComfortSource(c) {
@@ -1644,6 +1688,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const chips = [
       `<span class="hchip" data-tab="control"><ha-icon icon="${a.season === "summer" ? "mdi:weather-sunny" : "mdi:snowflake"}"></ha-icon>${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C` : ""}</span>`,
       entry.control ? `<span class="hchip" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: ${esc(this._t("mode_" + entry.control.mode))}${entry.control.away ? " · " + esc(this._t("awayNow")) : ""}</span>` : "",
+      (() => { const n = entry.rooms.reduce((a, r) => a + (r.batteries || []).filter((b) => b.low).length, 0); return n ? `<span class="hchip warn" data-tab="control"><ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>${esc(this._t("batChip").replace("{n}", n))}</span>` : ""; })(),
       quality != null && quality < 70 ? `<span class="hchip warn" data-tab="details"><ha-icon icon="mdi:database-alert-outline"></ha-icon>${esc(this._t("dataShaky"))}</span>` : "",
     ].join("");
     return `
@@ -1741,7 +1786,7 @@ class HeatingOptimizerPanel extends HTMLElement {
   _overviewTab(entry, currency) {
     const rooms = entry.rooms.map((r) => `
       <div class="mini" data-room-link="${esc(r.room_id)}">
-        <div class="mname">${esc(r.name)}</div>
+        <div class="mname">${esc(r.name)} ${(r.batteries || []).some((b) => b.low) ? this._batteryIcon(r) : ""}</div>
         <div class="live small" id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div>
       </div>`).join("");
     return `
@@ -2184,6 +2229,11 @@ const STYLE = `
   .mtab.act { color: var(--primary-color); border-bottom-color: var(--primary-color); }
   .mbody { padding: 12px 16px 18px; overflow-y: auto; font-size: 14px; }
   .mbody .tgl { margin: 6px 0; display: flex; }
+  .batlow { color: var(--error-color, #c62828); --mdc-icon-size: 20px; }
+  .batok { color: var(--secondary-text-color); --mdc-icon-size: 18px; }
+  .wins { list-style: none; padding: 0; margin: 6px 0; }
+  .wins li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+  .wins ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   @media (max-width: 480px) { .modal { width: 100%; max-height: 92vh; align-self: end; border-radius: 16px 16px 0 0; } .backdrop { padding: 0; } .hverdict { font-size: 19px; } .ring { width: 64px; height: 64px; } }
 `;
 

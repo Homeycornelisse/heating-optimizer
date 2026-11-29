@@ -13,10 +13,11 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AREA, DOMAIN, SUBENTRY_ROOM
+from .const import BATTERY_LOW_PERCENT, CONF_AREA, DOMAIN, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
 from .heating_core.analytics.assessment import REFERENCE_HOUSEHOLD_GAS, Finding, assess
 from .heating_core.control.timewindow import normalize_week
@@ -78,6 +79,12 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "paused_until": room.paused_until.isoformat() if room.paused_until else None,
             "pause_reason": room.pause_reason,
             "no_effect_until": room.no_effect_until.isoformat() if room.no_effect_until else None,
+            "windows": [
+                {"entity_id": w, "name": _name(hass, w) or w, "open": getattr(hass.states.get(w), "state", None) == "on"}
+                for w in rc.windows
+            ],
+            "window_delay": room.window_delay_min,
+            "window_open_since": room.window_open_since.isoformat() if room.window_open_since else None,
             "entities": {
                 "enabled": eid(f"{room_id}_control_enabled"),
                 "comfort": eid(f"{room_id}_comfort_temperature"),
@@ -88,6 +95,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
                 "eco_on_absence": eid(f"{room_id}_eco_on_absence"),
                 "presence_delay": eid(f"{room_id}_presence_delay"),
                 "absence_delay": eid(f"{room_id}_absence_delay"),
+                "window_delay": eid(f"{room_id}_window_delay"),
             },
         }
     return {
@@ -232,6 +240,7 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
                     "ventilation": rc.ventilation if rc else None,
                 },
                 "ventilation_type": rc.ventilation_type if rc else None,
+                "batteries": _batteries(hass, rc, sub.data.get(CONF_AREA)) if rc else [],
                 "profile": None,
                 "recommendations": [],
             }
@@ -305,6 +314,51 @@ def ws_result(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         e for e in hass.config_entries.async_loaded_entries(DOMAIN) if getattr(e, "runtime_data", None)
     ]
     connection.send_result(msg["id"], {"entries": [entry_payload(hass, e) for e in entries]})
+
+
+def _batteries(hass: HomeAssistant, rc, area_id: str | None) -> list[dict[str, Any]]:
+    """Battery entities that belong to a room, with level and a low flag.
+
+    Found automatically on the devices of the room's thermostat and sensors,
+    and on devices or entities in the room's area; plus the ones the user
+    picked (e.g. radiator valves that are a separate device without area).
+    """
+    reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    sources = [
+        rc.climate, rc.temperature, rc.humidity, rc.presence, rc.heat_demand, rc.ventilation, *rc.windows,
+    ]
+    devices: set[str] = set()
+    for eid_ in sources:
+        entry_ = reg.async_get(eid_) if eid_ else None
+        if entry_ and entry_.device_id:
+            devices.add(entry_.device_id)
+    candidates: list[str] = list(rc.batteries)
+    for e in reg.entities.values():
+        if e.domain not in ("sensor", "binary_sensor") or e.disabled_by:
+            continue
+        dev = dev_reg.async_get(e.device_id) if e.device_id else None
+        in_area = area_id is not None and (e.area_id == area_id or (e.area_id is None and dev and dev.area_id == area_id))
+        if (e.device_id in devices or in_area) and e.entity_id not in candidates:
+            candidates.append(e.entity_id)
+    out: list[dict[str, Any]] = []
+    for eid_ in candidates:
+        st = hass.states.get(eid_)
+        if st is None or st.attributes.get("device_class") != "battery":
+            continue
+        level = None
+        if eid_.startswith("binary_sensor."):
+            low = st.state == "on"
+        else:
+            try:
+                level = round(float(st.state))
+            except ValueError:
+                level = None
+            low = level is not None and level <= BATTERY_LOW_PERCENT
+        out.append({"entity_id": eid_, "name": st.name, "level": level, "low": low,
+                    "unavailable": st.state in ("unavailable", "unknown")})
+    out.sort(key=lambda b: (not b["low"], b["level"] if b["level"] is not None else 101))
+    return out
 
 
 def _name(hass: HomeAssistant, entity_id: str | None) -> str | None:

@@ -2,6 +2,24 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.4] - 2026-11-29
+
+### Toegevoegd
+- **Wachttijd voor ramen en deuren**, per ruimte (standaard 2 minuten,
+  instelbaar 0 tot 60). Pas als een raam of deur langer dan die tijd open
+  staat, gaat de verwarming naar de ondergrens. Even een deur doorlopen
+  verandert dus niets (en kost geen API-aanroep). Is alles weer dicht, dan
+  gaat het programma meteen verder. In het venster van een ruimte staat een
+  blok "Ramen en deuren" met de sensoren, open of dicht, en de wachttijd.
+  De melding "raam staat al 30 minuten open" telt vanaf het echte openen.
+- **Batterijen per ruimte.** Batterijen worden automatisch gevonden op de
+  apparaten van de gekozen thermostaat en sensoren, en op apparaten of
+  entiteiten in het gebied van de ruimte. Andere (bijvoorbeeld Tado-
+  radiatorkranen, die een apart apparaat zonder gebied zijn) kies je bij de
+  ruimte onder "Batterijen". Een rood batterij-icoon op de kaart en in het
+  overzicht bij bijna leeg (melding "laag", of 20 % of minder), en een
+  lijst in het venster onder Status.
+
 ## [0.9.3] - 2026-11-29
 
 ### Toegevoegd

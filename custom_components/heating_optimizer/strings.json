@@ -144,7 +144,8 @@
             "schedule_entity": "Comfort schedule",
             "comfort_start_entity": "Comfort from (time entity)",
             "comfort_end_entity": "Comfort until (time entity)",
-            "uncontrolled_radiator": "Radiator without thermostat head"
+            "uncontrolled_radiator": "Radiator without thermostat head",
+            "battery_entities": "Batteries (optional)"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
@@ -154,7 +155,8 @@
             "schedule_entity": "Optional. Easier: make a weekly schedule in the Heating Optimizer tab → Control. Only pick a Home Assistant Schedule helper here if you already use one.",
             "comfort_start_entity": "Instead of a schedule: an entity holding a time, e.g. your bedtime from a sleep coach (input_datetime or a text like 01:00). The room is warm from this time.",
             "comfort_end_entity": "For example your wake-up time. Times may cross midnight.",
-            "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room."
+            "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room.",
+            "battery_entities": "Battery sensors of devices in this room. Batteries of the selected thermostat and sensors, and of devices in this area, are found automatically; add others here, e.g. radiator valves that are a separate device."
           }
         },
         "reconfigure": {
@@ -177,7 +179,8 @@
             "schedule_entity": "Comfort schedule",
             "comfort_start_entity": "Comfort from (time entity)",
             "comfort_end_entity": "Comfort until (time entity)",
-            "uncontrolled_radiator": "Radiator without thermostat head"
+            "uncontrolled_radiator": "Radiator without thermostat head",
+            "battery_entities": "Batteries (optional)"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
@@ -187,7 +190,8 @@
             "schedule_entity": "Optional. Easier: make a weekly schedule in the Heating Optimizer tab → Control. Only pick a Home Assistant Schedule helper here if you already use one.",
             "comfort_start_entity": "Instead of a schedule: an entity holding a time, e.g. your bedtime from a sleep coach (input_datetime or a text like 01:00). The room is warm from this time.",
             "comfort_end_entity": "For example your wake-up time. Times may cross midnight.",
-            "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room."
+            "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room.",
+            "battery_entities": "Battery sensors of devices in this room. Batteries of the selected thermostat and sensors, and of devices in this area, are found automatically; add others here, e.g. radiator valves that are a separate device."
           }
         }
       },
@@ -446,6 +450,9 @@
       },
       "room_absence_delay": {
         "name": "Absent after"
+      },
+      "room_window_delay": {
+        "name": "Window/door open: heating down after"
       }
     }
   },

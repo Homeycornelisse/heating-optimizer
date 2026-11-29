@@ -42,6 +42,7 @@ from .const import (
     DEFAULT_MIN_INTERVAL_MIN,
     DEFAULT_PREHEAT_MIN,
     DEFAULT_PRESENCE_DELAY,
+    DEFAULT_WINDOW_DELAY,
     EVENT_CONTROL_ACTION,
     NO_EFFECT_AFTER,
     NO_EFFECT_MIN_DEMAND,
@@ -75,6 +76,8 @@ class RoomControl:
     paused_until: datetime | None = None
     pause_reason: str | None = None
     # presence (needs a presence sensor on the room)
+    window_delay_min: float = DEFAULT_WINDOW_DELAY
+    window_open_since: datetime | None = None  # a window/door is open (maybe not long enough yet)
     heat_on_presence: bool = False
     eco_on_absence: bool = False
     presence_delay_min: float = DEFAULT_PRESENCE_DELAY
@@ -400,8 +403,16 @@ class ControlManager:
             temp = None
         if temp is None:
             temp = thermostat_temp
-        window_open = any(
-            (s := self.hass.states.get(w)) is not None and s.state in BINARY_ON for w in rc.windows
+        # A window or door counts as open once one has been open for
+        # ``window_delay`` minutes: walking through a door does not switch the
+        # heating down. When everything is closed again, the program resumes
+        # at once.
+        open_since = [
+            s.last_changed for w in rc.windows if (s := self.hass.states.get(w)) is not None and s.state in BINARY_ON
+        ]
+        room.window_open_since = min(open_since) if open_since else None
+        window_open = room.window_open_since is not None and now - room.window_open_since >= timedelta(
+            minutes=room.window_delay_min
         )
 
         def val(name: str):
@@ -578,7 +589,10 @@ class ControlManager:
             if self.notifier is not None:
                 self.notifier.resolve(f"window:{room_id}")
             return
-        since = self._window_since.setdefault(room_id, dt_util.utcnow())
+        # count from the moment the window really opened, not from the end of the delay
+        since = self._window_since.setdefault(
+            room_id, self.state.room(room_id).window_open_since or dt_util.utcnow()
+        )
         if heating and dt_util.utcnow() - since >= WINDOW_ALERT_AFTER and self.notifier is not None:
             minutes = int((dt_util.utcnow() - since).total_seconds() // 60)
             self.hass.async_create_task(
