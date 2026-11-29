@@ -374,29 +374,37 @@ def _notify_payload(entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
 
 
 def _batteries(hass: HomeAssistant, rc, area_id: str | None) -> list[dict[str, Any]]:
-    """Battery entities that belong to a room, with level and a low flag.
+    """Battery entities of the room's heating equipment, with level and a low flag.
 
-    Found automatically on the devices of the room's thermostat and sensors,
-    and on devices or entities in the room's area; plus the ones the user
-    picked (e.g. radiator valves that are a separate device without area).
+    Only heating equipment counts: the room's thermostat(s), and devices in
+    the room's area that belong to the same integration as a thermostat
+    (e.g. Tado radiator valves, which are separate devices without a climate
+    entity). A weather station or a button in the same room is left out.
+    Batteries the user picked for the room are always included.
     """
     reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
-    sources = [
-        rc.climate, rc.temperature, rc.humidity, rc.presence, rc.heat_demand, rc.ventilation, *rc.windows,
-    ]
-    devices: set[str] = set()
-    for eid_ in sources:
-        entry_ = reg.async_get(eid_) if eid_ else None
-        if entry_ and entry_.device_id:
-            devices.add(entry_.device_id)
+
+    def device_area(e) -> str | None:
+        if e.area_id:
+            return e.area_id
+        dev = dev_reg.async_get(e.device_id) if e.device_id else None
+        return dev.area_id if dev else None
+
+    climates = [e for e in reg.entities.values() if e.domain == "climate" and not e.disabled_by and (
+        e.entity_id == rc.climate or (area_id is not None and device_area(e) == area_id)
+    )]
+    heating_devices = {e.device_id for e in climates if e.device_id}
+    heating_entries = {e.config_entry_id for e in climates if e.config_entry_id}
     candidates: list[str] = list(rc.batteries)
     for e in reg.entities.values():
-        if e.domain not in ("sensor", "binary_sensor") or e.disabled_by:
+        if e.domain not in ("sensor", "binary_sensor") or e.disabled_by or not e.device_id:
             continue
-        dev = dev_reg.async_get(e.device_id) if e.device_id else None
-        in_area = area_id is not None and (e.area_id == area_id or (e.area_id is None and dev and dev.area_id == area_id))
-        if (e.device_id in devices or in_area) and e.entity_id not in candidates:
+        same_device = e.device_id in heating_devices
+        heating_kin = (
+            area_id is not None and device_area(e) == area_id and e.config_entry_id in heating_entries
+        )
+        if (same_device or heating_kin) and e.entity_id not in candidates:
             candidates.append(e.entity_id)
     out: list[dict[str, Any]] = []
     for eid_ in candidates:

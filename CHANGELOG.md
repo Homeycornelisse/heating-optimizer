@@ -2,6 +2,14 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.5] - 2026-11-29
+
+### Gewijzigd
+- Batterijen per ruimte: automatisch tellen alleen nog de thermostaat en
+  apparaten in het gebied van dezelfde integratie als die thermostaat mee
+  (zoals Tado-radiatorkranen). Weerstations, knoppen en andere apparaten in
+  dezelfde ruimte vallen weg. Zelf gekozen batterijen blijven meetellen.
+
 ## [0.12.4] - 2026-11-29
 
 ### Gewijzigd
