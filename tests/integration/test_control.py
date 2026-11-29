@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+import pytest
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -491,3 +492,20 @@ async def test_summer_season_keeps_heating_down(hass: HomeAssistant) -> None:
     d = control.state.room(sub).decision
     assert d.reason == "summer" and calls[-1].data["temperature"] == 16.0
     assert hass.states.get(ids[f"{entry.entry_id}_season_mode"]).attributes["active_season"] == "summer"
+
+
+@pytest.mark.startup_hold
+async def test_no_commands_before_first_analysis(hass: HomeAssistant, freezer) -> None:
+    """Right after a restart nothing is sent until the analysis is in (max 15 min)."""
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert control.state.room(sub).decision.reason == "comfort"
+    assert calls == []
+    freezer.tick(timedelta(minutes=16))
+    hass.states.async_set(
+        "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=3)).isoformat()}
+    )
+    await control.async_evaluate()
+    assert calls[-1].data["temperature"] == 20.0

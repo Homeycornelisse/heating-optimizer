@@ -2,6 +2,16 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.1] - 2026-11-29
+
+### Opgelost
+- Direct na een herstart stuurde de regeling al opdrachten, voordat de eerste
+  analyse klaar was en terwijl kamersensoren nog onbeschikbaar waren. Een
+  ruimte die aan het uitlopen was (verwarming eerder terug voor bedtijd)
+  kreeg daardoor weer de comforttemperatuur. Nu wacht de regeling op de
+  eerste analyse (hooguit 15 minuten). Raam open, iedereen weg en zomer
+  gaan wel direct door.
+
 ## [0.9.0] - 2026-11-29
 
 ### Toegevoegd
