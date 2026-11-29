@@ -2,6 +2,22 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.8] - 2026-11-30
+
+### Gewijzigd
+- **Regelen op het gemiddelde.** Zonder kamersensor regelt de integratie op
+  de thermostaat. Met een kamersensor (en de schakelaar aan, standaard) op
+  het gemiddelde van thermostaat en kamersensor. Twee sensoren die elk een
+  beetje scheef hangen (een hoog aan de muur, een achter het gordijn) zitten
+  samen meestal dichter bij wat je voelt. Schakelaar uit: alleen de
+  thermostaat; de kamersensor is dan alleen ter info. Een onbetrouwbare
+  kamersensor wordt nooit gebruikt.
+- Elke ruimtekaart heeft één uitlegregel: waarop geregeld wordt
+  ("Thermostaat 17,6° + kamersensor 19,2° → gemiddeld 18,4° · doel 18,0° ·
+  thermostaat op 17,0°"). De grote temperatuur op de kaart is de waarde
+  waarop geregeld wordt, en "Doel" is het doel van de ruimte (niet de
+  gecorrigeerde waarde die naar de thermostaat gaat).
+
 ## [0.9.7] - 2026-11-30
 
 ### Opgelost

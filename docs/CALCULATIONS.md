@@ -248,6 +248,12 @@ en adviseert Heating Optimizer de vochtigheid te verlagen.
 
 Per ruimte, elke minuut en bij een wijziging van schema, raam of thermostaat.
 
+**Waarop geregeld wordt.** Zonder (betrouwbare) kamersensor: de meting van
+de thermostaat. Met kamersensor en "gemiddelde" aan: `(thermostaat + kamer) / 2`.
+De opdracht aan de thermostaat is dan `doel + (thermostaat − gemiddelde)`,
+dus de helft van het verschil tussen beide sensoren (begrensd op de maximale
+sensorcompensatie).
+
 **Comforttijd.** De bron is, in deze volgorde: twee tijd-entiteiten
 (bijvoorbeeld bedtijd en opstaantijd), het eigen weekschema uit het paneel,
 een Schema-helper van Home Assistant. Geeft een bron geen bruikbaar antwoord,

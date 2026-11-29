@@ -196,19 +196,22 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     control.state.room(sub).comfort = 18.0
     control.state.mode = "active"
     await control.async_evaluate()
-    # room target 18 + (19 - 16.5) = 20.5 sent to the thermostat
-    assert calls[-1].data["temperature"] == 20.5
+    # regulated on the average (19 + 16.5) / 2 = 17.75; target 18 + (19 - 17.75)
+    # = 19.25, rounded to the thermostat's 0.5 step: 19.0 sent
+    assert calls[-1].data["temperature"] == 19.0
     d = control.state.room(sub).decision
-    assert d.setpoint == 18.0 and d.compensation == "applied"
+    assert d.setpoint == 18.0 and d.compensation == "applied" and d.offset == 1.25
+    reading = control.state.room(sub).reading
+    assert reading["basis"] == "average" and reading["reference"] == 17.75
     hass.states.async_set(
-        "climate.bedroom", "heat", {**climate_attrs(20.5, current=19.3), "min_temp": 5, "max_temp": 25},
+        "climate.bedroom", "heat", {**climate_attrs(19.0, current=19.3), "min_temp": 5, "max_temp": 25},
         context=calls[-1].context,
     )
     await hass.async_block_till_done()
 
     # Small drift of the thermostat reading: no new API call (deadband), even after the interval.
     control.state.room(sub).last_command_at = None
-    hass.states.async_set("climate.bedroom", "heat", {**climate_attrs(20.5, current=19.6), "min_temp": 5, "max_temp": 25})
+    hass.states.async_set("climate.bedroom", "heat", {**climate_attrs(19.0, current=19.6), "min_temp": 5, "max_temp": 25})
     await hass.async_block_till_done()
     assert len(calls) == 1
 
@@ -246,6 +249,8 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     control.state.room(sub).compensate = False
     await control.async_evaluate()
     assert control.state.room(sub).decision.compensation == "off"
+    # ...and then the thermostat's own reading is what is regulated on
+    assert control.state.room(sub).reading["basis"] == "thermostat"
 
 
 async def test_comfort_from_time_entities(hass: HomeAssistant, freezer) -> None:

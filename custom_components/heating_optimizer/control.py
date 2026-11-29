@@ -80,6 +80,7 @@ class RoomControl:
     window_delay_min: float = DEFAULT_WINDOW_DELAY
     window_open_since: datetime | None = None  # a window/door is open (maybe not long enough yet)
     airing: dict[str, Any] | None = None  # current airing session (window/door open)
+    reading: dict[str, Any] | None = None  # thermostat / room sensor / what is regulated on
     heat_on_presence: bool = False
     eco_on_absence: bool = False
     presence_delay_min: float = DEFAULT_PRESENCE_DELAY
@@ -404,12 +405,27 @@ class ControlManager:
             )
         thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
         has_room_sensor = temp is not None
-        if not room_sensor_ok and thermostat_temp is not None:
-            # A frozen room sensor (empty battery) would say the room is warm
-            # forever, so preheating never starts. Use the thermostat instead.
-            temp = None
-        if temp is None:
-            temp = thermostat_temp
+        room_temp = temp if room_sensor_ok else None
+        # What the control regulates on:
+        # - no (working) room sensor: the thermostat's own reading;
+        # - with a room sensor and "average" on: the mean of both. Two sensors
+        #   that are each a bit off (one high on the wall, one behind a
+        #   curtain) are usually closer to the room together than apart.
+        if room.compensate and room_temp is not None and thermostat_temp is not None:
+            temp, basis = round((room_temp + thermostat_temp) / 2, 2), "average"
+        elif thermostat_temp is not None:
+            temp, basis = thermostat_temp, "thermostat"
+        else:
+            temp, basis = room_temp, "room"
+        room.reading = {
+            "thermostat": thermostat_temp,
+            "room": _float(self.hass.states.get(rc.temperature).state)
+            if rc.temperature and self.hass.states.get(rc.temperature)
+            else None,
+            "room_ok": room_temp is not None,
+            "reference": temp,
+            "basis": basis,
+        }
         # A window or door counts as open once one has been open for
         # ``window_delay`` minutes: walking through a door does not switch the
         # heating down. When everything is closed again, the program resumes

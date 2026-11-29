@@ -169,7 +169,11 @@ const I18N = {
     comp_no_reading: "Compensatie: geen meting van thermostaat of kamersensor.",
     comp_stale: "Compensatie uit: de kamersensor gaf al 6 uur dezelfde waarde (lege batterij?).",
     comp_window: "Compensatie uit zolang het raam open is.",
-    compensateLabel: "Compenseer de meting van de thermostaat met de kamersensor",
+    compensateLabel: "Regel op het gemiddelde van thermostaat en kamersensor (uit: alleen de thermostaat; de kamersensor is dan alleen ter info)",
+    goal: "doel", sendsShort: "thermostaat op",
+    whyThermoOnly: "Regelt op de thermostaat: {t}", whySensorBad: "Kamersensor onbetrouwbaar, regelt op de thermostaat: {t}",
+    whyThermoInfo: "Regelt op de thermostaat: {t} (kamersensor {r}, ter info)",
+    whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
     noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
     maxOffset: "Maximale compensatie van de thermostaatmeting",
     tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_settings: "Instellingen", tab_details: "Details",
@@ -339,7 +343,11 @@ const I18N = {
     comp_no_reading: "Compensation: no reading from thermostat or room sensor.",
     comp_stale: "Compensation off: the room sensor reported the same value for 6 hours (empty battery?).",
     comp_window: "Compensation off while the window is open.",
-    compensateLabel: "Compensate the thermostat's reading with the room sensor",
+    compensateLabel: "Regulate on the average of thermostat and room sensor (off: thermostat only; the room sensor is then for information)",
+    goal: "target", sendsShort: "thermostat at",
+    whyThermoOnly: "Regulates on the thermostat: {t}", whySensorBad: "Room sensor unreliable, regulates on the thermostat: {t}",
+    whyThermoInfo: "Regulates on the thermostat: {t} (room sensor {r}, for information)",
+    whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
     noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
     maxOffset: "Maximum compensation of the thermostat reading",
     tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_settings: "Settings", tab_details: "Details",
@@ -926,6 +934,18 @@ class HeatingOptimizerPanel extends HTMLElement {
     return { text: "–", cls: "idle", icon: "mdi:radiator-disabled" };
   }
 
+  _whyLine(room, c, s) {
+    const f = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)}°`);
+    const d = c.decision;
+    const goal = d?.setpoint != null ? ` · ${this._t("goal")} ${f(d.setpoint)}` : "";
+    const sends = d?.command != null && d?.setpoint != null && Math.abs(d.command - d.setpoint) >= 0.05
+      ? ` · ${this._t("sendsShort")} ${f(d.command)}` : "";
+    if (!room.sources.temperature) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal}`;
+    if (!s.sensorOk) return `${this._t("whySensorBad").replace("{t}", f(s.thermo))}${goal}`;
+    if (c.compensate === false) return `${this._t("whyThermoInfo").replace("{t}", f(s.thermo)).replace("{r}", f(s.sensor))}${goal}`;
+    return `${this._t("whyAverage").replace("{t}", f(s.thermo)).replace("{r}", f(s.sensor)).replace("{a}", f(s.now))}${goal}${sends}`;
+  }
+
   _roomCtlCard(room, entry) {
     const c = entry.control?.rooms?.[room.room_id];
     if (!c) return "";
@@ -960,10 +980,11 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="rcbody">
           <div class="rctemp">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small>°C</small></div>
           <div class="rcside">
-            <div class="rctarget">${esc(this._t("target"))} <b>${s.off ? esc(this._t("off")) : s.target == null ? "–" : esc(this._fmtNumber(s.target, 1)) + " °C"}</b></div>
+            <div class="rctarget">${esc(this._t("goal"))} <b>${s.off ? esc(this._t("off")) : (d?.setpoint ?? s.target) == null ? "–" : esc(this._fmtNumber(d?.setpoint ?? s.target, 1)) + " °C"}</b></div>
             <div class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</div>
           </div>
         </div>
+        <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
         ${unconfigured
           ? `<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button>`
           : `<div class="rcfoot"><span class="chip ${d?.reason || ""}">${esc(reason)}</span>${next ? `<span class="muted">${esc(this._t("nextChange"))} ${esc(next)}</span>` : ""}<span class="rcicons">${icons.join("")}</span></div>`}
@@ -1263,8 +1284,16 @@ class HeatingOptimizerPanel extends HTMLElement {
     const st = (id) => (id ? this._hass.states[id] : null);
     const climate = st(room.sources.climate);
     const tempSensor = st(room.sources.temperature);
-    let now = tempSensor ? parseFloat(tempSensor.state) : NaN;
-    if (!Number.isFinite(now)) now = parseFloat(climate?.attributes?.current_temperature);
+    const thermo = parseFloat(climate?.attributes?.current_temperature);
+    const sensor = tempSensor ? parseFloat(tempSensor.state) : NaN;
+    // Show what the control regulates on: the average of thermostat and room
+    // sensor when "average" is on (and the sensor is trusted), else the thermostat.
+    const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+    const sensorOk = Number.isFinite(sensor) && c?.reading?.room_ok !== false;
+    let now = NaN;
+    if (sensorOk && Number.isFinite(thermo) && c?.compensate !== false) now = (sensor + thermo) / 2;
+    else if (Number.isFinite(thermo)) now = thermo;
+    else if (sensorOk) now = sensor;
     let target = null;
     let off = false;
     if (climate) {
@@ -1284,7 +1313,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const humSensor = st(room.sources.humidity);
     let rh = humSensor ? parseFloat(humSensor.state) : NaN;
     if (!Number.isFinite(rh)) rh = parseFloat(climate?.attributes?.current_humidity);
-    return { now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
+    return { thermo: Number.isFinite(thermo) ? thermo : null, sensor: Number.isFinite(sensor) ? sensor : null, sensorOk, now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
   }
 
   _dew(t, rh) {
@@ -1298,7 +1327,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (compact) {
       const st = this._statusWord(room, s);
       return `<span class="cnow">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1)) + "°"}</span>
-        <span class="ctarget">${s.off ? esc(this._t("off")) : s.target == null ? "" : "→ " + esc(this._fmtNumber(s.target, 1)) + "°"}</span>
+        <span class="ctarget">${(() => { const g = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target; return s.off ? esc(this._t("off")) : g == null ? "" : "→ " + esc(this._fmtNumber(g, 1)) + "°"; })()}</span>
         <span class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</span>`;
     }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
@@ -2284,6 +2313,8 @@ const STYLE = `
   .rcstatus ha-icon { --mdc-icon-size: 18px; }
   .rcstatus.heat { color: #e65100; }
   .rcstatus.hold { color: #f57c00; }
+  .rctarget::first-letter { text-transform: uppercase; }
+  .rcwhy { font-size: 12px; color: var(--secondary-text-color); }
   .rcfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; }
   .rcfoot .chip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); font-size: 12px; }
   .rcfoot .chip.comfort, .rcfoot .chip.presence { background: rgba(76,175,80,.18); }

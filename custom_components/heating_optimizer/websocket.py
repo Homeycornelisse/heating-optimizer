@@ -86,6 +86,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
                 for w in rc.windows
             ],
             "window_delay": room.window_delay_min,
+            "reading": room.reading,
             "window_open_since": room.window_open_since.isoformat() if room.window_open_since else None,
             "entities": {
                 "enabled": eid(f"{room_id}_control_enabled"),
