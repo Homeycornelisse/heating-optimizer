@@ -97,3 +97,53 @@ async def test_no_notifications_without_target_or_type(hass: HomeAssistant) -> N
     entry, _, notes = await setup(hass, {"notify_types": ["window"]})
     sent = await entry.runtime_data.notifier.async_alert("window", "window:x", {"room": "X", "minutes": 40})
     assert sent is False and notes == []
+
+
+async def test_airing_notification(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """Balcony door open at 23 °C, comfort 20: message once the room is at 20 °C (SYNTHETIC)."""
+    entry, _, notes = await setup(hass, {"notify_service": "mobile_app_phone", "notify_types": ["window"]})
+    hass.config.language = "nl"
+    control = entry.runtime_data.control
+    client = await hass_ws_client(hass)
+    # airing is not chosen in the options: switch it on in the panel
+    await client.send_json({"id": 1, "type": "heating_optimizer/set_notify", "types": ["window", "airing"]})
+    assert (await client.receive_json())["success"]
+    assert "airing" in entry.runtime_data.notifier.types
+    # test notification from the panel (before the clock moves: the socket would time out)
+    await client.send_json({"id": 2, "type": "heating_optimizer/test_notify"})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert len(notes) == 1 and "test" in notes[0].data["title"].lower()
+    notes.clear()
+
+    def room_at(temp: float) -> None:
+        hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=temp))
+
+    room_at(23.0)
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"friendly_name": "Balkondeur"})
+    await hass.async_block_till_done()
+    await control.async_evaluate()
+    room = control.state.room(next(iter(entry.subentries)))
+    assert room.airing is not None and room.airing["target"] == 20.0
+    for temp in (22.0, 21.0, 20.4):
+        freezer.tick(timedelta(minutes=5))
+        room_at(temp)
+        await control.async_evaluate()
+        await hass.async_block_till_done()
+    assert notes == []
+    freezer.tick(timedelta(minutes=5))
+    room_at(19.9)
+    await control.async_evaluate()
+    await hass.async_block_till_done()
+    assert len(notes) == 1
+    assert "gelucht" in notes[0].data["title"] and "Balkondeur" in notes[0].data["message"]
+    freezer.tick(timedelta(minutes=5))
+    room_at(19.5)
+    await control.async_evaluate()
+    await hass.async_block_till_done()
+    assert len(notes) == 1  # once per opening
+
+    # closed: the airing session ends
+    hass.states.async_set("binary_sensor.bedroom_window", "off")
+    await hass.async_block_till_done()
+    assert room.airing is None

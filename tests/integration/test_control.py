@@ -89,7 +89,8 @@ async def test_active_mode_sets_setpoint_and_respects_limits(hass: HomeAssistant
     await hass.async_block_till_done()
     assert len(calls) == 1
 
-    # Opening a window acts at once (eco = 16 °C), despite the interval.
+    # Opening a window acts at once with a delay of 0 (eco = 16 °C), despite the interval.
+    control.state.room(sub).window_delay_min = 0
     hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
     await hass.async_block_till_done()
     assert len(calls) == 2 and calls[1].data["temperature"] == 16.0
@@ -195,19 +196,22 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     control.state.room(sub).comfort = 18.0
     control.state.mode = "active"
     await control.async_evaluate()
-    # room target 18 + (19 - 16.5) = 20.5 sent to the thermostat
-    assert calls[-1].data["temperature"] == 20.5
+    # regulated on the average (19 + 16.5) / 2 = 17.75; target 18 + (19 - 17.75)
+    # = 19.25, rounded to the thermostat's 0.5 step: 19.0 sent
+    assert calls[-1].data["temperature"] == 19.0
     d = control.state.room(sub).decision
-    assert d.setpoint == 18.0 and d.compensation == "applied"
+    assert d.setpoint == 18.0 and d.compensation == "applied" and d.offset == 1.25
+    reading = control.state.room(sub).reading
+    assert reading["basis"] == "average" and reading["reference"] == 17.75
     hass.states.async_set(
-        "climate.bedroom", "heat", {**climate_attrs(20.5, current=19.3), "min_temp": 5, "max_temp": 25},
+        "climate.bedroom", "heat", {**climate_attrs(19.0, current=19.3), "min_temp": 5, "max_temp": 25},
         context=calls[-1].context,
     )
     await hass.async_block_till_done()
 
     # Small drift of the thermostat reading: no new API call (deadband), even after the interval.
     control.state.room(sub).last_command_at = None
-    hass.states.async_set("climate.bedroom", "heat", {**climate_attrs(20.5, current=19.6), "min_temp": 5, "max_temp": 25})
+    hass.states.async_set("climate.bedroom", "heat", {**climate_attrs(19.0, current=19.6), "min_temp": 5, "max_temp": 25})
     await hass.async_block_till_done()
     assert len(calls) == 1
 
@@ -245,6 +249,8 @@ async def test_external_sensor_compensation(hass: HomeAssistant, freezer) -> Non
     control.state.room(sub).compensate = False
     await control.async_evaluate()
     assert control.state.room(sub).decision.compensation == "off"
+    # ...and then the thermostat's own reading is what is regulated on
+    assert control.state.room(sub).reading["basis"] == "thermostat"
 
 
 async def test_comfort_from_time_entities(hass: HomeAssistant, freezer) -> None:
@@ -509,3 +515,195 @@ async def test_no_commands_before_first_analysis(hass: HomeAssistant, freezer) -
     )
     await control.async_evaluate()
     assert calls[-1].data["temperature"] == 20.0
+
+
+async def test_radiator_without_effect_is_protected(hass: HomeAssistant, freezer) -> None:
+    """3 h of 100 % heat request without warming: stop asking heat for 6 h (SYNTHETIC)."""
+    hass.states.async_set("sensor.office_demand", "100", {"unit_of_measurement": "%"})
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    rc = control.rooms[sub]
+    rc.heat_demand = "sensor.office_demand"
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=15.4))
+    control.set_mode("active")
+
+    async def tick(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set(
+            "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=8)).isoformat()}
+        )
+        await control.async_evaluate()
+
+    await tick(0)
+    for _ in range(18):  # 3 hours, room does not warm
+        await tick(10)
+    room = control.state.room(sub)
+    assert room.decision.reason == "no_effect" and room.no_effect_until is not None
+    assert calls[-1].data["temperature"] == 14.0  # just below the room temperature
+    assert any(entry_["action"] == "protect" for entry_ in control.state.log)
+
+    control.resume(sub)  # the user fixed the radiator
+    await hass.async_block_till_done()
+    assert room.no_effect_until is None
+
+
+async def test_window_or_door_delay(hass: HomeAssistant, freezer) -> None:
+    """A door opened briefly changes nothing; open longer: eco; closed: program resumes (SYNTHETIC)."""
+    entry, calls, ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    assert f"{entry.entry_id}_{sub}_window_delay" in {
+        e.unique_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    }
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert calls[-1].data["temperature"] == 20.0
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert room.window_delay_min == 2
+
+    async def step(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set(
+            "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=5)).isoformat()}
+        )
+        await control.async_evaluate()
+
+    # walking through: open 1 minute, then closed -> nothing sent
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    await step(1)
+    assert room.decision.reason == "comfort" and room.window_open_since is not None
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await step(1)
+    assert len(calls) == 1
+
+    # airing: open for longer than the delay -> heating down to eco
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    await step(3)
+    assert room.decision.reason == "window_open" and calls[-1].data["temperature"] == 16.0
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0), context=calls[-1].context)
+    await hass.async_block_till_done()
+
+    # closed again: the program resumes at once
+    hass.states.async_set("binary_sensor.bedroom_window", "off", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert room.decision.reason == "comfort" and calls[-1].data["temperature"] == 20.0
+
+
+async def test_room_batteries(hass: HomeAssistant) -> None:
+    """Batteries: picked by the user, or found in the room's area; low at <= 20 % (SYNTHETIC)."""
+    from custom_components.heating_optimizer.websocket import entry_payload
+
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(18.0))
+    hass.states.async_set("binary_sensor.valve_battery", "on", {"device_class": "battery", "friendly_name": "Valve"})
+    ent_reg = er.async_get(hass)
+    for uid, eid in (("pir", "sensor.pir_battery"), ("door", "sensor.door_battery")):
+        e = ent_reg.async_get_or_create("sensor", "test", uid, suggested_object_id=eid.split(".")[1])
+        ent_reg.async_update_entity(e.entity_id, area_id="bedroom")
+    hass.states.async_set("sensor.pir_battery", "64", {"device_class": "battery", "unit_of_measurement": "%"})
+    hass.states.async_set("sensor.door_battery", "12", {"device_class": "battery", "unit_of_measurement": "%"})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "bedroom", "climate_entity": "climate.bedroom",
+                      "battery_entities": ["binary_sensor.valve_battery"]},
+                subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    bats = entry_payload(hass, entry)["rooms"][0]["batteries"]
+    by_id = {b["entity_id"]: b for b in bats}
+    assert set(by_id) == {"binary_sensor.valve_battery", "sensor.pir_battery", "sensor.door_battery"}
+    assert by_id["binary_sensor.valve_battery"]["low"] and by_id["sensor.door_battery"]["low"]
+    assert not by_id["sensor.pir_battery"]["low"] and by_id["sensor.pir_battery"]["level"] == 64
+    assert bats[-1]["entity_id"] == "sensor.pir_battery"  # low ones first
+
+
+async def test_average_of_all_heads_and_sensors(hass: HomeAssistant, freezer) -> None:
+    """Two radiator heads in the area + two room sensors, one stuck: average of the trusted ones (SYNTHETIC)."""
+    from homeassistant.helpers import area_registry as ar
+
+    area = ar.async_get(hass).async_create("Living")
+    ent_reg = er.async_get(hass)
+    head2 = ent_reg.async_get_or_create("climate", "test", "head2", suggested_object_id="living_head_2")
+    ent_reg.async_update_entity(head2.entity_id, area_id=area.id)
+    hass.states.async_set("climate.living", "heat", climate_attrs(20.0, current=18.0))
+    hass.states.async_set("climate.living_head_2", "heat", climate_attrs(20.0, current=19.0))
+    hass.states.async_set("sensor.living_a", "20.0")
+    hass.states.async_set("sensor.living_b", "25.0")
+    async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": area.id, "climate_entity": "climate.living",
+                      "temperature_sensor": "sensor.living_a",
+                      "extra_temperature_sensors": ["sensor.living_b"]},
+                subentry_type=SUBENTRY_ROOM, title="Living", unique_id="living",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    rc = control.rooms[sub]
+    assert control._area_climates(rc) == ["climate.living_head_2"]
+
+    inp = control.build_input(sub, rc, None)
+    # (18 + 19 + 20 + 25) / 4
+    assert inp.current_temperature == 20.5
+    assert control.state.room(sub).reading["basis"] == "average"
+
+    # sensor b stuck for 7 hours: left out; the others keep their fresh values
+    freezer.tick(timedelta(hours=7))
+    for eid, attrs in (("climate.living", climate_attrs(20.0, current=18.1)),
+                       ("climate.living_head_2", climate_attrs(20.0, current=19.1))):
+        hass.states.async_set(eid, "heat", attrs)
+    hass.states.async_set("sensor.living_a", "20.1")
+    inp = control.build_input(sub, rc, None)
+    assert inp.current_temperature == round((18.1 + 19.1 + 20.1) / 3, 2)
+    parts = {p["entity_id"]: p for p in control.state.room(sub).reading["parts"]}
+    assert parts["sensor.living_b"]["trusted"] is False and inp.room_sensor_ok
+
+    # average off: only the room's own thermostat
+    control.state.room(sub).compensate = False
+    assert control.build_input(sub, rc, None).current_temperature == 18.1
+
+
+async def test_hot_water_schedule(hass: HomeAssistant, freezer) -> None:
+    """Hot water off from bedtime to wake-up, back to the previous mode after (SYNTHETIC)."""
+    freezer.move_to("2026-12-01 22:30:00+00:00")  # 23:30 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("water_heater.dhw", "auto", {"operation_list": ["auto", "heat", "off"]})
+    hass.states.async_set("input_datetime.bed", "23:00:00")
+    modes = async_mock_service(hass, "water_heater", "set_operation_mode")
+    await control.store.async_set_boiler(
+        {"dhw_entity": "water_heater.dhw", "dhw_off_start": "input_datetime.bed", "dhw_off_end": "07:00"}
+    )
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert modes[-1].data == {"entity_id": "water_heater.dhw", "operation_mode": "off"}
+    assert control.dhw_status()["want_off"] and control.store.data["dhw_prev"] == "auto"
+    hass.states.async_set("water_heater.dhw", "off")
+
+    # switched on by hand during the night: respected
+    hass.states.async_set("water_heater.dhw", "heat")
+    await control.async_evaluate()
+    assert len(modes) == 1 and control.dhw_status()["override"]
+
+    # morning: back to what it was before (auto), override cleared
+    hass.states.async_set("water_heater.dhw", "off")
+    freezer.move_to("2026-12-02 06:05:00+00:00")  # 07:05
+    await control.async_evaluate()
+    assert modes[-1].data["operation_mode"] == "auto"
+    assert control.store.data["dhw_prev"] is None and not control.dhw_status()["override"]

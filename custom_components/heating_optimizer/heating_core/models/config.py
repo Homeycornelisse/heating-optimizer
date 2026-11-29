@@ -66,12 +66,22 @@ class RoomConfig:
     valve_position: str | None = None
     windows: list[str] = field(default_factory=list)
     presence: str | None = None
+    #: More room temperature sensors; the control regulates on the average
+    #: of all trusted sensors and thermostats in the room.
+    extra_temperatures: list[str] = field(default_factory=list)
+    area_id: str | None = None
+    #: Extra battery entities for this room (e.g. radiator valves that are a
+    #: separate device). Batteries of the room's own devices are found automatically.
+    batteries: list[str] = field(default_factory=list)
     power: str | None = None
     energy: str | None = None
     flow_temperature: str | None = None
     return_temperature: str | None = None
     #: none | natural | mechanical_exhaust | balanced_hr | unknown
     ventilation_type: str | None = None
+    #: A radiator without thermostat head (e.g. for circulation) also heats
+    #: this room whenever the boiler runs for any room.
+    uncontrolled_radiator: bool = False
     #: Entity showing the ventilation level (fan, select, number, sensor...).
     ventilation: str | None = None
     #: Home Assistant schedule entity with this room's comfort periods.

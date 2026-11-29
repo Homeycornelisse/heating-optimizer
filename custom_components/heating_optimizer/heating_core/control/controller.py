@@ -26,11 +26,12 @@ temperature against mould, but never above the room's comfort temperature. Every
 rounded to the thermostat's step.
 
 External-sensor compensation: many thermostats measure next to the radiator
-or behind a curtain. The *room* target above is based on a separate room
-sensor; the *command* sent to the thermostat adds the measurement error of
-the thermostat's own sensor:
+or behind a curtain. With a room sensor the control regulates on a
+*reference* temperature (the integration uses the average of thermostat and
+room sensor); the *command* sent to the thermostat adds the difference
+between the thermostat's own reading and that reference:
 
-    command = room target + (thermostat reading − room reading)
+    command = room target + (thermostat reading − reference)
 
 so the thermostat closes its valve when the room, not the radiator, reaches
 the target. The correction is limited to ±``max_offset``, the command stays

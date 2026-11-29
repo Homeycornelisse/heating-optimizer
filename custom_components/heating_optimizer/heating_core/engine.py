@@ -18,7 +18,7 @@ from .pricing.energy import (
     heat_cost_per_kwh,
     split_gas_heating,
 )
-from .recommendations.rules import ComfortLimits, room_recommendations
+from .recommendations.rules import ComfortLimits, room_recommendations, uncontrolled_overheating
 from .thermal.profile import RoomData, RoomThermalProfile, analyze_room
 from .validation.quality import counter_deltas
 
@@ -76,6 +76,8 @@ class HomeResult:
     annual_heating_gas: Value = field(default_factory=lambda: Value.unknown("m³", "Not calculated"))
     #: What a warm house (20 °C) costs right now: per_hour, per_day, per_degree_month, kw.
     heat_cost_now: dict[str, float | None] = field(default_factory=dict)
+    #: (local day, gas m³, degree days) of complete past days, for comparisons.
+    daily_rows: list[tuple[date, float, float]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -179,6 +181,10 @@ def analyze_home(data: HomeData) -> HomeResult:
     recs: list[Recommendation] = []
     for p in profiles:
         recs.extend(room_recommendations(p, data.comfort))
+    for room in data.rooms:
+        rec = uncontrolled_overheating(room, data.heating_hours)
+        if rec is not None:
+            recs.append(rec)
 
     day_start = local_day_start(data.now, data.tz)
     month_start = local_month_start(data.now, data.tz)
@@ -356,7 +362,8 @@ def analyze_home(data: HomeData) -> HomeResult:
         if recent
         else Value.unknown("°C", "No outdoor value in the last 3 hours")
     )
-    dd_week, dd_base = gas_per_degree_day(daily_gas_and_degree_days(data), data.now.astimezone(data.tz).date())
+    daily_rows = daily_gas_and_degree_days(data)
+    dd_week, dd_base = gas_per_degree_day(daily_rows, data.now.astimezone(data.tz).date())
     annual = (
         annual_heating_gas(
             loss.ua.value, data.season_degree_days, cfg.heat_source.effective_efficiency, 9.769
@@ -373,6 +380,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         gas_per_dd_baseline=dd_base,
         annual_heating_gas=annual,
         heat_cost_now=cost_now,
+        daily_rows=daily_rows,
         measured_savings_percent=sav_pct,
         measured_savings_gas=sav_gas,
         measured_savings_cost=sav_cost,

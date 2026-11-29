@@ -10,7 +10,49 @@
 
 const I18N = {
   nl: {
-    seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
+    dhwTitle: "Warm water", dhwNow: "Nu", dhwMode_auto: "aan (Tado-schema)", dhwMode_heat: "aan", dhwMode_off: "uit",
+    dhwOffWindow: "uit van {a} tot {b}", dhwNeedsActive: "Het warmwaterschema werkt alleen als de regeling op Actief staat.",
+    dhwOverride: "Handmatig aangezet: blijft aan tot het einde van dit venster.",
+    dhwMinutes: "Warm water vandaag: {m} minuten branden ({p}% van de branduren).",
+    dhwEntity: "Warmwater-entiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
+    dhwHelp: "Kies voor 'uit vanaf' en 'weer aan om' een tijd-entiteit (bijvoorbeeld bedtijd en opstaantijd) of typ een tijd zoals 23:00. In dat venster gaat het warme water uit; daarna terug naar de stand van daarvoor. Let op: in dat venster is er ook geen warm water uit de kraan.",
+    bWater: "Watermeter", bWaterHelp: "Draait de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als warm water.",
+    mfTitle: "Maximale aanvoertemperatuur", mfSetting: "Instelling", mfFrom: "Vanaf", mfGas: "m³ gas per graaddag",
+    mfHelp: "Verlaag de maximale aanvoertemperatuur in de Tado-app of op de ketel en noteer hier de nieuwe waarde. De integratie vergelijkt dan per instelling je gasverbruik, gecorrigeerd voor het weer.",
+    mfWait: "nog {n} dag(en), minstens 3 nodig", mfAdd: "Nieuwe instelling vanaf vandaag",
+    mfBetter: "Van {a} naar {b} °C: {p}% minder gas bij hetzelfde weer.", mfWorse: "Van {a} naar {b} °C: {p}% meer gas bij hetzelfde weer.",
+    log_set_dhw: "warm water",
+    bTitle: "Ketel", bUnknown: "Ketel (nog geen gegevens)", bYear: "Bouwjaar", bService: "Laatste onderhoud", bDue: "volgend onderhoud", bDueSoon: "onderhoud nodig vóór",
+    bNow: "Nu", bOn: "aan", bOff: "uit", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
+    bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
+    bNoDemand: "{m} minuten draaide de ketel terwijl geen ruimte warmte vroeg: meestal warm water (douchen, kraan).",
+    bNotCondensing: "Het retourwater is warmer dan 55 °C: de ketel condenseert niet en haalt zijn hoge rendement niet. Een lagere aanvoertemperatuur (of OpenTherm) helpt.",
+    bCondensing: "Het retourwater is onder 55 °C: de ketel condenseert.",
+    bNoData: "Kies een stroommeting (slimme stekker) of aanvoer/retour, dan ziet de integratie wat de ketel doet.",
+    bDetails: "Gegevens", bBrand: "Merk", bModel: "Type", bYearL: "Bouwjaar", bServiceL: "Laatste onderhoud", bPhoto: "Foto",
+    bPhotoHelp: "Zet een foto in de map www van Home Assistant en vul in: /local/ketel.jpg.",
+    bMeasure: "Metingen", bPower: "Stroommeting of aan/uit", bRunT: "Draait boven (W)", bBurnT: "Brander aan boven (W)",
+    bThreshHelp: "Standaard telt alles boven 20 W als 'draait'. Is de pomp en de brander apart te zien (bijvoorbeeld pomp 60 W, brander 75 W), vul dan ook de brandergrens in.",
+    bFlowL: "Aanvoertemperatuur", bReturnL: "Retourtemperatuur",
+    hiddenWord: "verborgen", testSent: "Verstuurd ✓", notifications: "Meldingen", notifyTo: "Meldingen gaan naar", testNotify: "Testmelding sturen",
+    notifyNoTarget: "Nog geen ontvanger ingesteld. Kies je telefoon via Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Meldingen.",
+    nt_airing: "Luchten klaar", ntd_airing: "Raam of deur open en de kamer is afgekoeld tot het doel: je kunt weer dichtdoen.",
+    nt_window: "Raam open tijdens verwarmen", ntd_window: "Een raam of deur staat langer dan 30 minuten open terwijl de radiator nog warm is.",
+    nt_sensor: "Sensor vastgelopen", ntd_sensor: "Een sensor meldt al lang dezelfde waarde, bijvoorbeeld door een lege batterij.",
+    nt_mould: "Schimmelrisico", ntd_mould: "Het koudste oppervlak in een ruimte wordt naar schatting te vochtig.",
+    nt_control: "Regeling", ntd_control: "Een radiator geeft geen warmte, de daglimiet is bereikt, of een thermostaat kon niet worden ingesteld.",
+    nt_weekly: "Weekoverzicht", ntd_weekly: "Elke maandagochtend een korte samenvatting van je week.",
+    airingTitle: "Luchten",
+    airingHelp: "Zet je een raam of deur open, dan gaat de verwarming na de wachttijd omlaag (instelbaar per ruimte, tandwiel → Temperaturen). Was de kamer warmer dan het doel van dat moment (comfort in de comfortperiode, anders eco), dan krijg je een melding zodra hij daarop is afgekoeld. Was hij al op temperatuur, dan na 1 graad afkoelen: genoeg voor frisse lucht. Doe je dicht, dan gaat het programma meteen verder.",
+    controlSettingsHelp: "Maximumtemperatuur, minimale tijd tussen wijzigingen, daglimiet, standaard voorverwarmtijd, sensorcompensatie en het logboek.",
+    openControlSettings: "Instellingen regeling openen",
+    batTitle: "Batterijen", batLow: "bijna leeg", batOk: "in orde", batChip: "{n} batterij(en) bijna leeg",
+    batNone: "Geen batterijen gevonden. Kies ze bij de ruimte (opnieuw configureren → Batterijen), of zet het apparaat in het gebied van deze ruimte.",
+    windowsTitle: "Ramen en deuren", noWindows: "Nog geen raam- of deursensoren. Kies ze via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren (je kunt er meerdere kiezen).",
+    windowDelay: "Verwarming lager na", openWord: "open", closedWord: "dicht",
+    windowHelp: "Staat een raam of deur langer open dan deze tijd, dan gaat de verwarming naar de ondergrens (eco, nooit lager dan veilig tegen vocht). Zo start de verwarming niet als je even een deur doorloopt. Is alles weer dicht, dan gaat het programma meteen verder en warmt de kamer weer op als dat nodig is. 0 minuten = direct.",
+    windowCounting: "raam of deur open, nog binnen de wachttijd",
+    noEffectLine: "De radiator gaf 3 uur geen warmte. Om de ketel niet voor niets te laten draaien, vraagt de regeling geen warmte tot", seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
     season_auto: "Automatisch", season_heating: "Stookseizoen", season_summer: "Zomer",
     seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer", outdoor72: "buiten gemiddeld (3 dagen)",
     mtab_temps: "Temperaturen", mtab_schedule: "Weekschema", mtab_presence: "Aanwezigheid", mtab_info: "Status",
@@ -20,17 +62,20 @@ const I18N = {
     tempHelp: "Comfort: als je er bent. Eco: de rest van de tijd; nooit lager dan nodig tegen vocht en schimmel. Toegestane daling: hoeveel de kamer aan het eind van een comfortblok mag zakken, zodat de verwarming eerder terug kan.",
     why_control_active: "De automatische regeling is actief.", why_control_shadow: "De regeling staat op schaduw: hij laat zien wat hij zou doen, maar stuurt nog niet.",
     why_control_off: "De automatische regeling staat uit.", why_rooms_without_comfort: "{n} ruimte(s) zonder comforttijd: die verwarmen op de eigen thermostaat.",
-    why_use_up: "Deze week {pct}% meer gas per graaddag dan normaal.", why_use_down: "Deze week {pct}% minder gas per graaddag dan normaal.",
-    why_use_same: "Je verbruik per graaddag is normaal.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    why_use_up: "Deze week {pct}% meer gas dan normaal voor hetzelfde weer.", why_use_down: "Deze week {pct}% minder gas dan normaal voor hetzelfde weer.",
+    why_use_same: "Je gasverbruik is normaal voor dit weer.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Er is niets gevonden dat energie verspilt.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
-    whyScore: "Waarom deze score?", scoreHelp: "De score begint op 100. Alles wat energie of comfort kost, gaat eraf. Sensorproblemen tellen niet mee: een kapotte sensor is geen slecht stookgedrag. Verborgen punten tellen ook niet mee.",
+    whyScore: "Waarom deze score?", scoreHelp: "De score begint op 100. Alles wat energie of comfort kost, gaat eraf. Sensorproblemen tellen niet mee: een kapotte sensor is geen slecht stookgedrag. Verborgen punten tellen wel mee: een melding wegklikken verandert niets aan hoe je stookt.",
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
-    kpiUse: "Verbruik deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseMore: "{pct}% meer dan normaal", kpiUseLess: "{pct}% minder dan normaal", ddShort: "graaddag",
+    kpiUse: "Gas voor verwarming deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseNoBaseShort: "nog geen vergelijking",
+    kpiUseMore: "{pct}% meer dan normaal", kpiUseLess: "{pct}% minder dan normaal", kpiUseSame: "net als normaal", ddShort: "graaddag",
+    kpiUseSub: "Eerlijk vergeleken: rekening gehouden met hoe koud het was.", whatMeans: "Wat betekent dit?",
+    kpiUseExplain: "Als het kouder is, stook je meer. Dat is normaal en zegt niets over hoe slim je stookt. Daarom kijkt deze tegel niet naar hoeveel gas je gebruikte, maar naar hoeveel gas per beetje kou. Dat beetje kou heet een graaddag: elke graad dat het buiten een dag kouder is dan 18 °C. Voorbeeld: is het een dag gemiddeld 8 °C, dan is dat 10 graaddagen; gebruik je die dag 2 m³ gas, dan is dat 0,2 m³ per graaddag. Deze week was het bij jou {week} m³ per graaddag, normaal is {base}. Hoger dan normaal betekent: bij dezelfde kou meer gas, bijvoorbeeld door kamers warmer te stoken, een raam open of een verwarming die onnodig doorstookt.",
     kpiMonth: "Stookkosten deze maand", kpiToday: "vandaag {v}", kpiSaved: "Gemeten besparing",
     reassureTitle: "Moet de verwarming uit om geld te besparen?",
     reassure1: "Nee. Je hele huis op 20 °C kost bij dit weer ongeveer {hour} per uur; een warme avond van vijf uur dus zo'n {evening}.",
@@ -117,7 +162,7 @@ const I18N = {
     maxTemp: "Maximumtemperatuur", minInterval: "Minimale tijd tussen wijzigingen per ruimte", maxChanges: "Maximaal aantal wijzigingen per dag (hele woning)", defaultPreheat: "Standaard voorverwarmtijd zolang er niets is geleerd",
     tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
     changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
-    log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
+    log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen", log_protect: "beschermd: geen warmte meer gevraagd",
     needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
     fromTimes: "uit tijd-entiteiten", noComfortToday: "geen comforttijd (begin en eind gelijk)", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
@@ -148,10 +193,14 @@ const I18N = {
     comp_no_reading: "Compensatie: geen meting van thermostaat of kamersensor.",
     comp_stale: "Compensatie uit: de kamersensor gaf al 6 uur dezelfde waarde (lege batterij?).",
     comp_window: "Compensatie uit zolang het raam open is.",
-    compensateLabel: "Compenseer de meting van de thermostaat met de kamersensor",
+    compensateLabel: "Regel op het gemiddelde van alle thermostaten en temperatuursensoren in deze ruimte (uit: alleen de thermostaat; de rest is dan ter info)",
+    goal: "doel", sendsShort: "thermostaat op", avgWord: "gemiddeld", ignored: "(genegeerd)", restInfo: "andere sensoren ter info",
+    whyThermoOnly: "Regelt op de thermostaat: {t}", whySensorBad: "Kamersensor onbetrouwbaar, regelt op de thermostaat: {t}",
+    whyThermoInfo: "Regelt op de thermostaat: {t} (kamersensor {r}, ter info)",
+    whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
     noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
     maxOffset: "Maximale compensatie van de thermostaatmeting",
-    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_details: "Details",
+    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_settings: "Instellingen", tab_details: "Details",
     needsAttention: "punten vragen aandacht", needsAttentionOne: "punt vraagt aandacht", allGood: "Alles in orde",
     awayNow: "iedereen weg", awayActive: "Afwezigheidsstand actief: iedereen is weg, geregelde ruimtes staan op eco.", moreAdvice: "Alle adviezen staan onder Details.",
     showAll: "Toon ook waarden die nog onbekend zijn", hiddenUnknown: "nog onbekende waarden verborgen",
@@ -159,7 +208,49 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
-    seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
+    dhwTitle: "Hot water", dhwNow: "Now", dhwMode_auto: "on (Tado schedule)", dhwMode_heat: "on", dhwMode_off: "off",
+    dhwOffWindow: "off from {a} to {b}", dhwNeedsActive: "The hot water schedule only works when control is Active.",
+    dhwOverride: "Switched on by hand: stays on until the end of this window.",
+    dhwMinutes: "Hot water today: {m} minutes of burning ({p}% of burner hours).",
+    dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
+    dhwHelp: "For 'off from' and 'on again at' pick a time entity (e.g. bedtime and wake-up time) or type a time like 23:00. In that window hot water is off; afterwards back to the previous mode. Note: there is no hot tap water in that window either.",
+    bWater: "Water meter", bWaterHelp: "Boiler time while water flows and no room asks heat counts as hot water.",
+    mfTitle: "Maximum flow temperature", mfSetting: "Setting", mfFrom: "From", mfGas: "m³ gas per degree day",
+    mfHelp: "Lower the maximum flow temperature in the Tado app or on the boiler and note the new value here. The integration then compares your gas use per setting, corrected for the weather.",
+    mfWait: "{n} day(s) so far, at least 3 needed", mfAdd: "New setting from today",
+    mfBetter: "From {a} to {b} °C: {p}% less gas in the same weather.", mfWorse: "From {a} to {b} °C: {p}% more gas in the same weather.",
+    log_set_dhw: "hot water",
+    bTitle: "Boiler", bUnknown: "Boiler (no details yet)", bYear: "Built", bService: "Last service", bDue: "next service", bDueSoon: "service due before",
+    bNow: "Now", bOn: "on", bOff: "off", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
+    bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
+    bNoDemand: "For {m} minutes the boiler ran while no room asked for heat: usually hot water (shower, tap).",
+    bNotCondensing: "The return water is above 55 °C: the boiler does not condense and misses its high efficiency. A lower flow temperature (or OpenTherm) helps.",
+    bCondensing: "The return water is below 55 °C: the boiler condenses.",
+    bNoData: "Pick a power measurement (smart plug) or flow/return, so the integration sees what the boiler does.",
+    bDetails: "Details", bBrand: "Brand", bModel: "Model", bYearL: "Year built", bServiceL: "Last service", bPhoto: "Photo",
+    bPhotoHelp: "Put a photo in Home Assistant's www folder and enter: /local/boiler.jpg.",
+    bMeasure: "Measurements", bPower: "Power or on/off", bRunT: "Running above (W)", bBurnT: "Burner on above (W)",
+    bThreshHelp: "By default everything above 20 W counts as running. If pump and burner show separately (e.g. pump 60 W, burner 75 W), also fill in the burner limit.",
+    bFlowL: "Flow temperature", bReturnL: "Return temperature",
+    hiddenWord: "hidden", testSent: "Sent ✓", notifications: "Notifications", notifyTo: "Notifications go to", testNotify: "Send test notification",
+    notifyNoTarget: "No recipient yet. Pick your phone via Settings → Devices & services → Heating Optimizer → Configure → Notifications.",
+    nt_airing: "Airing done", ntd_airing: "Window or door open and the room has cooled to its target: you can close it again.",
+    nt_window: "Window open while heating", ntd_window: "A window or door has been open for more than 30 minutes while the radiator is still warm.",
+    nt_sensor: "Sensor stuck", ntd_sensor: "A sensor reports the same value for a long time, e.g. because of an empty battery.",
+    nt_mould: "Mould risk", ntd_mould: "The coldest surface in a room is estimated to get too humid.",
+    nt_control: "Control", ntd_control: "A radiator gives no heat, the daily limit was reached, or a thermostat could not be set.",
+    nt_weekly: "Weekly summary", ntd_weekly: "Every Monday morning a short summary of your week.",
+    airingTitle: "Airing",
+    airingHelp: "When you open a window or door, heating goes down after the delay (per room, cog → Temperatures). If the room was warmer than its target at that moment (comfort in the comfort period, otherwise eco), you get a message once it has cooled to it. If it was already at temperature, after a 1 degree drop: enough for fresh air. When you close it, the program continues at once.",
+    controlSettingsHelp: "Maximum temperature, minimum time between changes, daily limit, default preheat time, sensor compensation and the log.",
+    openControlSettings: "Open control settings",
+    batTitle: "Batteries", batLow: "almost empty", batOk: "OK", batChip: "{n} batter(y/ies) almost empty",
+    batNone: "No batteries found. Pick them for the room (reconfigure → Batteries), or put the device in this room's area.",
+    windowsTitle: "Windows and doors", noWindows: "No window or door sensors yet. Pick them via Settings → Devices & services → Heating Optimizer → room → reconfigure (you can pick several).",
+    windowDelay: "Heating down after", openWord: "open", closedWord: "closed",
+    windowHelp: "If a window or door is open longer than this, heating goes to the lower limit (eco, never below what is safe against damp). Walking through a door does not change anything. When everything is closed again, the program continues at once and the room warms up again if needed. 0 minutes = at once.",
+    windowCounting: "window or door open, still within the delay",
+    noEffectLine: "The radiator gave no heat for 3 hours. So the boiler does not run for nothing, control asks no heat until", seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
     season_auto: "Automatic", season_heating: "Heating season", season_summer: "Summer",
     seasonNow_heating: "heating season", seasonNow_summer: "summer", outdoor72: "outdoor mean (3 days)",
     mtab_temps: "Temperatures", mtab_schedule: "Weekly schedule", mtab_presence: "Presence", mtab_info: "Status",
@@ -169,17 +260,20 @@ const I18N = {
     tempHelp: "Comfort: when you are there. Eco: the rest of the time; never lower than needed against damp and mould. Allowed drop: how much the room may cool at the end of a comfort block, so heating can stop earlier.",
     why_control_active: "Automatic control is active.", why_control_shadow: "Control is in shadow mode: it shows what it would do but does not steer yet.",
     why_control_off: "Automatic control is off.", why_rooms_without_comfort: "{n} room(s) without a comfort time: they heat on their own thermostat.",
-    why_use_up: "This week {pct}% more gas per degree day than usual.", why_use_down: "This week {pct}% less gas per degree day than usual.",
-    why_use_same: "Your use per degree day is normal.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    why_use_up: "This week {pct}% more gas than usual for the same weather.", why_use_down: "This week {pct}% less gas than usual for the same weather.",
+    why_use_same: "Your gas use is normal for this weather.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Nothing found that wastes energy.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
-    whyScore: "Why this score?", scoreHelp: "The score starts at 100. Everything that costs energy or comfort is deducted. Sensor problems do not count: a broken sensor is not bad heating. Hidden items do not count either.",
+    whyScore: "Why this score?", scoreHelp: "The score starts at 100. Everything that costs energy or comfort is deducted. Sensor problems do not count: a broken sensor is not bad heating. Hidden items still count: hiding a message does not change how you heat.",
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
-    kpiUse: "Use this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseMore: "{pct}% more than usual", kpiUseLess: "{pct}% less than usual", ddShort: "degree day",
+    kpiUse: "Heating gas this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseNoBaseShort: "no comparison yet",
+    kpiUseMore: "{pct}% more than usual", kpiUseLess: "{pct}% less than usual", kpiUseSame: "same as usual", ddShort: "degree day",
+    kpiUseSub: "A fair comparison: corrected for how cold it was.", whatMeans: "What does this mean?",
+    kpiUseExplain: "When it is colder you heat more. That is normal and says nothing about how smartly you heat. So this tile does not look at how much gas you used, but at how much gas per bit of cold. That bit of cold is called a degree day: every degree that a day is colder than 18 °C outside. Example: a day averaging 8 °C is 10 degree days; if you use 2 m³ of gas that day, that is 0.2 m³ per degree day. This week you used {week} m³ per degree day, usually {base}. Higher than usual means: more gas for the same cold, for example from warmer rooms, an open window or heating that keeps running for nothing.",
     kpiMonth: "Heating cost this month", kpiToday: "today {v}", kpiSaved: "Measured saving",
     reassureTitle: "Do you need to switch the heating off to save money?",
     reassure1: "No. Your whole house at 20 °C costs about {hour} per hour in this weather; a warm five-hour evening about {evening}.",
@@ -266,7 +360,7 @@ const I18N = {
     maxTemp: "Maximum temperature", minInterval: "Minimum time between changes per room", maxChanges: "Maximum changes per day (whole home)", defaultPreheat: "Default preheat time until learned",
     tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
     changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
-    log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
+    log_paused: "paused", log_skipped: "skipped", log_error: "error while setting", log_protect: "protected: no more heat requested",
     needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
     fromTimes: "from time entities", noComfortToday: "no comfort time (start equals end)", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
@@ -297,15 +391,82 @@ const I18N = {
     comp_no_reading: "Compensation: no reading from thermostat or room sensor.",
     comp_stale: "Compensation off: the room sensor reported the same value for 6 hours (empty battery?).",
     comp_window: "Compensation off while the window is open.",
-    compensateLabel: "Compensate the thermostat's reading with the room sensor",
+    compensateLabel: "Regulate on the average of all thermostats and temperature sensors in this room (off: thermostat only; the rest is for information)",
+    goal: "target", sendsShort: "thermostat at", avgWord: "average", ignored: "(ignored)", restInfo: "other sensors for information",
+    whyThermoOnly: "Regulates on the thermostat: {t}", whySensorBad: "Room sensor unreliable, regulates on the thermostat: {t}",
+    whyThermoInfo: "Regulates on the thermostat: {t} (room sensor {r}, for information)",
+    whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
     noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
     maxOffset: "Maximum compensation of the thermostat reading",
-    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_details: "Details",
+    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_settings: "Settings", tab_details: "Details",
     needsAttention: "things need attention", needsAttentionOne: "thing needs attention", allGood: "All good",
     awayNow: "everybody away", awayActive: "Away mode active: everybody is away, controlled rooms are at eco.", moreAdvice: "All recommendations are under Details.",
     showAll: "Also show values that are still unknown", hiddenUnknown: "unknown values hidden",
     noReliableYet: "No reliable values yet. They appear after a few days of heating.",
     homeValues: "Home", exportHint: "Export to CSV or JSON with the action heating_optimizer.export_report.",
+  },
+};
+
+
+/* Fields of the room editor (same keys as the integration's room settings). */
+const ROOM_FIELDS = [
+  { group: "basic", key: "climate_entity", domains: ["climate"] },
+  { group: "temp", key: "temperature_sensor", domains: ["sensor"], dc: ["temperature"] },
+  { group: "temp", key: "extra_temperature_sensors", domains: ["sensor"], dc: ["temperature"], multi: true },
+  { group: "time", key: "comfort_start_entity", domains: ["input_datetime", "input_text", "text", "sensor"] },
+  { group: "time", key: "comfort_end_entity", domains: ["input_datetime", "input_text", "text", "sensor"] },
+  { group: "wp", key: "window_sensors", domains: ["binary_sensor"], dc: ["window", "door", "opening"], multi: true },
+  { group: "wp", key: "presence_sensor", domains: ["binary_sensor"], dc: ["occupancy", "presence", "motion"] },
+  { group: "more", key: "schedule_entity", domains: ["schedule"] },
+  { group: "more", key: "heat_demand_entity", domains: ["sensor", "binary_sensor"] },
+  { group: "more", key: "humidity_sensor", domains: ["sensor"], dc: ["humidity"] },
+  { group: "more", key: "battery_entities", domains: ["sensor", "binary_sensor"], dc: ["battery"], multi: true },
+  { group: "more", key: "uncontrolled_radiator", type: "bool" },
+  { group: "more", key: "ventilation_type", type: "select", options: ["none", "natural", "mechanical_supply", "mechanical_exhaust", "balanced_hr", "hybrid", "unknown"] },
+  { group: "more", key: "ventilation_entity", domains: ["fan", "input_select", "select", "sensor", "number", "input_number", "switch", "binary_sensor"] },
+  { group: "more", key: "valve_position_entity", domains: ["sensor", "number", "valve"] },
+  { group: "more", key: "target_temperature_entity", domains: ["number", "input_number", "sensor"] },
+  { group: "more", key: "power_sensor", domains: ["sensor"], dc: ["power"] },
+  { group: "more", key: "energy_sensor", domains: ["sensor"], dc: ["energy"] },
+  { group: "more", key: "flow_temperature_sensor", domains: ["sensor"], dc: ["temperature"] },
+  { group: "more", key: "return_temperature_sensor", domains: ["sensor"], dc: ["temperature"] },
+];
+const ROOM_LABELS = {
+  nl: {
+    climate_entity: "Thermostaat", temperature_sensor: "Kamersensor", extra_temperature_sensors: "Extra temperatuursensoren",
+    comfort_start_entity: "Comfort vanaf (tijd-entiteit)", comfort_end_entity: "Comfort tot (tijd-entiteit)",
+    window_sensors: "Ramen en deuren", presence_sensor: "Aanwezigheid", schedule_entity: "Schema-helper",
+    heat_demand_entity: "Warmtevraag (%)", humidity_sensor: "Luchtvochtigheid", battery_entities: "Batterijen",
+    uncontrolled_radiator: "Er hangt ook een radiator zonder thermostaatkop", ventilation_type: "Ventilatie",
+    ventilation_entity: "Ventilatiestand", valve_position_entity: "Klepstand", target_temperature_entity: "Doeltemperatuur (zonder thermostaat)",
+    power_sensor: "Vermogen (elektrische verwarming)", energy_sensor: "Energie (elektrische verwarming)",
+    flow_temperature_sensor: "Aanvoertemperatuur", return_temperature_sensor: "Retourtemperatuur",
+    g_basic: "Ruimte", g_temp: "Temperatuur", g_time: "Comforttijd", g_wp: "Ramen en aanwezigheid", g_more: "Meer opties",
+    notFound: "niet gevonden", roomName: "Naam", area: "Gebied", chooseArea: "Kies een gebied", none: "—", add: "+ toevoegen",
+    timeHint: "Of maak een weekschema in Regeling → tandwiel.", save: "Opslaan", cancel: "Annuleren", deleteRoom: "Ruimte verwijderen",
+    deleteConfirm: "Ruimte verwijderen? Instellingen en entiteiten van deze ruimte verdwijnen.", saved: "Opgeslagen. De integratie laadt opnieuw…",
+    newRoom: "Nieuwe ruimte", rooms: "Ruimtes", addRoom: "+ Ruimte toevoegen", edit: "Bewerken", suggested: "Ingevuld uit het gebied; pas aan waar nodig.",
+    err_need_temperature: "Kies een thermostaat of een kamersensor.", err_area_already_configured: "Dit gebied heeft al een ruimte.",
+    vt_none: "Geen", vt_natural: "Natuurlijk", vt_mechanical_supply: "Mechanische toevoer", vt_mechanical_exhaust: "Mechanische afzuiging",
+    vt_balanced_hr: "Gebalanceerd (WTW)", vt_hybrid: "Mechanisch en natuurlijk", vt_unknown: "Onbekend",
+  },
+  en: {
+    climate_entity: "Thermostat", temperature_sensor: "Room sensor", extra_temperature_sensors: "More temperature sensors",
+    comfort_start_entity: "Comfort from (time entity)", comfort_end_entity: "Comfort until (time entity)",
+    window_sensors: "Windows and doors", presence_sensor: "Presence", schedule_entity: "Schedule helper",
+    heat_demand_entity: "Heat demand (%)", humidity_sensor: "Humidity", battery_entities: "Batteries",
+    uncontrolled_radiator: "There is also a radiator without thermostat head", ventilation_type: "Ventilation",
+    ventilation_entity: "Ventilation level", valve_position_entity: "Valve position", target_temperature_entity: "Target temperature (no thermostat)",
+    power_sensor: "Power (electric heating)", energy_sensor: "Energy (electric heating)",
+    flow_temperature_sensor: "Flow temperature", return_temperature_sensor: "Return temperature",
+    g_basic: "Room", g_temp: "Temperature", g_time: "Comfort time", g_wp: "Windows and presence", g_more: "More options",
+    notFound: "not found", roomName: "Name", area: "Area", chooseArea: "Choose an area", none: "—", add: "+ add",
+    timeHint: "Or make a weekly schedule in Control → cog.", save: "Save", cancel: "Cancel", deleteRoom: "Delete room",
+    deleteConfirm: "Delete this room? Its settings and entities disappear.", saved: "Saved. The integration reloads…",
+    newRoom: "New room", rooms: "Rooms", addRoom: "+ Add room", edit: "Edit", suggested: "Filled in from the area; adjust where needed.",
+    err_need_temperature: "Choose a thermostat or a room sensor.", err_area_already_configured: "This area already has a room.",
+    vt_none: "None", vt_natural: "Natural", vt_mechanical_supply: "Mechanical supply", vt_mechanical_exhaust: "Mechanical exhaust",
+    vt_balanced_hr: "Balanced (heat recovery)", vt_hybrid: "Mechanical and natural", vt_unknown: "Unknown",
   },
 };
 
@@ -315,8 +476,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again" },
 };
 
 const PROVENANCE = {
@@ -592,6 +753,8 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _closeModal() {
     this._modal = null;
+    this._edit = null;
+    this._bedit = null;
     this._render();
   }
 
@@ -791,6 +954,10 @@ class HeatingOptimizerPanel extends HTMLElement {
   }
 
   _pauseLine(room, c) {
+    if (c.no_effect_until) {
+      const until = new Date(c.no_effect_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      return `<p class="warnline">${esc(this._t("noEffectLine"))} ${esc(until)}. <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
+    }
     if (!c.paused_until) return "";
     const until = new Date(c.paused_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     return `<p class="warnline">${esc(this._t("pausedUntil"))} ${esc(until)} (${esc(this._reasonText(c.pause_reason))}) <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
@@ -850,7 +1017,19 @@ class HeatingOptimizerPanel extends HTMLElement {
         <label>${esc(this._t("allowedDrop"))} ${this._numInput(c.entities.allowed_drop, c.allowed_drop, 0.1, 0, 2, "°C")}</label>
       </div>
       ${c.room_sensor ? `<label class="tgl comptgl"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.compensate || "")}" ${c.compensate ? "checked" : ""}><span>${esc(this._t("compensateLabel"))}</span></label>` : `<p class="muted">${esc(this._t("noRoomSensor"))}</p>`}
-      <p class="muted">${esc(this._t("tempHelp"))}</p>`;
+      <p class="muted">${esc(this._t("tempHelp"))}</p>
+      ${this._windowSettings(c)}`;
+  }
+
+  _windowSettings(c) {
+    const wins = c.windows || [];
+    if (!wins.length) return `<h4>${esc(this._t("windowsTitle"))}</h4><p class="muted">${esc(this._t("noWindows"))}</p>`;
+    const list = wins.map((w) => `<li><ha-icon icon="${w.open ? "mdi:window-open-variant" : "mdi:window-closed-variant"}"></ha-icon>${esc(w.name)} <span class="muted">${esc(w.open ? this._t("openWord") : this._t("closedWord"))}</span></li>`).join("");
+    return `
+      <h4>${esc(this._t("windowsTitle"))}</h4>
+      <ul class="wins">${list}</ul>
+      <div class="settings"><label>${esc(this._t("windowDelay"))} ${this._numInput(c.entities.window_delay, c.window_delay, 1, 0, 60, "min")}</label></div>
+      <p class="muted">${esc(this._t("windowHelp"))}</p>`;
   }
 
   /* --------------------------------------------------- control: room card */
@@ -866,6 +1045,24 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     if (s.heating === false) return { text: this._t("notHeating"), cls: "idle", icon: "mdi:radiator-disabled" };
     return { text: "–", cls: "idle", icon: "mdi:radiator-disabled" };
+  }
+
+  _whyLine(room, c, s) {
+    const f = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)}°`);
+    const d = c.decision;
+    const goal = d?.setpoint != null ? ` · ${this._t("goal")} ${f(d.setpoint)}` : "";
+    const sends = d?.command != null && d?.setpoint != null && Math.abs(d.command - d.setpoint) >= 0.05
+      ? ` · ${this._t("sendsShort")} ${f(d.command)}` : "";
+    const label = (p) => (p.name || p.entity_id).replace(/ (temperatuur|temperature)$/i, "");
+    if (s.parts && s.parts.length > 1) {
+      if (c.compensate === false) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal} (${this._t("restInfo")})`;
+      const list = s.parts.map((p) => `${label(p)} ${f(p.value)}${p.kind === "sensor" && !p.trusted ? " " + this._t("ignored") : ""}`).join(" + ");
+      return s.usable.length > 1 ? `${list} → ${this._t("avgWord")} ${f(s.now)}${goal}${sends}` : `${list}${goal}${sends}`;
+    }
+    if (!room.sources.temperature) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal}`;
+    if (!s.sensorOk) return `${this._t("whySensorBad").replace("{t}", f(s.thermo))}${goal}`;
+    if (c.compensate === false) return `${this._t("whyThermoInfo").replace("{t}", f(s.thermo)).replace("{r}", f(s.sensor))}${goal}`;
+    return `${this._t("whyAverage").replace("{t}", f(s.thermo)).replace("{r}", f(s.sensor)).replace("{a}", f(s.now))}${goal}${sends}`;
   }
 
   _roomCtlCard(room, entry) {
@@ -885,25 +1082,28 @@ class HeatingOptimizerPanel extends HTMLElement {
       const occ = c.presence.occupied === true ? "mdi:account" : c.presence.occupied === false ? "mdi:account-off-outline" : "mdi:account-question-outline";
       if (on) icons.push(`<ha-icon icon="${occ}" title="${esc(this._t("presenceTitle"))}"></ha-icon>`);
     }
+    if (c.window_open_since && d?.reason !== "window_open") icons.push(`<ha-icon icon="mdi:window-open-variant" title="${esc(this._t("windowCounting"))}"></ha-icon>`);
     if (d?.reason === "window_open") icons.push(`<ha-icon class="warnicon" icon="mdi:window-open-variant" title="${esc(this._reasonText("window_open"))}"></ha-icon>`);
     if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
     if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
     const unconfigured = !this._hasComfortSource(c);
-    const warn = c.paused_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
+    const warn = c.paused_until || c.no_effect_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
     return `
       <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
         <div class="rchead">
           <span class="rcname">${esc(room.name)}</span>
+          ${this._batteryIcon(room)}
           <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
           <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
         </div>
         <div class="rcbody">
           <div class="rctemp">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small>°C</small></div>
           <div class="rcside">
-            <div class="rctarget">${esc(this._t("target"))} <b>${s.off ? esc(this._t("off")) : s.target == null ? "–" : esc(this._fmtNumber(s.target, 1)) + " °C"}</b></div>
+            <div class="rctarget">${esc(this._t("goal"))} <b>${s.off ? esc(this._t("off")) : (d?.setpoint ?? s.target) == null ? "–" : esc(this._fmtNumber(d?.setpoint ?? s.target, 1)) + " °C"}</b></div>
             <div class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</div>
           </div>
         </div>
+        <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
         ${unconfigured
           ? `<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button>`
           : `<div class="rcfoot"><span class="chip ${d?.reason || ""}">${esc(reason)}</span>${next ? `<span class="muted">${esc(this._t("nextChange"))} ${esc(next)}</span>` : ""}<span class="rcicons">${icons.join("")}</span></div>`}
@@ -940,12 +1140,18 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _modalHtml(entry) {
     const m = this._modal;
-    if (!m || !entry?.control) return "";
-    const c = entry.control;
+    if (!m || (!entry?.control && m.kind !== "roomedit" && m.kind !== "boiler")) return "";
+    const c = entry.control || {};
     let title;
     let body;
     let tabs = "";
-    if (m.kind === "home") {
+    if (m.kind === "boiler") {
+      title = this._t("bTitle");
+      body = this._boilerEditHtml();
+    } else if (m.kind === "roomedit") {
+      title = this._edit?.room_id ? (this._edit.name || "") : this._rl("newRoom");
+      body = this._roomEditorHtml();
+    } else if (m.kind === "home") {
       title = this._t("controlSettings");
       const log = (c.log || []).slice(0, 25).map((l) => {
         const when = new Date(l.time).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -981,6 +1187,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${this._probLine(rc)}
         ${this._pauseLine(room, rc)}
         <p class="muted">${esc(this._t("thermostat"))}: ${esc(room.sources.climate || "–")}${rc.room_sensor ? ` · ${esc(this._t("roomSensor"))}: ${esc(rc.room_sensor)}` : ""}</p>
+        <h4>${esc(this._t("batTitle"))}</h4>
+        ${this._batteryList(room)}
         <p class="muted">${esc(this._t("reconfigureHint"))}</p>`;
     }
     return `
@@ -991,6 +1199,22 @@ class HeatingOptimizerPanel extends HTMLElement {
           <div class="mbody">${body}</div>
         </div>
       </div>`;
+  }
+
+  _batteryIcon(room) {
+    const bats = room.batteries || [];
+    if (!bats.length) return "";
+    const low = bats.filter((b) => b.low);
+    const title = bats.map((b) => `${b.name}: ${b.level != null ? b.level + " %" : b.low ? this._t("batLow") : this._t("batOk")}`).join("\n");
+    return low.length
+      ? `<ha-icon class="batlow" icon="mdi:battery-alert-variant-outline" title="${esc(title)}"></ha-icon>`
+      : `<ha-icon class="batok" icon="mdi:battery-high" title="${esc(title)}"></ha-icon>`;
+  }
+
+  _batteryList(room) {
+    const bats = room.batteries || [];
+    if (!bats.length) return `<p class="muted">${esc(this._t("batNone"))}</p>`;
+    return `<ul class="wins">${bats.map((b) => `<li><ha-icon class="${b.low ? "batlow" : "batok"}" icon="${b.low ? "mdi:battery-alert-variant-outline" : "mdi:battery-high"}"></ha-icon>${esc(b.name)} <span class="${b.low ? "warnline" : "muted"}">${b.level != null ? esc(b.level + " %") : ""}${b.low ? " · " + esc(this._t("batLow")) : b.level == null ? esc(this._t("batOk")) : ""}</span></li>`).join("")}</ul>`;
   }
 
   _hasComfortSource(c) {
@@ -1185,8 +1409,22 @@ class HeatingOptimizerPanel extends HTMLElement {
     const st = (id) => (id ? this._hass.states[id] : null);
     const climate = st(room.sources.climate);
     const tempSensor = st(room.sources.temperature);
-    let now = tempSensor ? parseFloat(tempSensor.state) : NaN;
-    if (!Number.isFinite(now)) now = parseFloat(climate?.attributes?.current_temperature);
+    const thermo = parseFloat(climate?.attributes?.current_temperature);
+    const sensor = tempSensor ? parseFloat(tempSensor.state) : NaN;
+    // Show what the control regulates on: the average of all trusted readings
+    // (thermostats in the room + room sensors) when "average" is on, else the thermostat.
+    const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+    const sensorOk = Number.isFinite(sensor) && c?.reading?.room_ok !== false;
+    const parts = (c?.reading?.parts || []).map((p) => {
+      const ps = this._hass.states[p.entity_id];
+      const v = p.kind === "thermostat" ? parseFloat(ps?.attributes?.current_temperature) : parseFloat(ps?.state);
+      return { ...p, value: Number.isFinite(v) ? v : null };
+    });
+    const usable = parts.filter((p) => p.value != null && (p.kind === "thermostat" || p.trusted));
+    let now = NaN;
+    if (c?.compensate !== false && usable.length > 1) now = usable.reduce((a, p) => a + p.value, 0) / usable.length;
+    else if (Number.isFinite(thermo)) now = thermo;
+    else if (sensorOk) now = sensor;
     let target = null;
     let off = false;
     if (climate) {
@@ -1206,7 +1444,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const humSensor = st(room.sources.humidity);
     let rh = humSensor ? parseFloat(humSensor.state) : NaN;
     if (!Number.isFinite(rh)) rh = parseFloat(climate?.attributes?.current_humidity);
-    return { now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
+    return { parts, usable, thermo: Number.isFinite(thermo) ? thermo : null, sensor: Number.isFinite(sensor) ? sensor : null, sensorOk, now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
   }
 
   _dew(t, rh) {
@@ -1220,7 +1458,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (compact) {
       const st = this._statusWord(room, s);
       return `<span class="cnow">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1)) + "°"}</span>
-        <span class="ctarget">${s.off ? esc(this._t("off")) : s.target == null ? "" : "→ " + esc(this._fmtNumber(s.target, 1)) + "°"}</span>
+        <span class="ctarget">${(() => { const g = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target; return s.off ? esc(this._t("off")) : g == null ? "" : "→ " + esc(this._fmtNumber(g, 1)) + "°"; })()}</span>
         <span class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</span>`;
     }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
@@ -1634,12 +1872,13 @@ class HeatingOptimizerPanel extends HTMLElement {
       ? `<div class="ring ${verdict}"><ha-icon icon="${verdict === "summer" ? "mdi:weather-sunny" : "mdi:help-circle-outline"}"></ha-icon></div>`
       : `<div class="ring ${verdict}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" class="trk"/><circle cx="18" cy="18" r="15.9" class="val" stroke-dasharray="${score} 100"/></svg><span>${score}</span></div>`;
     const list = reasons.filter((r) => r.code !== "summer" && r.code !== "no_rooms").slice(0, 5)
-      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}</span>${r.points ? `<em>−${r.points}</em>` : ""}</li>`).join("");
+      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}${r.hidden ? ` <span class="muted">(${esc(this._t("hiddenWord"))})</span>` : ""}</span>${r.points ? `<em>−${r.points}</em>` : ""}</li>`).join("");
     const out = entry.result?.values?.outdoor_now;
     const quality = entry.result?.data_quality;
     const chips = [
       `<span class="hchip" data-tab="control"><ha-icon icon="${a.season === "summer" ? "mdi:weather-sunny" : "mdi:snowflake"}"></ha-icon>${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C` : ""}</span>`,
       entry.control ? `<span class="hchip" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: ${esc(this._t("mode_" + entry.control.mode))}${entry.control.away ? " · " + esc(this._t("awayNow")) : ""}</span>` : "",
+      (() => { const n = entry.rooms.reduce((a, r) => a + (r.batteries || []).filter((b) => b.low).length, 0); return n ? `<span class="hchip warn" data-tab="control"><ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>${esc(this._t("batChip").replace("{n}", n))}</span>` : ""; })(),
       quality != null && quality < 70 ? `<span class="hchip warn" data-tab="details"><ha-icon icon="mdi:database-alert-outline"></ha-icon>${esc(this._t("dataShaky"))}</span>` : "",
     ].join("");
     return `
@@ -1670,14 +1909,19 @@ class HeatingOptimizerPanel extends HTMLElement {
     const w = v.gas_per_dd_week;
     const b = v.gas_per_dd_baseline;
     if (w && w.value != null) {
-      let sub = esc(this._t("kpiUseNoBase"));
+      let main = esc(this._t("kpiUseNoBaseShort"));
       let cls = "";
       if (b && b.value) {
         const pct = Math.round(((w.value - b.value) / b.value) * 100);
         cls = pct >= 15 ? "bad" : pct <= -5 ? "good" : "";
-        sub = esc((pct > 0 ? this._t("kpiUseMore") : this._t("kpiUseLess")).replace("{pct}", Math.abs(pct)));
+        main = Math.abs(pct) < 5
+          ? esc(this._t("kpiUseSame"))
+          : esc((pct > 0 ? this._t("kpiUseMore") : this._t("kpiUseLess")).replace("{pct}", Math.abs(pct)));
       }
-      tiles.push(tile("mdi:fire", this._t("kpiUse"), `${esc(this._fmtNumber(w.value, 2))}<small> m³/${esc(this._t("ddShort"))}</small>`, sub, cls));
+      const explain = this._t("kpiUseExplain")
+        .replace("{week}", this._fmtNumber(w.value, 2))
+        .replace("{base}", b && b.value ? this._fmtNumber(b.value, 2) : "–");
+      tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p></details>`);
     }
     if (this._known(v.heating_cost_month)) {
       tiles.push(tile("mdi:cash", this._t("kpiMonth"), esc(this._money(v.heating_cost_month.value, currency)),
@@ -1737,7 +1981,7 @@ class HeatingOptimizerPanel extends HTMLElement {
   _overviewTab(entry, currency) {
     const rooms = entry.rooms.map((r) => `
       <div class="mini" data-room-link="${esc(r.room_id)}">
-        <div class="mname">${esc(r.name)}</div>
+        <div class="mname">${esc(r.name)} ${(r.batteries || []).some((b) => b.low) ? this._batteryIcon(r) : ""}</div>
         <div class="live small" id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div>
       </div>`).join("");
     return `
@@ -1754,6 +1998,328 @@ class HeatingOptimizerPanel extends HTMLElement {
     return `
       <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
       ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
+  }
+
+
+  _rl(key) {
+    return (ROOM_LABELS[this._lang] || ROOM_LABELS.en)[key] ?? ROOM_LABELS.en[key] ?? key;
+  }
+
+  _entityOptions(f) {
+    const out = [];
+    for (const [id, st] of Object.entries(this._hass.states)) {
+      const dom = id.split(".")[0];
+      if (!f.domains.includes(dom)) continue;
+      if (f.dc && !f.dc.includes(st.attributes?.device_class)) continue;
+      out.push([id, st.attributes?.friendly_name || id]);
+    }
+    return out.sort((a, b) => a[1].localeCompare(b[1]));
+  }
+
+  async _openRoomEditor(roomId) {
+    try {
+      this._roomsCfg = await this._hass.callWS({ type: "heating_optimizer/rooms" });
+    } catch (err) {
+      this._error = err?.message || String(err);
+      this._render();
+      return;
+    }
+    const room = roomId ? this._roomsCfg.rooms.find((r) => r.room_id === roomId) : null;
+    const data = { ...(room?.data || {}) };
+    const area = data.area_id || "";
+    delete data.area_id;
+    this._edit = { room_id: room?.room_id || null, name: room?.name || "", area_id: area, data, msg: null, more: false, suggested: false };
+    this._modal = { kind: "roomedit" };
+    this._render();
+  }
+
+  _roomEditorHtml() {
+    const e = this._edit;
+    if (!e) return "";
+    const areas = this._roomsCfg?.areas || [];
+    const fieldHtml = (f) => {
+      const id = `rf-${f.key}`;
+      const label = `<span class="flabel">${esc(this._rl(f.key))}</span>`;
+      if (f.type === "bool") {
+        return `<label class="tgl frow"><input type="checkbox" data-rf="${f.key}" ${e.data[f.key] ? "checked" : ""}><span>${esc(this._rl(f.key))}</span></label>`;
+      }
+      if (f.type === "select") {
+        return `<label class="frow">${label}<select data-rf="${f.key}"><option value="">${esc(this._rl("none"))}</option>${f.options.map((o) => `<option value="${o}" ${e.data[f.key] === o ? "selected" : ""}>${esc(this._rl("vt_" + o))}</option>`).join("")}</select></label>`;
+      }
+      const opts = this._entityOptions(f);
+      const dl = `<datalist id="${id}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
+      const name = (v) => this._hass.states[v]?.attributes?.friendly_name || v;
+      if (f.multi) {
+        const vals = e.data[f.key] || [];
+        return `<div class="frow">${label}<div class="chips">${vals.map((v) => `<span class="echip">${esc(name(v))}<button class="xbtn" data-rf-del="${f.key}" data-val="${esc(v)}" aria-label="remove">×</button></span>`).join("")}
+          <input class="ent" list="${id}-dl" data-rf-add="${f.key}" placeholder="${esc(this._rl("add"))}"></div>${dl}</div>`;
+      }
+      const cur = e.data[f.key] || "";
+      const friendly = cur && this._hass.states[cur] ? name(cur) : cur ? this._rl("notFound") : "";
+      return `<label class="frow">${label}<input class="ent" list="${id}-dl" data-rf="${f.key}" value="${esc(cur)}" placeholder="${esc(this._rl("none"))}">${dl}${friendly && friendly !== cur ? `<span class="fname">${esc(friendly)}</span>` : ""}</label>`;
+    };
+    const group = (g) => ROOM_FIELDS.filter((f) => f.group === g).map(fieldHtml).join("");
+    return `
+      <div class="redit">
+        ${e.msg ? `<p class="${e.ok ? "okline" : "warnline"}">${esc(e.msg)}</p>` : ""}
+        <h4>${esc(this._rl("g_basic"))}</h4>
+        <label class="frow"><span class="flabel">${esc(this._rl("area"))}</span><select data-rf-area="1"><option value="">${esc(this._rl("chooseArea"))}</option>${areas.map((a) => `<option value="${esc(a.area_id)}" ${a.area_id === e.area_id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+        <label class="frow"><span class="flabel">${esc(this._rl("roomName"))}</span><input class="ent" data-rf-name="1" value="${esc(e.name)}"></label>
+        ${e.suggested ? `<p class="muted">${esc(this._rl("suggested"))}</p>` : ""}
+        ${group("basic")}
+        <h4>${esc(this._rl("g_temp"))}</h4>${group("temp")}
+        <h4>${esc(this._rl("g_time"))}</h4>${group("time")}<p class="muted">${esc(this._rl("timeHint"))}</p>
+        <h4>${esc(this._rl("g_wp"))}</h4>${group("wp")}
+        <details class="more" ${e.more ? "open" : ""} data-rf-more="1"><summary>${esc(this._rl("g_more"))}</summary>${group("more")}</details>
+        <div class="sactions">
+          <button class="zbtn act" data-rf-save="1">${esc(this._rl("save"))}</button>
+          <button class="zbtn" data-close-modal="1">${esc(this._rl("cancel"))}</button>
+          ${e.room_id ? `<button class="zbtn danger" data-rf-delete="1">${esc(this._rl("deleteRoom"))}</button>` : ""}
+        </div>
+      </div>`;
+  }
+
+  _bindRoomEditor(root) {
+    const e = this._edit;
+    if (!e) return;
+    root.querySelectorAll("[data-rf]").forEach((el) => el.addEventListener("change", () => {
+      const k = el.dataset.rf;
+      if (el.type === "checkbox") e.data[k] = el.checked;
+      else e.data[k] = el.value.trim();
+      if (el.classList.contains("ent")) this._render();
+    }));
+    root.querySelectorAll("[data-rf-add]").forEach((el) => el.addEventListener("change", () => {
+      const k = el.dataset.rfAdd;
+      const v = el.value.trim();
+      if (!v || !this._hass.states[v]) return;
+      e.data[k] = [...new Set([...(e.data[k] || []), v])];
+      this._render();
+    }));
+    root.querySelectorAll("[data-rf-del]").forEach((el) => el.addEventListener("click", () => {
+      const k = el.dataset.rfDel;
+      e.data[k] = (e.data[k] || []).filter((x) => x !== el.dataset.val);
+      this._render();
+    }));
+    root.querySelector("[data-rf-name]")?.addEventListener("input", (ev) => { e.name = ev.target.value; });
+    root.querySelector("[data-rf-more]")?.addEventListener("toggle", (ev) => { e.more = ev.target.open; });
+    root.querySelector("[data-rf-area]")?.addEventListener("change", async (ev) => {
+      e.area_id = ev.target.value;
+      const area = (this._roomsCfg?.areas || []).find((a) => a.area_id === e.area_id);
+      if (area && !e.name) e.name = area.name;
+      if (area && !e.room_id) {
+        try {
+          const sug = await this._hass.callWS({ type: "heating_optimizer/room_suggest", area_id: e.area_id });
+          for (const [k, v] of Object.entries(sug)) if (e.data[k] == null || e.data[k] === "" || (Array.isArray(e.data[k]) && !e.data[k].length)) e.data[k] = v;
+          e.suggested = Object.keys(sug).length > 0;
+        } catch (err) { /* suggestions are optional */ }
+      }
+      this._render();
+    });
+    root.querySelector("[data-rf-save]")?.addEventListener("click", async () => {
+      const data = {};
+      for (const [k, v] of Object.entries(e.data)) {
+        if (v === "" || v == null || (Array.isArray(v) && !v.length) || v === false) continue;
+        data[k] = v;
+      }
+      const msg = { type: "heating_optimizer/room_save", name: (e.name || "").trim() || "?", area_id: e.area_id, data };
+      if (e.room_id) msg.room_id = e.room_id;
+      try {
+        await this._hass.callWS(msg);
+        e.msg = this._rl("saved"); e.ok = true;
+        this._render();
+        setTimeout(() => { this._modal = null; this._edit = null; this._dataKey = null; this._load(); }, 2500);
+      } catch (err) {
+        e.msg = this._rl("err_" + err?.code) !== "err_" + err?.code ? this._rl("err_" + err.code) : (err?.message || String(err));
+        e.ok = false;
+        this._render();
+      }
+    });
+    root.querySelector("[data-rf-delete]")?.addEventListener("click", async () => {
+      if (!window.confirm(this._rl("deleteConfirm"))) return;
+      try {
+        await this._hass.callWS({ type: "heating_optimizer/room_delete", room_id: e.room_id });
+        this._modal = null; this._edit = null;
+        setTimeout(() => { this._dataKey = null; this._load(); }, 2500);
+        this._render();
+      } catch (err) { e.msg = err?.message || String(err); e.ok = false; this._render(); }
+    });
+  }
+
+
+  async _loadBoiler(force = false) {
+    if (this._boilerLoading || (!force && this._boilerAt && Date.now() - this._boilerAt < 60000)) return;
+    this._boilerLoading = true;
+    try {
+      this._boiler = await this._hass.callWS({ type: "heating_optimizer/boiler" });
+    } catch (err) {
+      this._boiler = { error: err?.message || String(err) };
+    }
+    this._boilerAt = Date.now();
+    this._boilerLoading = false;
+    if (this._tab === "settings" && !this._modal) this._render();
+  }
+
+  _boilerCard() {
+    const r = this._boiler;
+    this._loadBoiler(); // refreshes at most once a minute
+    if (!r) { return `<div class="card"><p class="muted">${esc(this._t("loading"))}</p></div>`; }
+    if (r.error) return `<div class="card"><p class="warnline">${esc(r.error)}</p></div>`;
+    const b = r.boiler || {};
+    const known = b.brand || b.model;
+    const svc = b.last_service ? new Date(b.last_service) : null;
+    const due = svc ? new Date(svc.getFullYear() + 1, svc.getMonth(), svc.getDate()) : null;
+    const dueSoon = due && due - Date.now() < 30 * 864e5;
+    const pic = b.photo ? `<img class="bpic" src="${esc(b.photo)}" alt="">` : `<div class="bpic icon"><ha-icon icon="mdi:water-boiler"></ha-icon></div>`;
+    const lines = [];
+    if (b.year) lines.push(`${this._t("bYear")} ${b.year}`);
+    if (svc) lines.push(`${this._t("bService")} ${svc.toLocaleDateString(this._lang)}${due ? ` · ${this._t(dueSoon ? "bDueSoon" : "bDue")} ${due.toLocaleDateString(this._lang, { month: "long", year: "numeric" })}` : ""}`);
+    const d = r.burner || r.day;
+    const stats = [];
+    if (r.now != null) stats.push(`<div class="bstat"><span>${esc(this._t("bNow"))}</span><b>${esc(r.now ? this._t("bOn") : this._t("bOff"))}</b></div>`);
+    if (d) {
+      stats.push(`<div class="bstat"><span>${esc(this._t("bHours"))}</span><b>${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}</b></div>`);
+      stats.push(`<div class="bstat"><span>${esc(this._t("bStarts"))}</span><b>${d.starts}</b></div>`);
+      if (d.median_run_minutes != null) stats.push(`<div class="bstat"><span>${esc(this._t("bMedian"))}</span><b>${esc(this._fmtNumber(d.median_run_minutes, 0))} min</b></div>`);
+    }
+    if (r.flow != null) stats.push(`<div class="bstat"><span>${esc(this._t("bFlow"))}</span><b>${esc(this._fmtNumber(r.flow, 1))} °C</b></div>`);
+    if (r.return != null) stats.push(`<div class="bstat"><span>${esc(this._t("bReturn"))}</span><b>${esc(this._fmtNumber(r.return, 1))} °C</b></div>`);
+    const notes = [];
+    if (d?.short_cycling) notes.push(`<p class="warnline">${esc(this._t("bCycling"))}</p>`);
+    if (r.day?.no_demand_minutes != null && r.day.no_demand_minutes >= 60) notes.push(`<p class="muted">${esc(this._t("bNoDemand").replace("{m}", r.day.no_demand_minutes))}</p>`);
+    if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
+    if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
+    if (!b.power_entity && !b.flow_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
+    return `
+      <div class="card boiler">
+        <div class="bhead">${pic}<div class="btext"><div class="bname">${esc(known ? [b.brand, b.model].filter(Boolean).join(" ") : this._t("bUnknown"))}</div>${lines.map((l) => `<div class="muted">${esc(l)}</div>`).join("")}</div>
+          <button class="iconbtn" data-boiler-edit="1" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>
+        ${stats.length ? `<div class="bstats">${stats.join("")}</div><p class="muted small">${esc(this._t("bLast24"))}</p>` : ""}
+        ${notes.join("")}
+        ${this._dhwBlock(r)}
+        ${this._maxFlowBlock(r)}
+      </div>`;
+  }
+
+  _dhwBlock(r) {
+    const d = r.dhw;
+    const day = r.burner || r.day;
+    const parts = [];
+    if (day?.hot_water_minutes != null) {
+      const share = day.hours ? Math.round((day.hot_water_minutes / 60 / day.hours) * 100) : null;
+      parts.push(`<p class="body14">${esc(this._t("dhwMinutes").replace("{m}", day.hot_water_minutes).replace("{p}", share ?? "–"))}</p>`);
+    }
+    if (d) {
+      const sch = d.schedule || {};
+      const mode = this._t("dhwMode_" + d.state) !== "dhwMode_" + d.state ? this._t("dhwMode_" + d.state) : d.state;
+      let line = `${this._t("dhwNow")}: <b>${esc(mode)}</b>${d.temperature != null ? ` · ${esc(this._fmtNumber(d.temperature, 0))} °C` : ""}`;
+      if (sch.off_window) line += ` · ${esc(this._t("dhwOffWindow").replace("{a}", sch.off_window[0]).replace("{b}", sch.off_window[1]))}`;
+      const warn = sch.off_window && !sch.active ? `<p class="muted">${esc(this._t("dhwNeedsActive"))}</p>` : "";
+      const ovr = sch.override ? `<p class="muted">${esc(this._t("dhwOverride"))}</p>` : "";
+      parts.push(`<p class="body14">${line}</p>${warn}${ovr}`);
+    }
+    return parts.length ? `<h4>${esc(this._t("dhwTitle"))}</h4>${parts.join("")}` : "";
+  }
+
+  _maxFlowBlock(r) {
+    const hist = r.max_flow || [];
+    const rows = hist.map((h) => `<tr><td>${esc(this._fmtNumber(h.value, 0))} °C</td><td>${esc(new Date(h.from).toLocaleDateString(this._lang))}</td><td>${h.gas_per_dd != null ? esc(this._fmtNumber(h.gas_per_dd, 3)) : `<span class="muted">${esc(this._t("mfWait").replace("{n}", h.days))}</span>`}</td></tr>`).join("");
+    const vals = hist.filter((h) => h.gas_per_dd != null);
+    let verdict = "";
+    if (vals.length >= 2) {
+      const a = vals[vals.length - 2], b = vals[vals.length - 1];
+      const pct = Math.round(((b.gas_per_dd - a.gas_per_dd) / a.gas_per_dd) * 100);
+      verdict = `<p class="body14">${esc(this._t(pct <= 0 ? "mfBetter" : "mfWorse").replace("{a}", this._fmtNumber(a.value, 0)).replace("{b}", this._fmtNumber(b.value, 0)).replace("{p}", Math.abs(pct)))}</p>`;
+    }
+    return `
+      <h4>${esc(this._t("mfTitle"))}</h4>
+      ${rows ? `<table class="mft"><tr><th>${esc(this._t("mfSetting"))}</th><th>${esc(this._t("mfFrom"))}</th><th>${esc(this._t("mfGas"))}</th></tr>${rows}</table>` : `<p class="muted">${esc(this._t("mfHelp"))}</p>`}
+      ${verdict}
+      <div class="sactions"><input class="num" type="number" min="25" max="90" step="1" data-mf-new="1" placeholder="°C"><button class="zbtn" data-mf-add="1">${esc(this._t("mfAdd"))}</button></div>`;
+  }
+
+  _boilerEditHtml() {
+    const e = this._bedit || {};
+    const ent = (key, f) => {
+      const opts = this._entityOptions(f);
+      return `<input class="ent" list="be-${key}-dl" data-be="${key}" value="${esc(e[key] || "")}" placeholder="${esc(this._rl("none"))}"><datalist id="be-${key}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
+    };
+    const row = (label, input) => `<label class="frow"><span class="flabel">${esc(label)}</span>${input}</label>`;
+    const txt = (key, type = "text") => `<input class="ent" type="${type}" data-be="${key}" value="${esc(e[key] ?? "")}">`;
+    return `
+      <div class="redit">
+        ${e.msg ? `<p class="${e.ok ? "okline" : "warnline"}">${esc(e.msg)}</p>` : ""}
+        <h4>${esc(this._t("bDetails"))}</h4>
+        ${row(this._t("bBrand"), txt("brand"))}
+        ${row(this._t("bModel"), txt("model"))}
+        ${row(this._t("bYearL"), txt("year", "number"))}
+        ${row(this._t("bServiceL"), txt("last_service", "date"))}
+        ${row(this._t("bPhoto"), txt("photo"))}
+        <p class="muted">${esc(this._t("bPhotoHelp"))}</p>
+        <h4>${esc(this._t("bMeasure"))}</h4>
+        ${row(this._t("bPower"), ent("power_entity", { domains: ["sensor", "binary_sensor", "switch"] }))}
+        ${row(this._t("bRunT"), txt("run_threshold", "number"))}
+        ${row(this._t("bBurnT"), txt("burner_threshold", "number"))}
+        <p class="muted">${esc(this._t("bThreshHelp"))}</p>
+        ${row(this._t("bFlowL"), ent("flow_entity", { domains: ["sensor"], dc: ["temperature"] }))}
+        ${row(this._t("bReturnL"), ent("return_entity", { domains: ["sensor"], dc: ["temperature"] }))}
+        ${row(this._t("bWater"), ent("water_entity", { domains: ["sensor"] }))}
+        <p class="muted">${esc(this._t("bWaterHelp"))}</p>
+        <h4>${esc(this._t("dhwTitle"))}</h4>
+        ${row(this._t("dhwEntity"), ent("dhw_entity", { domains: ["water_heater"] }))}
+        ${row(this._t("dhwOffFrom"), ent("dhw_off_start", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
+        ${row(this._t("dhwOffTo"), ent("dhw_off_end", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
+        <label class="tgl frow"><input type="checkbox" data-be-bool="dhw_away_off" ${e.dhw_away_off ? "checked" : ""}><span>${esc(this._t("dhwAway"))}</span></label>
+        <p class="muted">${esc(this._t("dhwHelp"))}</p>
+        <div class="sactions"><button class="zbtn act" data-be-save="1">${esc(this._rl("save"))}</button><button class="zbtn" data-close-modal="1">${esc(this._rl("cancel"))}</button></div>
+      </div>`;
+  }
+
+  _bindBoilerEditor(root) {
+    const e = this._bedit;
+    if (!e) return;
+    root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
+    root.querySelectorAll("[data-be-bool]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.beBool] = el.checked; }));
+    root.querySelector("[data-be-save]")?.addEventListener("click", async () => {
+      const boiler = {};
+      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "flow_entity", "return_entity", "water_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
+      if (e.dhw_away_off) boiler.dhw_away_off = true;
+      if (Array.isArray(e.max_flow_history) && e.max_flow_history.length) boiler.max_flow_history = e.max_flow_history;
+      for (const k of ["year", "run_threshold", "burner_threshold"]) if (e[k] !== "" && e[k] != null && !Number.isNaN(Number(e[k]))) boiler[k] = Number(e[k]);
+      try {
+        await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler });
+        this._modal = null; this._bedit = null;
+        await this._loadBoiler(true);
+        this._render();
+      } catch (err) {
+        e.msg = err?.message || String(err); e.ok = false; this._render();
+      }
+    });
+  }
+
+  _settingsTab(entry) {
+    const n = entry.notify || { enabled: false, targets: [], types: [], all_types: [] };
+    const types = n.all_types.map((t) => `
+      <label class="tgl setrow"><input type="checkbox" data-notify-type="${esc(t)}" ${n.types.includes(t) ? "checked" : ""}>
+        <span><b>${esc(this._t("nt_" + t))}</b><br><span class="muted">${esc(this._t("ntd_" + t))}</span></span></label>`).join("");
+    const roomList = entry.rooms.map((r) => `<div class="rlrow"><span>${esc(r.name)}</span><button class="iconbtn" data-room-edit="${esc(r.room_id)}" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>`).join("");
+    return `
+      <h2>${esc(this._rl("rooms"))}</h2>
+      <div class="card">${roomList}<div class="sactions"><button class="zbtn act" data-room-edit="">${esc(this._rl("addRoom"))}</button></div></div>
+      <h2>${esc(this._t("bTitle"))}</h2>
+      ${this._boilerCard()}
+      <h2>${esc(this._t("notifications"))}</h2>
+      <div class="card">
+        ${n.enabled
+          ? `<p class="muted">${esc(this._t("notifyTo"))}: ${esc(n.targets.join(", "))}</p>`
+          : `<p class="warnline">${esc(this._t("notifyNoTarget"))}</p>`}
+        ${types}
+        <div class="sactions"><button class="zbtn" data-test-notify="1" ${n.enabled ? "" : "disabled"}>${esc(this._t("testNotify"))}</button></div>
+      </div>
+      <h2>${esc(this._t("airingTitle"))}</h2>
+      <div class="card"><p class="body14">${esc(this._t("airingHelp"))}</p></div>
+      <h2>${esc(this._t("controlSettings"))}</h2>
+      <div class="card"><p class="muted">${esc(this._t("controlSettingsHelp"))}</p>
+        <div class="sactions"><button class="zbtn" data-modal="home">${esc(this._t("openControlSettings"))}</button></div></div>`;
   }
 
   _detailsTab(entry, currency) {
@@ -1799,6 +2365,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         overview: () => this._overviewTab(entry, currency),
         rooms: () => this._roomsTab(entry, currency),
         control: () => this._controlTab(entry),
+        settings: () => this._settingsTab(entry),
         details: () => this._detailsTab(entry, currency),
       }[tab]();
       body = `${!result ? `<div class="card notice"><p>${esc(this._t("noAnalysis"))}</p></div>` : ""}${inner}`;
@@ -1814,7 +2381,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="last">${esc(this._t("lastAnalysis"))}: ${esc(last)}</div>
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
-      <nav class="tabs">${["overview", "rooms", "control", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
+      <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
       <div class="content">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
@@ -1870,6 +2437,39 @@ class HeatingOptimizerPanel extends HTMLElement {
       }
       this._dataKey = null;
       await this._load();
+    }));
+    root.querySelectorAll("[data-room-edit]").forEach((el) => el.addEventListener("click", () => this._openRoomEditor(el.dataset.roomEdit || null)));
+    if (this._modal?.kind === "roomedit") this._bindRoomEditor(root);
+    if (this._modal?.kind === "boiler") this._bindBoilerEditor(root);
+    root.querySelectorAll("[data-mf-add]").forEach((el) => el.addEventListener("click", async () => {
+      const v = Number(root.querySelector("[data-mf-new]")?.value);
+      if (!Number.isFinite(v) || v < 25 || v > 90) return;
+      const b = { ...(this._boiler?.boiler || {}) };
+      const today = new Date();
+      const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      b.max_flow_history = [...(b.max_flow_history || []).filter((h) => h.date !== iso), { date: iso, value: v }];
+      try { await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler: b }); } catch (err) { this._error = err?.message || String(err); }
+      await this._loadBoiler(true);
+    }));
+    root.querySelectorAll("[data-boiler-edit]").forEach((el) => el.addEventListener("click", () => {
+      this._bedit = { ...(this._boiler?.boiler || {}) };
+      this._modal = { kind: "boiler" };
+      this._render();
+    }));
+    root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
+      const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
+      try { await this._hass.callWS({ type: "heating_optimizer/set_notify", types }); } catch (err) { this._error = err?.message || String(err); }
+      this._dataKey = null;
+      await this._load();
+    }));
+    root.querySelectorAll("[data-test-notify]").forEach((el) => el.addEventListener("click", async () => {
+      el.disabled = true;
+      try {
+        await this._hass.callWS({ type: "heating_optimizer/test_notify" });
+        el.textContent = this._t("testSent");
+      } catch (err) {
+        el.textContent = err?.message || String(err);
+      }
     }));
     root.querySelectorAll("[data-toggle-hidden]").forEach((el) => el.addEventListener("click", () => {
       this._showHidden = !this._showHidden;
@@ -2111,8 +2711,13 @@ const STYLE = `
   .kvalue { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
   .kvalue small { font-size: 13px; font-weight: normal; color: var(--secondary-text-color); }
   .ksub { font-size: 12px; color: var(--secondary-text-color); }
-  .kpi.good .ksub { color: var(--success-color, #2e7d32); }
-  .kpi.bad .ksub { color: var(--error-color, #c62828); }
+  .kpi.good .kvalue { color: var(--success-color, #2e7d32); }
+  .kpi.bad .kvalue { color: var(--error-color, #c62828); }
+  details.kpi summary { list-style: none; cursor: pointer; }
+  details.kpi summary::-webkit-details-marker { display: none; }
+  .kmore { color: var(--primary-color); white-space: nowrap; }
+  .kexplain { font-size: 13px; line-height: 1.5; margin: 8px 0 2px; }
+  details.kpi[open] { grid-column: 1 / -1; }
   .reassure { border-left: 4px solid var(--primary-color); font-size: 14px; line-height: 1.5; }
   .reassure p { margin: 6px 0; }
   .rtitle2 { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
@@ -2158,11 +2763,13 @@ const STYLE = `
   .rcstatus ha-icon { --mdc-icon-size: 18px; }
   .rcstatus.heat { color: #e65100; }
   .rcstatus.hold { color: #f57c00; }
+  .rctarget::first-letter { text-transform: uppercase; }
+  .rcwhy { font-size: 12px; color: var(--secondary-text-color); }
   .rcfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; }
   .rcfoot .chip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); font-size: 12px; }
   .rcfoot .chip.comfort, .rcfoot .chip.presence { background: rgba(76,175,80,.18); }
   .rcfoot .chip.preheat { background: rgba(255,152,0,.2); }
-  .rcfoot .chip.window_open, .rcfoot .chip.thermostat_unavailable { background: rgba(244,67,54,.16); }
+  .rcfoot .chip.window_open, .rcfoot .chip.thermostat_unavailable, .rcfoot .chip.no_effect { background: rgba(244,67,54,.16); }
   .rcicons { margin-left: auto; display: inline-flex; gap: 4px; color: var(--secondary-text-color); }
   .rcicons ha-icon { --mdc-icon-size: 18px; }
   .warnicon { color: var(--warning-color, #ef6c00); }
@@ -2180,7 +2787,44 @@ const STYLE = `
   .mtab.act { color: var(--primary-color); border-bottom-color: var(--primary-color); }
   .mbody { padding: 12px 16px 18px; overflow-y: auto; font-size: 14px; }
   .mbody .tgl { margin: 6px 0; display: flex; }
+  .batlow { color: var(--error-color, #c62828); --mdc-icon-size: 20px; }
+  .batok { color: var(--secondary-text-color); --mdc-icon-size: 18px; }
+  .body14 { font-size: 14px; line-height: 1.5; }
+  .setrow { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--divider-color); font-size: 14px; }
+  .setrow input { margin-top: 3px; }
+  .wins { list-style: none; padding: 0; margin: 6px 0; }
+  .wins li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+  .wins ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   @media (max-width: 480px) { .modal { width: 100%; max-height: 92vh; align-self: end; border-radius: 16px 16px 0 0; } .backdrop { padding: 0; } .hverdict { font-size: 19px; } .ring { width: 64px; height: 64px; } }
+
+  .redit h4 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
+  .frow { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 8px; align-items: center; padding: 4px 0; font-size: 14px; }
+  .frow.tgl { display: flex; }
+  .frow input.ent, .frow select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color, #fff); color: var(--primary-text-color); width: 100%; box-sizing: border-box; min-width: 0; }
+  .fname { grid-column: 2; font-size: 12px; color: var(--secondary-text-color); margin-top: -4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .chips input.ent { flex: 1; min-width: 120px; }
+  .echip { display: inline-flex; align-items: center; font-size: 12px; padding: 1px 2px 1px 8px; border-radius: 12px; background: var(--secondary-background-color, #eee); }
+  .more summary { cursor: pointer; color: var(--primary-color); margin: 12px 0 4px; font-size: 14px; }
+  .zbtn.danger { color: var(--error-color, #c62828); border-color: var(--error-color, #c62828); margin-left: auto; }
+  .okline { color: var(--success-color, #2e7d32); font-size: 14px; }
+  .rlrow { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--divider-color); font-size: 15px; }
+  @media (max-width: 480px) { .frow { grid-template-columns: 1fr; gap: 2px; } }
+
+  .boiler .bhead { display: flex; gap: 12px; align-items: center; padding: 6px 0; }
+  .bpic { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--secondary-background-color, #eee); }
+  .bpic.icon { display: grid; place-items: center; }
+  .bpic.icon ha-icon { --mdc-icon-size: 36px; color: var(--secondary-text-color); }
+  .btext { flex: 1; min-width: 0; }
+  .bname { font-weight: 600; font-size: 16px; }
+  .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 2px; }
+  .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
+  .bstat span { color: var(--secondary-text-color); }
+  .bstat b { font-size: 16px; }
+
+  .mft { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0; }
+  .mft th { text-align: left; color: var(--secondary-text-color); font-weight: normal; border-bottom: 1px solid var(--divider-color); padding: 4px 0; }
+  .mft td { padding: 4px 0; border-bottom: 1px solid var(--divider-color); }
 `;
 
 if (!customElements.get("heating-optimizer-panel")) {

@@ -82,13 +82,14 @@ def test_verdict_good_fair_poor_and_summer():
     assert a.score == 100 - 15 - 15 - 8 and a.verdict == "fair"
     assert a.reasons[0]["points"] == 15  # biggest problem first
 
-    # dismissed and data findings do not count; duplicates count once
+    # data findings do not count; duplicates count once; hidden advice still counts
     a = assess(
         [Finding("x:1", "sensor_flatline"), Finding("w:1", "heating_window_open", dismissed=True),
          Finding("o:1", "overshoot"), Finding("o:1", "overshoot")],
         control_mode="active", **base,
     )
-    assert a.score == 92 and a.verdict == "good"
+    assert a.score == 100 - 15 - 8 and a.verdict == "fair"
+    assert any(r.get("hidden") for r in a.reasons)
 
     a = assess([], control_mode="active", **{**base, "week": known(0.25)})
     assert a.score == 90 and any(r["code"] == "use_up" for r in a.reasons)

@@ -2,6 +2,153 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.0] - 2026-11-30
+
+### Toegevoegd
+- **Warm water** in de ketelsectie: kies de warmwater-entiteit (bijvoorbeeld
+  Tado via OpenTherm) en een venster "uit vanaf / weer aan om" (een
+  tijd-entiteit zoals bedtijd en opstaantijd, of een vaste tijd), en
+  eventueel "ook uit als iedereen weg is". Werkt in de stand Actief. Daarna
+  gaat het warme water terug naar de stand van daarvoor; handmatig aanzetten
+  in het venster wordt gerespecteerd tot het venster voorbij is.
+- **Watermeter**: ketel-tijd terwijl er water stroomt en geen ruimte warmte
+  vraagt, telt als warm water ("Warm water vandaag: 28 minuten branden, 15%
+  van de branduren"). Werkt met een meterstand of een debietsensor.
+- **Maximale aanvoertemperatuur vergelijken**: noteer bij elke verandering
+  (in de Tado-app of op de ketel) de nieuwe waarde. Per instelling toont de
+  ketelkaart het gasverbruik per graaddag (minstens 3 stookdagen) en het
+  verschil met de vorige instelling.
+
+## [0.11.0] - 2026-11-30
+
+### Toegevoegd
+- **Ketel** in het tabblad Instellingen. Gegevens: merk, type, bouwjaar,
+  laatste onderhoud (met datum voor het volgende onderhoud) en een eigen
+  foto uit de map `www` (`/local/...`; geen afbeeldingen van internet).
+- Uit een stroommeting (slimme stekker) of aan/uit-entiteit: of de ketel nu
+  draait, branduren, starts en gemiddelde brandduur van de laatste 24 uur.
+  Met een aparte "brander aan"-grens ziet hij pomp en brander apart.
+- **Pendelen**: veel korte branderbeurten (minstens 6 starts, meer dan de
+  helft korter dan 10 minuten, minstens 4 starts per branduur).
+- **Ketel zonder warmtevraag**: minuten dat de ketel draaide terwijl geen
+  ruimte warmte vroeg (meestal warm water).
+- Met een retourtemperatuur: **condenseert de ketel?** (retour onder 55 °C).
+
+## [0.10.0] - 2026-11-30
+
+### Toegevoegd
+- **Ruimtes beheren in het paneel** (tab Instellingen → Ruimtes). Toevoegen,
+  bewerken en verwijderen op één plek, in een rustig venster: Ruimte
+  (gebied, naam, thermostaat), Temperatuur, Comforttijd, Ramen en
+  aanwezigheid, en de rest ingeklapt onder "Meer opties". Kies je bij een
+  nieuwe ruimte een gebied, dan vult het venster de thermostaat, sensoren,
+  ramen en aanwezigheid uit dat gebied alvast in. De integratie laadt na
+  opslaan vanzelf opnieuw. Via Apparaten en diensten werkt het ook nog.
+- WebSocket-commando's `rooms`, `room_suggest`, `room_save` en
+  `room_delete` (alleen beheerders), met dezelfde controle als de
+  configuratiewizard.
+
+## [0.9.9] - 2026-11-30
+
+### Toegevoegd
+- **Gemiddelde van alle metingen in een ruimte.** De regeling middelt nu
+  automatisch de thermostaat van de ruimte, andere thermostaten
+  (radiatorkoppen) in hetzelfde gebied, de kamersensor en nieuwe "extra
+  temperatuursensoren" (meerdere te kiezen bij de ruimte). Een sensor die
+  vastzit of geen waarde geeft, valt weg. Uit: alleen de eigen thermostaat.
+  Let op: Tado geeft per zone één temperatuur; losse Tado-kranen hebben
+  geen eigen meting in Home Assistant.
+- De uitlegregel op de kaart noemt elke meting ("Woonkamer 18,1° +
+  Kop 2 19,1° + Netatmo 20,1° → gemiddeld 19,1° · doel 20,0°"); een
+  vastgelopen sensor staat erbij met "(genegeerd)".
+
+## [0.9.8] - 2026-11-30
+
+### Gewijzigd
+- **Regelen op het gemiddelde.** Zonder kamersensor regelt de integratie op
+  de thermostaat. Met een kamersensor (en de schakelaar aan, standaard) op
+  het gemiddelde van thermostaat en kamersensor. Twee sensoren die elk een
+  beetje scheef hangen (een hoog aan de muur, een achter het gordijn) zitten
+  samen meestal dichter bij wat je voelt. Schakelaar uit: alleen de
+  thermostaat; de kamersensor is dan alleen ter info. Een onbetrouwbare
+  kamersensor wordt nooit gebruikt.
+- Elke ruimtekaart heeft één uitlegregel: waarop geregeld wordt
+  ("Thermostaat 17,6° + kamersensor 19,2° → gemiddeld 18,4° · doel 18,0° ·
+  thermostaat op 17,0°"). De grote temperatuur op de kaart is de waarde
+  waarop geregeld wordt, en "Doel" is het doel van de ruimte (niet de
+  gecorrigeerde waarde die naar de thermostaat gaat).
+
+## [0.9.7] - 2026-11-30
+
+### Opgelost
+- Een verbeterpunt verbergen of een week snoozen verhoogde de stookscore.
+  Verborgen punten tellen nu gewoon mee: een melding wegklikken verandert
+  niets aan hoe je stookt. Onder "Waarom deze score?" staan ze met
+  "(verborgen)" erachter.
+
+## [0.9.6] - 2026-11-29
+
+### Gewijzigd
+- De tegel "Verbruik deze week" heet nu "Gas voor verwarming deze week" en
+  zegt in gewone taal wat er aan de hand is ("55% meer dan normaal",
+  "net als normaal"). Achter "Wat betekent dit?" staat een uitleg met
+  voorbeeld van wat een graaddag is en waarom we zo vergelijken; de
+  m³-per-graaddag-getallen staan alleen nog in die uitleg.
+- De redenen bij de stookscore zeggen "meer gas dan normaal voor hetzelfde
+  weer" in plaats van "per graaddag".
+
+## [0.9.5] - 2026-11-29
+
+### Toegevoegd
+- **Melding "luchten klaar".** Zet je een raam of deur open, dan onthoudt de
+  integratie het doel van dat moment (comfort in de comfortperiode, anders
+  eco). Was de kamer warmer, dan krijg je een melding zodra hij daarop is
+  afgekoeld ("Woonkamer is gelucht: 20,0 °C, je kunt de balkondeur weer
+  dichtdoen"). Was hij al op temperatuur, dan na 1 graad afkoelen, nooit
+  lager dan eco. Eén melding per keer openen.
+- **Tabblad Instellingen** in het paneel: per soort melding aan of uit
+  (sensor vastgelopen, schimmelrisico, raam open tijdens verwarmen,
+  regeling, weekoverzicht, luchten klaar), naar wie meldingen gaan, een
+  knop "Testmelding sturen", uitleg over luchten en een snelkoppeling naar
+  de instellingen van de regeling. Keuzes in het paneel gaan voor op die in
+  de integratie-opties en vragen geen herstart.
+
+## [0.9.4] - 2026-11-29
+
+### Toegevoegd
+- **Wachttijd voor ramen en deuren**, per ruimte (standaard 2 minuten,
+  instelbaar 0 tot 60). Pas als een raam of deur langer dan die tijd open
+  staat, gaat de verwarming naar de ondergrens. Even een deur doorlopen
+  verandert dus niets (en kost geen API-aanroep). Is alles weer dicht, dan
+  gaat het programma meteen verder. In het venster van een ruimte staat een
+  blok "Ramen en deuren" met de sensoren, open of dicht, en de wachttijd.
+  De melding "raam staat al 30 minuten open" telt vanaf het echte openen.
+- **Batterijen per ruimte.** Batterijen worden automatisch gevonden op de
+  apparaten van de gekozen thermostaat en sensoren, en op apparaten of
+  entiteiten in het gebied van de ruimte. Andere (bijvoorbeeld Tado-
+  radiatorkranen, die een apart apparaat zonder gebied zijn) kies je bij de
+  ruimte onder "Batterijen". Een rood batterij-icoon op de kaart en in het
+  overzicht bij bijna leeg (melding "laag", of 20 % of minder), en een
+  lijst in het venster onder Status.
+
+## [0.9.3] - 2026-11-29
+
+### Toegevoegd
+- **Radiator geeft geen warmte.** Vraagt een thermostaat 3 uur of langer
+  warmte terwijl de kamer minstens 0,5 °C onder het doel blijft en minder
+  dan 0,3 °C warmer wordt, dan komt er geen warm water in de radiator
+  (vastzittende ventielpen, lucht, dicht handwiel). De analyse meldt dat als
+  verbeterpunt met wat je kunt controleren. De regeling beschermt ook live:
+  na 3 uur vrijwel volle warmtevraag (≥ 90 %) zonder effect vraagt hij 6 uur
+  geen warmte voor die ruimte, zodat de ketel niet voor niets draait. Je
+  krijgt een melding en kunt het met "hervatten" direct opheffen.
+- **Radiator zonder thermostaatkop** als instelling per ruimte (bijvoorbeeld
+  de radiator die openstaat zodat de cv kan rondpompen). Voor zo'n ruimte
+  telt de analyse de uren dat hij meer dan 1 °C te warm werd terwijl een
+  andere ruimte warmte vroeg, en geeft vanaf gemiddeld 1 uur per dag een
+  advies (half dichtdraaien, of een automatisch overstortventiel laten
+  plaatsen).
+
 ## [0.9.2] - 2026-11-29
 
 ### Opgelost

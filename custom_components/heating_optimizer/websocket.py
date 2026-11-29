@@ -1,8 +1,8 @@
 """WebSocket API for the Heating Optimizer sidebar panel.
 
 Reads the analysis and control state; the only writes are resuming a paused
-room, saving a room's own weekly schedule (admins only) and hiding or
-snoozing advice.
+room, saving a room's own weekly schedule, choosing notifications, sending a
+test notification (admins only) and hiding or snoozing advice, and adding, changing or removing rooms (admins only).
 """
 
 from __future__ import annotations
@@ -13,10 +13,12 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AREA, DOMAIN, SUBENTRY_ROOM
+from .const import BATTERY_LOW_PERCENT, CONF_AREA, DOMAIN, NOTIFY_TYPES, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
 from .heating_core.analytics.assessment import REFERENCE_HOUSEHOLD_GAS, Finding, assess
 from .heating_core.control.timewindow import normalize_week
@@ -29,6 +31,14 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_resume)
     websocket_api.async_register_command(hass, ws_set_schedule)
     websocket_api.async_register_command(hass, ws_dismiss)
+    websocket_api.async_register_command(hass, ws_set_notify)
+    websocket_api.async_register_command(hass, ws_test_notify)
+    websocket_api.async_register_command(hass, ws_rooms)
+    websocket_api.async_register_command(hass, ws_room_suggest)
+    websocket_api.async_register_command(hass, ws_room_save)
+    websocket_api.async_register_command(hass, ws_room_delete)
+    websocket_api.async_register_command(hass, ws_boiler)
+    websocket_api.async_register_command(hass, ws_boiler_save)
 
 
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
@@ -77,6 +87,14 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "decision": room.decision.as_dict() if room.decision else None,
             "paused_until": room.paused_until.isoformat() if room.paused_until else None,
             "pause_reason": room.pause_reason,
+            "no_effect_until": room.no_effect_until.isoformat() if room.no_effect_until else None,
+            "windows": [
+                {"entity_id": w, "name": _name(hass, w) or w, "open": getattr(hass.states.get(w), "state", None) == "on"}
+                for w in rc.windows
+            ],
+            "window_delay": room.window_delay_min,
+            "reading": room.reading,
+            "window_open_since": room.window_open_since.isoformat() if room.window_open_since else None,
             "entities": {
                 "enabled": eid(f"{room_id}_control_enabled"),
                 "comfort": eid(f"{room_id}_comfort_temperature"),
@@ -87,6 +105,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
                 "eco_on_absence": eid(f"{room_id}_eco_on_absence"),
                 "presence_delay": eid(f"{room_id}_presence_delay"),
                 "absence_delay": eid(f"{room_id}_absence_delay"),
+                "window_delay": eid(f"{room_id}_window_delay"),
             },
         }
     return {
@@ -184,6 +203,40 @@ async def ws_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
 
 
+def _notifier(hass: HomeAssistant):
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        notifier = getattr(getattr(entry, "runtime_data", None), "notifier", None)
+        if notifier is not None:
+            return notifier
+    return None
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/set_notify", vol.Required("types"): [vol.In(NOTIFY_TYPES)]}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_notify(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    notifier = _notifier(hass)
+    if notifier is None or notifier.store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    await notifier.store.async_set_notify_types(sorted(set(msg["types"])))
+    connection.send_result(msg["id"], {"types": sorted(notifier.types)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_notify"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_notify(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    notifier = _notifier(hass)
+    if notifier is None or not notifier.enabled:
+        connection.send_error(msg["id"], "no_target", "No notification target configured")
+        return
+    await notifier.async_alert("test", f"test:{dt_util.utcnow().timestamp()}", {})
+    connection.send_result(msg["id"], {"sent": True})
+
+
 def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     home = entry.runtime_data.home
@@ -210,6 +263,7 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
             "known_heat_loss": home.known_heat_loss,
         },
         "result": None,
+        "notify": _notify_payload(entry),
         "control": _control_payload(hass, entry),
         "rooms": [],
         "recommendations": [],
@@ -231,6 +285,7 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
                     "ventilation": rc.ventilation if rc else None,
                 },
                 "ventilation_type": rc.ventilation_type if rc else None,
+                "batteries": _batteries(hass, rc, sub.data.get(CONF_AREA)) if rc else [],
                 "profile": None,
                 "recommendations": [],
             }
@@ -306,8 +361,325 @@ def ws_result(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     connection.send_result(msg["id"], {"entries": [entry_payload(hass, e) for e in entries]})
 
 
+def _notify_payload(entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
+    n = getattr(entry.runtime_data, "notifier", None)
+    if n is None:
+        return {"enabled": False, "targets": [], "types": [], "all_types": list(NOTIFY_TYPES)}
+    return {
+        "enabled": n.enabled,
+        "targets": [*n.entities, *([f"notify.{n.service}"] if n.service else [])],
+        "types": sorted(n.types),
+        "all_types": list(NOTIFY_TYPES),
+    }
+
+
+def _batteries(hass: HomeAssistant, rc, area_id: str | None) -> list[dict[str, Any]]:
+    """Battery entities that belong to a room, with level and a low flag.
+
+    Found automatically on the devices of the room's thermostat and sensors,
+    and on devices or entities in the room's area; plus the ones the user
+    picked (e.g. radiator valves that are a separate device without area).
+    """
+    reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    sources = [
+        rc.climate, rc.temperature, rc.humidity, rc.presence, rc.heat_demand, rc.ventilation, *rc.windows,
+    ]
+    devices: set[str] = set()
+    for eid_ in sources:
+        entry_ = reg.async_get(eid_) if eid_ else None
+        if entry_ and entry_.device_id:
+            devices.add(entry_.device_id)
+    candidates: list[str] = list(rc.batteries)
+    for e in reg.entities.values():
+        if e.domain not in ("sensor", "binary_sensor") or e.disabled_by:
+            continue
+        dev = dev_reg.async_get(e.device_id) if e.device_id else None
+        in_area = area_id is not None and (e.area_id == area_id or (e.area_id is None and dev and dev.area_id == area_id))
+        if (e.device_id in devices or in_area) and e.entity_id not in candidates:
+            candidates.append(e.entity_id)
+    out: list[dict[str, Any]] = []
+    for eid_ in candidates:
+        st = hass.states.get(eid_)
+        if st is None or st.attributes.get("device_class") != "battery":
+            continue
+        level = None
+        if eid_.startswith("binary_sensor."):
+            low = st.state == "on"
+        else:
+            try:
+                level = round(float(st.state))
+            except ValueError:
+                level = None
+            low = level is not None and level <= BATTERY_LOW_PERCENT
+        out.append({"entity_id": eid_, "name": st.name, "level": level, "low": low,
+                    "unavailable": st.state in ("unavailable", "unknown")})
+    out.sort(key=lambda b: (not b["low"], b["level"] if b["level"] is not None else 101))
+    return out
+
+
 def _name(hass: HomeAssistant, entity_id: str | None) -> str | None:
     if not entity_id:
         return None
     st = hass.states.get(entity_id)
     return st.name if st is not None else None
+
+
+# ------------------------------------------------------------------ room setup
+
+
+def _entry(hass: HomeAssistant):
+    return next(iter(hass.config_entries.async_loaded_entries(DOMAIN)), None)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/rooms"})
+@websocket_api.require_admin
+@callback
+def ws_rooms(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Rooms with their stored settings, and the areas to choose from."""
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    rooms = [
+        {"room_id": sub.subentry_id, "name": sub.title, "data": dict(sub.data)}
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_ROOM
+    ]
+    areas = sorted(
+        ({"area_id": a.id, "name": a.name} for a in ar.async_get(hass).async_list_areas()),
+        key=lambda a: a["name"].lower(),
+    )
+    connection.send_result(msg["id"], {"rooms": rooms, "areas": areas})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/room_suggest", vol.Required("area_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_room_suggest(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    from .config_flow import suggest_room_entities
+
+    connection.send_result(msg["id"], suggest_room_entities(hass, msg["area_id"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/room_save",
+        vol.Optional("room_id"): str,
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=60)),
+        vol.Required("area_id"): str,
+        vol.Required("data"): dict,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_room_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Add a room (no room_id) or change one. The integration reloads by itself."""
+    from types import MappingProxyType
+
+    from homeassistant.config_entries import ConfigSubentry
+
+    from .config_flow import ROOM_ENTITIES_SCHEMA, _clean
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    if ar.async_get(hass).async_get_area(msg["area_id"]) is None:
+        connection.send_error(msg["id"], "invalid_area", "Unknown area")
+        return
+    try:
+        fields = ROOM_ENTITIES_SCHEMA(_clean(msg["data"]))
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    data = {CONF_AREA: msg["area_id"], **_clean(dict(fields))}
+    if not (data.get("climate_entity") or data.get("temperature_sensor")):
+        connection.send_error(msg["id"], "need_temperature", "Choose a thermostat or a temperature sensor")
+        return
+    others = [
+        s for s in entry.subentries.values()
+        if s.subentry_type == SUBENTRY_ROOM and s.subentry_id != msg.get("room_id")
+    ]
+    if any(s.data.get(CONF_AREA) == msg["area_id"] for s in others):
+        connection.send_error(msg["id"], "area_already_configured", "This area already has a room")
+        return
+    if msg.get("room_id"):
+        sub = entry.subentries.get(msg["room_id"])
+        if sub is None:
+            connection.send_error(msg["id"], "not_found", "Unknown room")
+            return
+        hass.config_entries.async_update_subentry(
+            entry, sub, data=data, title=msg["name"], unique_id=msg["area_id"]
+        )
+        room_id = sub.subentry_id
+    else:
+        sub = ConfigSubentry(
+            data=MappingProxyType(data), subentry_type=SUBENTRY_ROOM, title=msg["name"], unique_id=msg["area_id"]
+        )
+        hass.config_entries.async_add_subentry(entry, sub)
+        room_id = sub.subentry_id
+    connection.send_result(msg["id"], {"room_id": room_id})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/room_delete", vol.Required("room_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_room_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    entry = _entry(hass)
+    if entry is None or msg["room_id"] not in entry.subentries:
+        connection.send_error(msg["id"], "not_found", "Unknown room")
+        return
+    hass.config_entries.async_remove_subentry(entry, msg["room_id"])
+    connection.send_result(msg["id"], {"removed": True})
+
+
+# ------------------------------------------------------------------ boiler
+
+_ENTITY = vol.Any(None, "", vol.Match(r"^[a-z_]+\.[a-z0-9_]+$"))
+BOILER_SCHEMA = vol.Schema(
+    {
+        vol.Optional("brand"): vol.All(str, vol.Length(max=60)),
+        vol.Optional("model"): vol.All(str, vol.Length(max=80)),
+        vol.Optional("year"): vol.Any(None, vol.All(int, vol.Range(min=1970, max=2100))),
+        vol.Optional("last_service"): vol.Any(None, "", vol.Match(r"^\d{4}-\d{2}-\d{2}$")),
+        # a picture the user put in Home Assistant's www folder: /local/...
+        vol.Optional("photo"): vol.Any(None, "", vol.Match(r"^/local/[^\s<>\"']+$")),
+        vol.Optional("power_entity"): _ENTITY,
+        vol.Optional("run_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        vol.Optional("burner_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        vol.Optional("flow_entity"): _ENTITY,
+        vol.Optional("return_entity"): _ENTITY,
+        vol.Optional("water_entity"): _ENTITY,
+        vol.Optional("dhw_entity"): _ENTITY,
+        # hot water off between these times: an entity holding a time, or "HH:MM"
+        vol.Optional("dhw_off_start"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
+        vol.Optional("dhw_off_end"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
+        vol.Optional("dhw_away_off"): bool,
+        vol.Optional("max_flow_history"): [
+            vol.Schema({vol.Required("date"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
+                        vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=25, max=90))})
+        ],
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler_save", vol.Required("boiler"): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_boiler_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    entry = _entry(hass)
+    store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
+    if store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    try:
+        boiler = BOILER_SCHEMA(msg["boiler"])
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    await store.async_set_boiler({k: v for k, v in boiler.items() if v not in (None, "", [])})
+    connection.send_result(msg["id"], {"boiler": store.boiler})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler"})
+@websocket_api.async_response
+async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Boiler details and what it did in the last 24 hours."""
+    from homeassistant.components.recorder import get_instance, history
+
+    from .heating_core.analytics.boiler import analyze_boiler, condensing, running_periods
+
+    entry = _entry(hass)
+    store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
+    if store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    boiler = store.boiler
+    out: dict[str, Any] = {"boiler": boiler, "now": None, "day": None, "burner": None,
+                           "flow": None, "return": None, "condensing": None}
+
+    def value(eid: str | None) -> float | None:
+        st = hass.states.get(eid) if eid else None
+        try:
+            return float(st.state) if st is not None else None
+        except ValueError:
+            return None
+
+    out["flow"], out["return"] = value(boiler.get("flow_entity")), value(boiler.get("return_entity"))
+    out["condensing"] = condensing(out["return"])
+    power = boiler.get("power_entity")
+    if power:
+        run_t = float(boiler.get("run_threshold") or 20.0)
+        p_now = value(power)
+        st_now = hass.states.get(power)
+        out["now"] = (st_now.state == "on") if st_now is not None and p_now is None else (
+            p_now is not None and p_now > run_t
+        )
+        end = dt_util.utcnow()
+        start = end - timedelta(hours=24)
+        control = entry.runtime_data.control
+        demand_ids = sorted({rc.heat_demand for rc in control.rooms.values() if rc.heat_demand}) if control else []
+        water_id = boiler.get("water_entity")
+        ids = [power, *demand_ids, *([water_id] if water_id else [])]
+        states = await get_instance(hass).async_add_executor_job(
+            lambda: history.get_significant_states(
+                hass, start, end, entity_ids=ids, significant_changes_only=False,
+                minimal_response=False, no_attributes=True, include_start_time_state=True,
+            )
+        )
+
+        def series(eid: str) -> list[tuple[Any, Any]]:
+            pts = []
+            for s in states.get(eid, []):
+                if s.state in ("on", "off"):
+                    v: Any = s.state == "on"
+                else:
+                    try:
+                        v = float(s.state)
+                    except ValueError:
+                        v = None
+                pts.append((max(s.last_changed, start), v))
+            return pts
+
+        runs = running_periods(series(power), run_t, end)
+        demand = None
+        if demand_ids:
+            demand = []
+            for eid in demand_ids:
+                demand += running_periods(series(eid), 0.0, end)
+        water = None
+        if water_id:
+            pts = series(water_id)
+            wst = hass.states.get(water_id)
+            if wst is not None and wst.attributes.get("state_class") in ("total", "total_increasing"):
+                # a meter reading: water flowed between two rising readings
+                water = [(a[0], b[0]) for a, b in zip(pts, pts[1:], strict=False)
+                         if isinstance(a[1], float) and isinstance(b[1], float) and b[1] > a[1]]
+            else:
+                water = running_periods(pts, 0.0, end)
+        out["day"] = analyze_boiler(runs, demand, water).as_dict()
+        if boiler.get("burner_threshold"):
+            burn = running_periods(series(power), float(boiler["burner_threshold"]), end)
+            out["burner"] = analyze_boiler(burn, demand, water).as_dict()
+    dhw = boiler.get("dhw_entity")
+    if dhw:
+        st = hass.states.get(dhw)
+        control = entry.runtime_data.control
+        out["dhw"] = {
+            "state": st.state if st else None,
+            "temperature": st.attributes.get("temperature") if st else None,
+            "schedule": control.dhw_status() if control else None,
+        }
+    history_ = boiler.get("max_flow_history") or []
+    if history_:
+        from datetime import date as _date
+
+        from .heating_core.analytics.boiler import compare_settings
+
+        rows = getattr(entry.runtime_data.coordinator.data, "daily_rows", []) or []
+        out["max_flow"] = compare_settings(
+            rows, [(_date.fromisoformat(h["date"]), float(h["value"])) for h in history_]
+        )
+    connection.send_result(msg["id"], out)

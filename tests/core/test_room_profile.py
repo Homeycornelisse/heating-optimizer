@@ -247,3 +247,47 @@ def test_heater_that_never_ran_gives_no_heat_loss():
     )
     assert profile.heat_loss_coefficient.value is None
     assert "hardly ran" in profile.heat_loss_coefficient.note
+
+
+def test_radiator_that_gives_no_heat_is_found():
+    """Office: setpoint 16, room stuck at 15.4 while heat is asked all night (SYNTHETIC)."""
+    from heating_core.models.timeseries import TimeSeries
+    from heating_core.recommendations.rules import room_recommendations
+
+    start = T0
+    times = [start + timedelta(minutes=10 * i) for i in range(6 * 8)]
+    temp = TimeSeries.from_pairs("t", [(t, 15.4 - 0.004 * i) for i, t in enumerate(times)], "°C")
+    sp = TimeSeries.from_pairs("sp", [(times[0], 16.0)], "°C")
+    active = TimeSeries.from_pairs("a", [(times[0], False), (times[6], True)])
+    data = RoomData(room_id="o", name="Office", window_start=times[0], window_end=times[-1],
+                    temperature=temp, setpoint=sp, heating_active=active)
+    profile = analyze_room(data)
+    assert len(profile.ineffective_heating) == 1
+    p = profile.ineffective_heating[0]
+    assert p["hours"] >= 6 and p["setpoint"] == 16.0
+    codes = [r.code for r in room_recommendations(profile)]
+    assert "heating_no_effect" in codes
+
+    # a radiator that works: the same request warms the room -> nothing reported
+    warm = TimeSeries.from_pairs("t", [(t, min(16.0, 15.0 + 0.05 * i)) for i, t in enumerate(times)], "°C")
+    ok = analyze_room(RoomData(room_id="o", name="Office", window_start=times[0], window_end=times[-1],
+                               temperature=warm, setpoint=sp, heating_active=active))
+    assert ok.ineffective_heating == []
+
+
+def test_uncontrolled_radiator_overheating():
+    """Living room with an open bypass radiator warms while only another room asks heat (SYNTHETIC)."""
+    from heating_core.models.timeseries import TimeSeries
+    from heating_core.recommendations.rules import uncontrolled_overheating
+
+    times = [T0 + timedelta(hours=h) for h in range(48)]
+    temp = TimeSeries.from_pairs("t", [(t, 23.0) for t in times], "°C")
+    sp = TimeSeries.from_pairs("sp", [(times[0], 15.0)], "°C")
+    own = TimeSeries.from_pairs("a", [(times[0], False)])
+    room = RoomData(room_id="l", name="Living", window_start=times[0], window_end=times[-1],
+                    temperature=temp, setpoint=sp, heating_active=own, uncontrolled_radiator=True)
+    other_demand = set(times[:20])  # 20 hours in 2 days -> ~10 h/day
+    rec = uncontrolled_overheating(room, other_demand)
+    assert rec is not None and rec.params["hours"] >= 9
+    room.uncontrolled_radiator = False
+    assert uncontrolled_overheating(room, other_demand) is None

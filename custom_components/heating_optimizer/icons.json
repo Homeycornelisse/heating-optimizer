@@ -183,6 +183,9 @@
       },
       "room_absence_delay": {
         "default": "mdi:timer-off-outline"
+      },
+      "room_window_delay": {
+        "default": "mdi:window-open-variant"
       }
     }
   },

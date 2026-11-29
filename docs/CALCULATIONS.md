@@ -248,6 +248,15 @@ en adviseert Heating Optimizer de vochtigheid te verlagen.
 
 Per ruimte, elke minuut en bij een wijziging van schema, raam of thermostaat.
 
+**Waarop geregeld wordt.** Het gemiddelde van alle betrouwbare metingen in de
+ruimte: de eigen thermostaat, andere thermostaten in hetzelfde gebied, de
+kamersensor en extra temperatuursensoren. Een sensor zonder wijziging in 6 uur,
+of die de analyse als vastgelopen ziet, telt niet mee. Is er maar één meting,
+of staat "gemiddelde" uit, dan alleen de eigen thermostaat.
+De opdracht aan de thermostaat is dan `doel + (thermostaat − gemiddelde)`,
+dus de helft van het verschil tussen beide sensoren (begrensd op de maximale
+sensorcompensatie).
+
 **Comforttijd.** De bron is, in deze volgorde: twee tijd-entiteiten
 (bijvoorbeeld bedtijd en opstaantijd), het eigen weekschema uit het paneel,
 een Schema-helper van Home Assistant. Geeft een bron geen bruikbaar antwoord,
@@ -333,13 +342,38 @@ zonder comforttijd 5 (maximaal 15); deze week ≥ 15 % meer gas per graaddag
 dan normaal 10; per open verbeterpunt: verwarmen met open raam 15,
 doorschieten 8, schimmelrisico door te laag stoken 8, doel niet gehaald 4,
 vochtige lucht 3, droge lucht 2. Sensor- en informatiepunten tellen niet
-mee, net als punten die de gebruiker heeft verborgen. 80 of hoger is
+mee. Punten die de gebruiker heeft verborgen of gesnoozed tellen wel mee: een
+melding wegklikken verandert niets aan hoe het huis wordt gestookt. 80 of hoger is
 "slim", 60 tot 80 "redelijk", daaronder "hier lekt geld weg".
 
 Het referentiegetal "gemiddeld Nederlands huishouden rond 1.100 m³ per jaar,
 inclusief warm water en koken" is alleen een indicatie op het scherm.
 
-## 11. Adviezen (`recommendations/rules.py`)
+## 11. Radiator zonder effect en radiator zonder thermostaatkop
+
+**Radiator geeft geen warmte.** Een werkende radiator warmt een kamer die
+duidelijk onder het doel zit binnen ongeveer een uur. Een periode met
+warmtevraag van ≥ 3 uur, waarin de kamer steeds ≥ 0,5 °C onder het doel
+blijft en < 0,3 °C stijgt, betekent dat er geen warm water aankomt. Live:
+bij ≥ 90 % warmtevraag (of "verwarmen" zonder percentage) gedurende 3 uur
+zonder 0,3 °C stijging krijgt de thermostaat 6 uur een doel net onder de
+kamertemperatuur.
+
+**Radiator zonder thermostaatkop.** Telt per uur waarin een andere ruimte
+warmte vroeg en deze niet: is deze ruimte > 1 °C boven het eigen doel, dan
+is dat een uur "meegewarmd". Advies vanaf gemiddeld 1 uur per dag.
+
+## 12. Ketel (`analytics/boiler.py`)
+
+Uit een stroommeting: alles boven de grens (standaard 20 W) is "draait",
+een optionele tweede grens scheidt pomp en brander. Per periode: branduren,
+starts, korte beurten (< 10 min). Pendelen: ≥ 6 starts, meer dan de helft
+kort, en ≥ 4 starts per branduur. Draaien zonder warmtevraag: de looptijd
+die niet samenvalt met een periode waarin een ruimte warmte vroeg.
+Condenseren: retour < 55 °C; daarboven condenseert de waterdamp in het
+rookgas niet en mist een HR-ketel zijn extra rendement.
+
+## 13. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |
 |---|---|---|

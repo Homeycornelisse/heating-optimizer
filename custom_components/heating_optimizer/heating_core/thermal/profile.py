@@ -6,7 +6,7 @@ import math
 import statistics
 from bisect import bisect_right
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from ..analytics.humidity import analyze_humidity
@@ -35,6 +35,7 @@ class RoomData:
     power: TimeSeries | None = None  # W, electric heater in this room
     ventilation: TimeSeries | None = None  # numeric ventilation level
     ventilation_type: str | None = None
+    uncontrolled_radiator: bool = False
     insulation: str | None = None  # building insulation level, for surface temperature
     max_plausible_rate: float = 4.0  # °C/h, see CALCULATIONS.md
 
@@ -66,6 +67,8 @@ class RoomThermalProfile:
     heating_segments: list[HeatingSegment] = field(default_factory=list)
     cooling_segments: list[CoolingSegment] = field(default_factory=list)
     long_term_issues: list[DataIssue] = field(default_factory=list)
+    #: Periods of >= 3 h heat request in which the room did not warm up.
+    ineffective_heating: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         values = {
@@ -97,6 +100,7 @@ class RoomThermalProfile:
             "data_quality": self.data_quality,
             "humidity": self.humidity_info,
             "issues": [i.as_dict() for i in self.quality.issues + self.long_term_issues],
+            "ineffective_heating": self.ineffective_heating,
             "heating_segments": [
                 {
                     "start": s.start.isoformat(),
@@ -497,6 +501,9 @@ def analyze_room(data: RoomData) -> RoomThermalProfile:
         heating_segments=heating,
         cooling_segments=cooling,
         long_term_issues=long_term_issues,
+        ineffective_heating=ineffective_heating_periods(
+            clean, data.setpoint, data.heating_active, report, end=data.window_end
+        ),
     )
 
 
@@ -616,3 +623,80 @@ def _ventilation_effect(data: RoomData, cooling: list[CoolingSegment]) -> Value:
             f"({len(high)} high, {len(low)} low periods)"
         ),
     )
+
+
+#: A heat request this long without the room warming means no heat arrives.
+INEFFECTIVE_MIN = timedelta(hours=3)
+INEFFECTIVE_MAX_RISE = 0.3  # °C
+INEFFECTIVE_MIN_GAP = 0.5  # °C below the setpoint during the whole period
+
+
+def ineffective_heating_periods(
+    temperature: TimeSeries,
+    setpoint: TimeSeries | None,
+    heating_active: TimeSeries | None,
+    report: QualityReport,
+    end: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Periods where heat was requested for hours but the room did not warm up.
+
+    A working radiator warms a room that is clearly below its setpoint within
+    an hour or so. When the thermostat keeps asking for heat for 3 hours or
+    more, the room stays at least 0.5 °C below the setpoint, and the
+    temperature rises less than 0.3 °C, no hot water reaches the radiator:
+    a stuck valve pin, air in the radiator, or a closed hand valve. Meanwhile
+    the boiler runs for nothing (and warms rooms with an open radiator).
+    """
+    if heating_active is None or setpoint is None:
+        return []
+    periods: list[tuple[datetime, datetime]] = []
+    start: datetime | None = None
+    last_end: datetime | None = None
+    for smp, dur in heating_active.durations(end=end):
+        on = smp.value is True or (
+            isinstance(smp.value, (int, float)) and not isinstance(smp.value, bool) and smp.value > 0
+        )
+        if on and start is None:
+            start = smp.time
+        if not on and start is not None:
+            periods.append((start, smp.time))
+            start = None
+        last_end = smp.time + dur
+    if start is not None and last_end is not None:
+        periods.append((start, last_end))
+    out: list[dict[str, Any]] = []
+    for a, b in periods:
+        if b - a < INEFFECTIVE_MIN:
+            continue
+        temps = [
+            float(x.value)
+            for x in temperature.samples
+            if a <= x.time <= b and isinstance(x.value, (int, float)) and not report.is_excluded(x.time)
+        ]
+        t0 = temperature.value_at(a)
+        if not isinstance(t0, (int, float)) or len(temps) < 3:
+            continue
+        sps = [
+            float(x.value)
+            for x in setpoint.samples
+            if a <= x.time <= b and isinstance(x.value, (int, float))
+        ]
+        sp0 = setpoint.value_at(a)
+        if isinstance(sp0, (int, float)):
+            sps.append(float(sp0))
+        if not sps:
+            continue
+        sp = min(sps)
+        if max(temps) - t0 >= INEFFECTIVE_MAX_RISE or sp - max(temps) < INEFFECTIVE_MIN_GAP:
+            continue
+        out.append(
+            {
+                "start": a.isoformat(),
+                "end": b.isoformat(),
+                "hours": round((b - a).total_seconds() / 3600, 1),
+                "start_temp": round(float(t0), 1),
+                "max_temp": round(max(temps), 1),
+                "setpoint": sp,
+            }
+        )
+    return out

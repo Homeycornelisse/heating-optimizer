@@ -36,7 +36,9 @@ CONF_AWAY_DELAY: Final = "away_delay_minutes"
 CONF_NOTIFY_ENTITIES: Final = "notify_entities"
 CONF_NOTIFY_SERVICE: Final = "notify_service"
 CONF_NOTIFY_TYPES: Final = "notify_types"
-NOTIFY_TYPES: Final = ("sensor", "mould", "window", "control", "weekly")
+NOTIFY_TYPES: Final = ("sensor", "mould", "window", "control", "weekly", "airing")
+#: Airing: a room that was at or below its target counts as aired after this drop.
+AIRING_FRESH_AIR_DROP: Final = 1.0
 DEFAULT_AWAY_DELAY: Final = 15
 WINDOW_ALERT_AFTER: Final = timedelta(minutes=30)
 ALERT_REPEAT: Final = timedelta(hours=24)
@@ -44,6 +46,7 @@ ALERT_REPEAT: Final = timedelta(hours=24)
 # --- room (subentry data) ---------------------------------------------------
 CONF_AREA: Final = "area_id"
 CONF_TEMPERATURE: Final = "temperature_sensor"
+CONF_EXTRA_TEMPERATURES: Final = "extra_temperature_sensors"
 CONF_CLIMATE: Final = "climate_entity"
 CONF_TARGET: Final = "target_temperature_entity"
 CONF_HEAT_DEMAND: Final = "heat_demand_entity"
@@ -56,6 +59,9 @@ CONF_ENERGY: Final = "energy_sensor"
 CONF_FLOW_TEMP: Final = "flow_temperature_sensor"
 CONF_RETURN_TEMP: Final = "return_temperature_sensor"
 CONF_VENTILATION_TYPE: Final = "ventilation_type"
+CONF_UNCONTROLLED_RADIATOR: Final = "uncontrolled_radiator"
+CONF_BATTERIES: Final = "battery_entities"
+BATTERY_LOW_PERCENT: Final = 20
 CONF_VENTILATION: Final = "ventilation_entity"
 CONF_SCHEDULE: Final = "schedule_entity"
 CONF_COMFORT_START: Final = "comfort_start_entity"
@@ -74,6 +80,7 @@ MECHANICAL_VENTILATION: Final = ("mechanical_supply", "mechanical_exhaust", "bal
 
 ROOM_ENTITY_KEYS: Final = (
     CONF_TEMPERATURE,
+    CONF_EXTRA_TEMPERATURES,
     CONF_CLIMATE,
     CONF_TARGET,
     CONF_HEAT_DEMAND,
@@ -87,6 +94,8 @@ ROOM_ENTITY_KEYS: Final = (
     CONF_RETURN_TEMP,
     CONF_VENTILATION_TYPE,
     CONF_VENTILATION,
+    CONF_UNCONTROLLED_RADIATOR,
+    CONF_BATTERIES,
     CONF_SCHEDULE,
     CONF_COMFORT_START,
     CONF_COMFORT_END,
@@ -140,8 +149,12 @@ DEFAULT_MAX_OFFSET: Final = 3.0
 COMPENSATION_DEADBAND: Final = 1.0
 #: A room sensor that did not change for this long is treated as stale.
 ROOM_SENSOR_STALE: Final = timedelta(hours=6)
+DEFAULT_WINDOW_DELAY: Final = 2  # minutes a window/door must be open before heating goes down
 DEFAULT_PRESENCE_DELAY: Final = 5  # minutes of presence before heating starts
 DEFAULT_ABSENCE_DELAY: Final = 30  # minutes without presence before heating stops
+NO_EFFECT_AFTER: Final = timedelta(hours=3)  # full heat request without warming
+NO_EFFECT_PAUSE: Final = timedelta(hours=6)  # then ask no heat for this long
+NO_EFFECT_MIN_DEMAND: Final = 90.0  # % heat request that counts as "full"
 STARTUP_HOLD: Final = timedelta(minutes=15)  # no commands before the first analysis (max)
 CONTROL_TICK: Final = timedelta(minutes=1)
 EVENT_CONTROL_ACTION: Final = "heating_optimizer_control_action"

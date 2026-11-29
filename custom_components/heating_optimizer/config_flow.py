@@ -25,6 +25,7 @@ from .const import (
     CONF_AWAY_DELAY,
     CONF_AWAY_PERSONS,
     CONF_AWAY_SWITCH,
+    CONF_BATTERIES,
     CONF_CLIMATE,
     CONF_COMFORT_END,
     CONF_COMFORT_START,
@@ -34,6 +35,7 @@ from .const import (
     CONF_ELECTRICITY_PRICE,
     CONF_ELECTRICITY_PRICE_ENTITY,
     CONF_ENERGY,
+    CONF_EXTRA_TEMPERATURES,
     CONF_FLOW_TEMP,
     CONF_GAS_METER,
     CONF_GAS_PRICE,
@@ -60,6 +62,7 @@ from .const import (
     CONF_SHOW_PANEL,
     CONF_TARGET,
     CONF_TEMPERATURE,
+    CONF_UNCONTROLLED_RADIATOR,
     CONF_VALVE,
     CONF_VENTILATION,
     CONF_VENTILATION_TYPE,
@@ -167,16 +170,27 @@ ROOM_ENTITIES_SCHEMA = vol.Schema(
         vol.Optional(CONF_COMFORT_START): _ent(["input_datetime", "input_text", "text", "sensor"]),
         vol.Optional(CONF_COMFORT_END): _ent(["input_datetime", "input_text", "text", "sensor"]),
         vol.Optional(CONF_TEMPERATURE): _ent("sensor", "temperature"),
+        vol.Optional(CONF_EXTRA_TEMPERATURES): _ent("sensor", "temperature", multiple=True),
         vol.Optional(CONF_TARGET): _ent(["number", "input_number", "sensor"]),
         vol.Optional(CONF_HEAT_DEMAND): _ent(["sensor", "binary_sensor"]),
         vol.Optional(CONF_HUMIDITY): _ent("sensor", "humidity"),
         vol.Optional(CONF_VALVE): _ent(["sensor", "number", "valve"]),
         vol.Optional(CONF_WINDOWS): _ent("binary_sensor", ["window", "door", "opening"], multiple=True),
+        vol.Optional(CONF_BATTERIES): selector.EntitySelector(
+            selector.EntitySelectorConfig(
+                filter=[
+                    selector.EntityFilterSelectorConfig(domain="sensor", device_class="battery"),
+                    selector.EntityFilterSelectorConfig(domain="binary_sensor", device_class="battery"),
+                ],
+                multiple=True,
+            )
+        ),
         vol.Optional(CONF_PRESENCE): _ent("binary_sensor", ["occupancy", "presence", "motion"]),
         vol.Optional(CONF_POWER): _ent("sensor", "power"),
         vol.Optional(CONF_ENERGY): _ent("sensor", "energy"),
         vol.Optional(CONF_FLOW_TEMP): _ent("sensor", "temperature"),
         vol.Optional(CONF_RETURN_TEMP): _ent("sensor", "temperature"),
+        vol.Optional(CONF_UNCONTROLLED_RADIATOR): selector.BooleanSelector(),
         vol.Optional(CONF_VENTILATION_TYPE): _select(VENTILATION_TYPES, "ventilation_type"),
         vol.Optional(CONF_VENTILATION): _ent(
             ["fan", "input_select", "select", "sensor", "number", "input_number", "switch", "binary_sensor"]

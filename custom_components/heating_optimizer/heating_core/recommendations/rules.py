@@ -224,6 +224,43 @@ def room_recommendations(
             )
         )
     recs.extend(_humidity_recommendations(profile))
+
+    # Heat requested for hours, but the room does not warm up -----------------
+    if profile.ineffective_heating:
+        worst = max(profile.ineffective_heating, key=lambda p: p["hours"])
+        recs.append(
+            Recommendation(
+                code="heating_no_effect",
+                room=profile.name,
+                title="Radiator gives no heat",
+                problem=(
+                    f"The thermostat asked for heat for {worst['hours']} hours, but the room stayed at "
+                    f"{worst['start_temp']}-{worst['max_temp']} °C while {worst['setpoint']} °C was asked."
+                ),
+                evidence={"periods": profile.ineffective_heating[:5]},
+                possible_cause=(
+                    "No hot water reaches the radiator: a stuck valve pin under the thermostat head, "
+                    "air in the radiator, or a closed hand or lockshield valve. Meanwhile the boiler runs "
+                    "for nothing and warms rooms with a radiator without thermostat head."
+                ),
+                suggestion=(
+                    "Feel whether the radiator gets warm while heat is asked. If not: take the thermostat "
+                    "head off and check that the pin underneath moves in and out freely, bleed the "
+                    "radiator, and check that the hand valve is open."
+                ),
+                comfort_impact="Positive: the room becomes warm, and other rooms no longer overheat.",
+                confidence=Confidence.HIGH if len(profile.ineffective_heating) > 1 else Confidence.MEDIUM,
+                requires_installer=False,
+                energy_saving=_no_saving("Boiler running without effect; amount unknown per room"),
+                financial_saving=_no_money("Not measured per room"),
+                params={
+                    "hours": worst["hours"],
+                    "start_temp": worst["start_temp"],
+                    "max_temp": worst["max_temp"],
+                    "setpoint": worst["setpoint"],
+                },
+            )
+        )
     return recs
 
 
@@ -339,3 +376,58 @@ def _parse(s: str | None):
     from datetime import datetime
 
     return datetime.fromisoformat(s) if s else datetime.min
+
+
+def uncontrolled_overheating(
+    data, any_demand_hours: set, comfort_margin: float = 1.0
+) -> Recommendation | None:
+    """A room with a radiator without thermostat head that overheats because
+    other rooms ask for heat.
+
+    Counted per hour in which some room asked for heat but this room did
+    not, and this room was more than ``comfort_margin`` above its own
+    setpoint. Reported from one hour per day on average.
+    """
+    from datetime import timedelta
+
+    if not getattr(data, "uncontrolled_radiator", False) or data.setpoint is None:
+        return None
+    days = max(1.0, (data.window_end - data.window_start).total_seconds() / 86400.0)
+    hours = 0
+    for hour in any_demand_hours:
+        if not (data.window_start <= hour < data.window_end):
+            continue
+        mid = hour + timedelta(minutes=30)
+        own = data.heating_active.value_at(mid) if data.heating_active is not None else None
+        if own is True or (isinstance(own, (int, float)) and not isinstance(own, bool) and own > 0):
+            continue
+        t = data.temperature.value_at(mid)
+        sp = data.setpoint.value_at(mid)
+        if isinstance(t, (int, float)) and isinstance(sp, (int, float)) and t - sp > comfort_margin:
+            hours += 1
+    per_day = round(hours / days, 1)
+    if per_day < 1.0:
+        return None
+    return Recommendation(
+        code="uncontrolled_overheating",
+        room=data.name,
+        title="Warm because of the radiator without thermostat head",
+        problem=(
+            f"For {per_day} hours a day this room was more than 1 °C warmer than set, while it asked "
+            "for no heat itself but another room did."
+        ),
+        evidence={"hours_per_day": per_day, "hours": hours},
+        possible_cause=(
+            "The radiator without thermostat head gets hot water whenever the boiler runs for any room."
+        ),
+        suggestion=(
+            "Close that radiator half with its lockshield valve, so water can still flow. Better: have "
+            "an installer fit an automatic bypass valve at the boiler."
+        ),
+        comfort_impact="Positive: this room no longer overheats.",
+        confidence=Confidence.MEDIUM,
+        requires_installer=True,
+        energy_saving=_no_saving("Not measured per room"),
+        financial_saving=_no_money("Not measured per room"),
+        params={"hours": per_day},
+    )
