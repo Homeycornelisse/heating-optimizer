@@ -17,13 +17,14 @@ const I18N = {
     dhwEntity: "Warmwater-entiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
     dhwHelp: "Kies voor 'uit vanaf' en 'weer aan om' een tijd-entiteit (bijvoorbeeld bedtijd en opstaantijd) of typ een tijd zoals 23:00. In dat venster gaat het warme water uit; daarna terug naar de stand van daarvoor. Let op: in dat venster is er ook geen warm water uit de kraan.",
     bWater: "Watermeter", bWaterHelp: "Draait de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als warm water.",
+    mfDelete: "Verwijderen", mfDeleteConfirm: "Deze instelling uit de vergelijking halen?",
     mfTitle: "Maximale aanvoertemperatuur", mfSetting: "Instelling", mfFrom: "Vanaf", mfGas: "m³ gas per graaddag",
-    mfHelp: "Verlaag de maximale aanvoertemperatuur in de Tado-app of op de ketel en noteer hier de nieuwe waarde. De integratie vergelijkt dan per instelling je gasverbruik, gecorrigeerd voor het weer.",
+    mfHelp: "Dit is een logboek, geen knop: de temperatuur zelf stel je in de Tado-app of op de ketel in. Noteer hier elke keer de nieuwe waarde; de integratie vergelijkt dan per instelling je gasverbruik, gecorrigeerd voor het weer.",
     mfWait: "nog {n} dag(en), minstens 3 nodig", mfAdd: "Nieuwe instelling vanaf vandaag",
     mfBetter: "Van {a} naar {b} °C: {p}% minder gas bij hetzelfde weer.", mfWorse: "Van {a} naar {b} °C: {p}% meer gas bij hetzelfde weer.",
     log_set_dhw: "warm water",
     bTitle: "Ketel", bUnknown: "Ketel (nog geen gegevens)", bYear: "Bouwjaar", bService: "Laatste onderhoud", bDue: "volgend onderhoud", bDueSoon: "onderhoud nodig vóór",
-    bNow: "Nu", bOn: "aan", bOff: "uit", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
+    bNow: "Ketel nu", bOn: "draait", bOff: "staat stil", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
     bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
     bNoDemand: "{m} minuten draaide de ketel terwijl geen ruimte warmte vroeg: meestal warm water (douchen, kraan).",
     bNotCondensing: "Het retourwater is warmer dan 55 °C: de ketel condenseert niet en haalt zijn hoge rendement niet. Een lagere aanvoertemperatuur (of OpenTherm) helpt.",
@@ -215,13 +216,14 @@ const I18N = {
     dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
     dhwHelp: "For 'off from' and 'on again at' pick a time entity (e.g. bedtime and wake-up time) or type a time like 23:00. In that window hot water is off; afterwards back to the previous mode. Note: there is no hot tap water in that window either.",
     bWater: "Water meter", bWaterHelp: "Boiler time while water flows and no room asks heat counts as hot water.",
+    mfDelete: "Remove", mfDeleteConfirm: "Remove this setting from the comparison?",
     mfTitle: "Maximum flow temperature", mfSetting: "Setting", mfFrom: "From", mfGas: "m³ gas per degree day",
-    mfHelp: "Lower the maximum flow temperature in the Tado app or on the boiler and note the new value here. The integration then compares your gas use per setting, corrected for the weather.",
+    mfHelp: "This is a log, not a control: you set the temperature itself in the Tado app or on the boiler. Note each new value here; the integration then compares your gas use per setting, corrected for the weather.",
     mfWait: "{n} day(s) so far, at least 3 needed", mfAdd: "New setting from today",
     mfBetter: "From {a} to {b} °C: {p}% less gas in the same weather.", mfWorse: "From {a} to {b} °C: {p}% more gas in the same weather.",
     log_set_dhw: "hot water",
     bTitle: "Boiler", bUnknown: "Boiler (no details yet)", bYear: "Built", bService: "Last service", bDue: "next service", bDueSoon: "service due before",
-    bNow: "Now", bOn: "on", bOff: "off", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
+    bNow: "Boiler now", bOn: "running", bOff: "idle", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
     bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
     bNoDemand: "For {m} minutes the boiler ran while no room asked for heat: usually hot water (shower, tap).",
     bNotCondensing: "The return water is above 55 °C: the boiler does not condense and misses its high efficiency. A lower flow temperature (or OpenTherm) helps.",
@@ -2191,7 +2193,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (svc) lines.push(`${this._t("bService")} ${svc.toLocaleDateString(this._lang)}${due ? ` · ${this._t(dueSoon ? "bDueSoon" : "bDue")} ${due.toLocaleDateString(this._lang, { month: "long", year: "numeric" })}` : ""}`);
     const d = r.burner || r.day;
     const stats = [];
-    if (r.now != null) stats.push(`<div class="bstat"><span>${esc(this._t("bNow"))}</span><b>${esc(r.now ? this._t("bOn") : this._t("bOff"))}</b></div>`);
+    if (r.now != null) stats.push(`<div class="bstat ${r.now ? "bon" : ""}"><span>${esc(this._t("bNow"))}</span><b>${esc(r.now ? this._t("bOn") : this._t("bOff"))}</b></div>`);
     if (d) {
       stats.push(`<div class="bstat"><span>${esc(this._t("bHours"))}</span><b>${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}</b></div>`);
       stats.push(`<div class="bstat"><span>${esc(this._t("bStarts"))}</span><b>${d.starts}</b></div>`);
@@ -2238,7 +2240,7 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _maxFlowBlock(r) {
     const hist = r.max_flow || [];
-    const rows = hist.map((h) => `<tr><td>${esc(this._fmtNumber(h.value, 0))} °C</td><td>${esc(new Date(h.from).toLocaleDateString(this._lang))}</td><td>${h.gas_per_dd != null ? esc(this._fmtNumber(h.gas_per_dd, 3)) : `<span class="muted">${esc(this._t("mfWait").replace("{n}", h.days))}</span>`}</td></tr>`).join("");
+    const rows = hist.map((h) => `<tr><td>${esc(this._fmtNumber(h.value, 0))} °C</td><td>${esc(new Date(h.from).toLocaleDateString(this._lang))}</td><td>${h.gas_per_dd != null ? esc(this._fmtNumber(h.gas_per_dd, 3)) : `<span class="muted">${esc(this._t("mfWait").replace("{n}", h.days))}</span>`}</td><td><button class="xbtn" data-mf-del="${esc(h.from)}" title="${esc(this._t("mfDelete"))}" aria-label="${esc(this._t("mfDelete"))}">×</button></td></tr>`).join("");
     const vals = hist.filter((h) => h.gas_per_dd != null);
     let verdict = "";
     if (vals.length >= 2) {
@@ -2248,7 +2250,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     return `
       <h4>${esc(this._t("mfTitle"))}</h4>
-      ${rows ? `<table class="mft"><tr><th>${esc(this._t("mfSetting"))}</th><th>${esc(this._t("mfFrom"))}</th><th>${esc(this._t("mfGas"))}</th></tr>${rows}</table>` : `<p class="muted">${esc(this._t("mfHelp"))}</p>`}
+      ${rows ? `<table class="mft"><tr><th>${esc(this._t("mfSetting"))}</th><th>${esc(this._t("mfFrom"))}</th><th>${esc(this._t("mfGas"))}</th><th></th></tr>${rows}</table><p class="muted small">${esc(this._t("mfHelp"))}</p>` : `<p class="muted">${esc(this._t("mfHelp"))}</p>`}
       ${verdict}
       <div class="sactions"><input class="num" type="number" min="25" max="90" step="1" data-mf-new="1" placeholder="°C"><button class="zbtn" data-mf-add="1">${esc(this._t("mfAdd"))}</button></div>`;
   }
@@ -2457,6 +2459,14 @@ class HeatingOptimizerPanel extends HTMLElement {
     root.querySelectorAll("[data-room-edit]").forEach((el) => el.addEventListener("click", () => this._openRoomEditor(el.dataset.roomEdit || null)));
     if (this._modal?.kind === "roomedit") this._bindRoomEditor(root);
     if (this._modal?.kind === "boiler") this._bindBoilerEditor(root);
+    root.querySelectorAll("[data-mf-del]").forEach((el) => el.addEventListener("click", async () => {
+      if (!window.confirm(this._t("mfDeleteConfirm"))) return;
+      const b = { ...(this._boiler?.boiler || {}) };
+      b.max_flow_history = (b.max_flow_history || []).filter((h) => h.date !== el.dataset.mfDel);
+      if (!b.max_flow_history.length) delete b.max_flow_history;
+      try { await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler: b }); } catch (err) { this._error = err?.message || String(err); }
+      await this._loadBoiler(true);
+    }));
     root.querySelectorAll("[data-mf-add]").forEach((el) => el.addEventListener("click", async () => {
       const v = Number(root.querySelector("[data-mf-new]")?.value);
       if (!Number.isFinite(v) || v < 25 || v > 90) return;
@@ -2841,6 +2851,7 @@ const STYLE = `
   .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
   .bstat span { color: var(--secondary-text-color); }
   .bstat b { font-size: 16px; }
+  .bstat.bon b { color: #e65100; }
 
   .mft { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0; }
   .mft th { text-align: left; color: var(--secondary-text-color); font-weight: normal; border-bottom: 1px solid var(--divider-color); padding: 4px 0; }
