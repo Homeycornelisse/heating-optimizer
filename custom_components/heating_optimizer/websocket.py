@@ -2,7 +2,7 @@
 
 Reads the analysis and control state; the only writes are resuming a paused
 room, saving a room's own weekly schedule, choosing notifications, sending a
-test notification (admins only) and hiding or snoozing advice.
+test notification (admins only) and hiding or snoozing advice, and adding, changing or removing rooms (admins only).
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -32,6 +33,10 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_dismiss)
     websocket_api.async_register_command(hass, ws_set_notify)
     websocket_api.async_register_command(hass, ws_test_notify)
+    websocket_api.async_register_command(hass, ws_rooms)
+    websocket_api.async_register_command(hass, ws_room_suggest)
+    websocket_api.async_register_command(hass, ws_room_save)
+    websocket_api.async_register_command(hass, ws_room_delete)
 
 
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
@@ -416,3 +421,112 @@ def _name(hass: HomeAssistant, entity_id: str | None) -> str | None:
         return None
     st = hass.states.get(entity_id)
     return st.name if st is not None else None
+
+
+# ------------------------------------------------------------------ room setup
+
+
+def _entry(hass: HomeAssistant):
+    return next(iter(hass.config_entries.async_loaded_entries(DOMAIN)), None)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/rooms"})
+@websocket_api.require_admin
+@callback
+def ws_rooms(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Rooms with their stored settings, and the areas to choose from."""
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    rooms = [
+        {"room_id": sub.subentry_id, "name": sub.title, "data": dict(sub.data)}
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_ROOM
+    ]
+    areas = sorted(
+        ({"area_id": a.id, "name": a.name} for a in ar.async_get(hass).async_list_areas()),
+        key=lambda a: a["name"].lower(),
+    )
+    connection.send_result(msg["id"], {"rooms": rooms, "areas": areas})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/room_suggest", vol.Required("area_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_room_suggest(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    from .config_flow import suggest_room_entities
+
+    connection.send_result(msg["id"], suggest_room_entities(hass, msg["area_id"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/room_save",
+        vol.Optional("room_id"): str,
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=60)),
+        vol.Required("area_id"): str,
+        vol.Required("data"): dict,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_room_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Add a room (no room_id) or change one. The integration reloads by itself."""
+    from types import MappingProxyType
+
+    from homeassistant.config_entries import ConfigSubentry
+
+    from .config_flow import ROOM_ENTITIES_SCHEMA, _clean
+
+    entry = _entry(hass)
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    if ar.async_get(hass).async_get_area(msg["area_id"]) is None:
+        connection.send_error(msg["id"], "invalid_area", "Unknown area")
+        return
+    try:
+        fields = ROOM_ENTITIES_SCHEMA(_clean(msg["data"]))
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    data = {CONF_AREA: msg["area_id"], **_clean(dict(fields))}
+    if not (data.get("climate_entity") or data.get("temperature_sensor")):
+        connection.send_error(msg["id"], "need_temperature", "Choose a thermostat or a temperature sensor")
+        return
+    others = [
+        s for s in entry.subentries.values()
+        if s.subentry_type == SUBENTRY_ROOM and s.subentry_id != msg.get("room_id")
+    ]
+    if any(s.data.get(CONF_AREA) == msg["area_id"] for s in others):
+        connection.send_error(msg["id"], "area_already_configured", "This area already has a room")
+        return
+    if msg.get("room_id"):
+        sub = entry.subentries.get(msg["room_id"])
+        if sub is None:
+            connection.send_error(msg["id"], "not_found", "Unknown room")
+            return
+        hass.config_entries.async_update_subentry(
+            entry, sub, data=data, title=msg["name"], unique_id=msg["area_id"]
+        )
+        room_id = sub.subentry_id
+    else:
+        sub = ConfigSubentry(
+            data=MappingProxyType(data), subentry_type=SUBENTRY_ROOM, title=msg["name"], unique_id=msg["area_id"]
+        )
+        hass.config_entries.async_add_subentry(entry, sub)
+        room_id = sub.subentry_id
+    connection.send_result(msg["id"], {"room_id": room_id})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/room_delete", vol.Required("room_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_room_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    entry = _entry(hass)
+    if entry is None or msg["room_id"] not in entry.subentries:
+        connection.send_error(msg["id"], "not_found", "Unknown room")
+        return
+    hass.config_entries.async_remove_subentry(entry, msg["room_id"])
+    connection.send_result(msg["id"], {"removed": True})

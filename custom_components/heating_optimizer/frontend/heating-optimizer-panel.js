@@ -359,6 +359,69 @@ const I18N = {
   },
 };
 
+
+/* Fields of the room editor (same keys as the integration's room settings). */
+const ROOM_FIELDS = [
+  { group: "basic", key: "climate_entity", domains: ["climate"] },
+  { group: "temp", key: "temperature_sensor", domains: ["sensor"], dc: ["temperature"] },
+  { group: "temp", key: "extra_temperature_sensors", domains: ["sensor"], dc: ["temperature"], multi: true },
+  { group: "time", key: "comfort_start_entity", domains: ["input_datetime", "input_text", "text", "sensor"] },
+  { group: "time", key: "comfort_end_entity", domains: ["input_datetime", "input_text", "text", "sensor"] },
+  { group: "wp", key: "window_sensors", domains: ["binary_sensor"], dc: ["window", "door", "opening"], multi: true },
+  { group: "wp", key: "presence_sensor", domains: ["binary_sensor"], dc: ["occupancy", "presence", "motion"] },
+  { group: "more", key: "schedule_entity", domains: ["schedule"] },
+  { group: "more", key: "heat_demand_entity", domains: ["sensor", "binary_sensor"] },
+  { group: "more", key: "humidity_sensor", domains: ["sensor"], dc: ["humidity"] },
+  { group: "more", key: "battery_entities", domains: ["sensor", "binary_sensor"], dc: ["battery"], multi: true },
+  { group: "more", key: "uncontrolled_radiator", type: "bool" },
+  { group: "more", key: "ventilation_type", type: "select", options: ["none", "natural", "mechanical_supply", "mechanical_exhaust", "balanced_hr", "hybrid", "unknown"] },
+  { group: "more", key: "ventilation_entity", domains: ["fan", "input_select", "select", "sensor", "number", "input_number", "switch", "binary_sensor"] },
+  { group: "more", key: "valve_position_entity", domains: ["sensor", "number", "valve"] },
+  { group: "more", key: "target_temperature_entity", domains: ["number", "input_number", "sensor"] },
+  { group: "more", key: "power_sensor", domains: ["sensor"], dc: ["power"] },
+  { group: "more", key: "energy_sensor", domains: ["sensor"], dc: ["energy"] },
+  { group: "more", key: "flow_temperature_sensor", domains: ["sensor"], dc: ["temperature"] },
+  { group: "more", key: "return_temperature_sensor", domains: ["sensor"], dc: ["temperature"] },
+];
+const ROOM_LABELS = {
+  nl: {
+    climate_entity: "Thermostaat", temperature_sensor: "Kamersensor", extra_temperature_sensors: "Extra temperatuursensoren",
+    comfort_start_entity: "Comfort vanaf (tijd-entiteit)", comfort_end_entity: "Comfort tot (tijd-entiteit)",
+    window_sensors: "Ramen en deuren", presence_sensor: "Aanwezigheid", schedule_entity: "Schema-helper",
+    heat_demand_entity: "Warmtevraag (%)", humidity_sensor: "Luchtvochtigheid", battery_entities: "Batterijen",
+    uncontrolled_radiator: "Er hangt ook een radiator zonder thermostaatkop", ventilation_type: "Ventilatie",
+    ventilation_entity: "Ventilatiestand", valve_position_entity: "Klepstand", target_temperature_entity: "Doeltemperatuur (zonder thermostaat)",
+    power_sensor: "Vermogen (elektrische verwarming)", energy_sensor: "Energie (elektrische verwarming)",
+    flow_temperature_sensor: "Aanvoertemperatuur", return_temperature_sensor: "Retourtemperatuur",
+    g_basic: "Ruimte", g_temp: "Temperatuur", g_time: "Comforttijd", g_wp: "Ramen en aanwezigheid", g_more: "Meer opties",
+    notFound: "niet gevonden", roomName: "Naam", area: "Gebied", chooseArea: "Kies een gebied", none: "—", add: "+ toevoegen",
+    timeHint: "Of maak een weekschema in Regeling → tandwiel.", save: "Opslaan", cancel: "Annuleren", deleteRoom: "Ruimte verwijderen",
+    deleteConfirm: "Ruimte verwijderen? Instellingen en entiteiten van deze ruimte verdwijnen.", saved: "Opgeslagen. De integratie laadt opnieuw…",
+    newRoom: "Nieuwe ruimte", rooms: "Ruimtes", addRoom: "+ Ruimte toevoegen", edit: "Bewerken", suggested: "Ingevuld uit het gebied; pas aan waar nodig.",
+    err_need_temperature: "Kies een thermostaat of een kamersensor.", err_area_already_configured: "Dit gebied heeft al een ruimte.",
+    vt_none: "Geen", vt_natural: "Natuurlijk", vt_mechanical_supply: "Mechanische toevoer", vt_mechanical_exhaust: "Mechanische afzuiging",
+    vt_balanced_hr: "Gebalanceerd (WTW)", vt_hybrid: "Mechanisch en natuurlijk", vt_unknown: "Onbekend",
+  },
+  en: {
+    climate_entity: "Thermostat", temperature_sensor: "Room sensor", extra_temperature_sensors: "More temperature sensors",
+    comfort_start_entity: "Comfort from (time entity)", comfort_end_entity: "Comfort until (time entity)",
+    window_sensors: "Windows and doors", presence_sensor: "Presence", schedule_entity: "Schedule helper",
+    heat_demand_entity: "Heat demand (%)", humidity_sensor: "Humidity", battery_entities: "Batteries",
+    uncontrolled_radiator: "There is also a radiator without thermostat head", ventilation_type: "Ventilation",
+    ventilation_entity: "Ventilation level", valve_position_entity: "Valve position", target_temperature_entity: "Target temperature (no thermostat)",
+    power_sensor: "Power (electric heating)", energy_sensor: "Energy (electric heating)",
+    flow_temperature_sensor: "Flow temperature", return_temperature_sensor: "Return temperature",
+    g_basic: "Room", g_temp: "Temperature", g_time: "Comfort time", g_wp: "Windows and presence", g_more: "More options",
+    notFound: "not found", roomName: "Name", area: "Area", chooseArea: "Choose an area", none: "—", add: "+ add",
+    timeHint: "Or make a weekly schedule in Control → cog.", save: "Save", cancel: "Cancel", deleteRoom: "Delete room",
+    deleteConfirm: "Delete this room? Its settings and entities disappear.", saved: "Saved. The integration reloads…",
+    newRoom: "New room", rooms: "Rooms", addRoom: "+ Add room", edit: "Edit", suggested: "Filled in from the area; adjust where needed.",
+    err_need_temperature: "Choose a thermostat or a room sensor.", err_area_already_configured: "This area already has a room.",
+    vt_none: "None", vt_natural: "Natural", vt_mechanical_supply: "Mechanical supply", vt_mechanical_exhaust: "Mechanical exhaust",
+    vt_balanced_hr: "Balanced (heat recovery)", vt_hybrid: "Mechanical and natural", vt_unknown: "Unknown",
+  },
+};
+
 const VENT_TYPES = {
   nl: { none: "Geen", natural: "Natuurlijk (A)", mechanical_supply: "Mechanische toevoer (B)", mechanical_exhaust: "Mechanische afzuiging (C)", balanced_hr: "Gebalanceerd met WTW (D)", hybrid: "Mechanisch en natuurlijk" },
   en: { none: "None", natural: "Natural (A)", mechanical_supply: "Mechanical supply (B)", mechanical_exhaust: "Mechanical exhaust (C)", balanced_hr: "Balanced with heat recovery (D)", hybrid: "Mechanical and natural" },
@@ -642,6 +705,7 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _closeModal() {
     this._modal = null;
+    this._edit = null;
     this._render();
   }
 
@@ -1027,12 +1091,15 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _modalHtml(entry) {
     const m = this._modal;
-    if (!m || !entry?.control) return "";
-    const c = entry.control;
+    if (!m || (!entry?.control && m.kind !== "roomedit")) return "";
+    const c = entry.control || {};
     let title;
     let body;
     let tabs = "";
-    if (m.kind === "home") {
+    if (m.kind === "roomedit") {
+      title = this._edit?.room_id ? (this._edit.name || "") : this._rl("newRoom");
+      body = this._roomEditorHtml();
+    } else if (m.kind === "home") {
       title = this._t("controlSettings");
       const log = (c.log || []).slice(0, 25).map((l) => {
         const when = new Date(l.time).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -1881,12 +1948,160 @@ class HeatingOptimizerPanel extends HTMLElement {
       ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
   }
 
+
+  _rl(key) {
+    return (ROOM_LABELS[this._lang] || ROOM_LABELS.en)[key] ?? ROOM_LABELS.en[key] ?? key;
+  }
+
+  _entityOptions(f) {
+    const out = [];
+    for (const [id, st] of Object.entries(this._hass.states)) {
+      const dom = id.split(".")[0];
+      if (!f.domains.includes(dom)) continue;
+      if (f.dc && !f.dc.includes(st.attributes?.device_class)) continue;
+      out.push([id, st.attributes?.friendly_name || id]);
+    }
+    return out.sort((a, b) => a[1].localeCompare(b[1]));
+  }
+
+  async _openRoomEditor(roomId) {
+    try {
+      this._roomsCfg = await this._hass.callWS({ type: "heating_optimizer/rooms" });
+    } catch (err) {
+      this._error = err?.message || String(err);
+      this._render();
+      return;
+    }
+    const room = roomId ? this._roomsCfg.rooms.find((r) => r.room_id === roomId) : null;
+    const data = { ...(room?.data || {}) };
+    const area = data.area_id || "";
+    delete data.area_id;
+    this._edit = { room_id: room?.room_id || null, name: room?.name || "", area_id: area, data, msg: null, more: false, suggested: false };
+    this._modal = { kind: "roomedit" };
+    this._render();
+  }
+
+  _roomEditorHtml() {
+    const e = this._edit;
+    if (!e) return "";
+    const areas = this._roomsCfg?.areas || [];
+    const fieldHtml = (f) => {
+      const id = `rf-${f.key}`;
+      const label = `<span class="flabel">${esc(this._rl(f.key))}</span>`;
+      if (f.type === "bool") {
+        return `<label class="tgl frow"><input type="checkbox" data-rf="${f.key}" ${e.data[f.key] ? "checked" : ""}><span>${esc(this._rl(f.key))}</span></label>`;
+      }
+      if (f.type === "select") {
+        return `<label class="frow">${label}<select data-rf="${f.key}"><option value="">${esc(this._rl("none"))}</option>${f.options.map((o) => `<option value="${o}" ${e.data[f.key] === o ? "selected" : ""}>${esc(this._rl("vt_" + o))}</option>`).join("")}</select></label>`;
+      }
+      const opts = this._entityOptions(f);
+      const dl = `<datalist id="${id}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
+      const name = (v) => this._hass.states[v]?.attributes?.friendly_name || v;
+      if (f.multi) {
+        const vals = e.data[f.key] || [];
+        return `<div class="frow">${label}<div class="chips">${vals.map((v) => `<span class="echip">${esc(name(v))}<button class="xbtn" data-rf-del="${f.key}" data-val="${esc(v)}" aria-label="remove">×</button></span>`).join("")}
+          <input class="ent" list="${id}-dl" data-rf-add="${f.key}" placeholder="${esc(this._rl("add"))}"></div>${dl}</div>`;
+      }
+      const cur = e.data[f.key] || "";
+      const friendly = cur && this._hass.states[cur] ? name(cur) : cur ? this._rl("notFound") : "";
+      return `<label class="frow">${label}<input class="ent" list="${id}-dl" data-rf="${f.key}" value="${esc(cur)}" placeholder="${esc(this._rl("none"))}">${dl}${friendly && friendly !== cur ? `<span class="fname">${esc(friendly)}</span>` : ""}</label>`;
+    };
+    const group = (g) => ROOM_FIELDS.filter((f) => f.group === g).map(fieldHtml).join("");
+    return `
+      <div class="redit">
+        ${e.msg ? `<p class="${e.ok ? "okline" : "warnline"}">${esc(e.msg)}</p>` : ""}
+        <h4>${esc(this._rl("g_basic"))}</h4>
+        <label class="frow"><span class="flabel">${esc(this._rl("area"))}</span><select data-rf-area="1"><option value="">${esc(this._rl("chooseArea"))}</option>${areas.map((a) => `<option value="${esc(a.area_id)}" ${a.area_id === e.area_id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></label>
+        <label class="frow"><span class="flabel">${esc(this._rl("roomName"))}</span><input class="ent" data-rf-name="1" value="${esc(e.name)}"></label>
+        ${e.suggested ? `<p class="muted">${esc(this._rl("suggested"))}</p>` : ""}
+        ${group("basic")}
+        <h4>${esc(this._rl("g_temp"))}</h4>${group("temp")}
+        <h4>${esc(this._rl("g_time"))}</h4>${group("time")}<p class="muted">${esc(this._rl("timeHint"))}</p>
+        <h4>${esc(this._rl("g_wp"))}</h4>${group("wp")}
+        <details class="more" ${e.more ? "open" : ""} data-rf-more="1"><summary>${esc(this._rl("g_more"))}</summary>${group("more")}</details>
+        <div class="sactions">
+          <button class="zbtn act" data-rf-save="1">${esc(this._rl("save"))}</button>
+          <button class="zbtn" data-close-modal="1">${esc(this._rl("cancel"))}</button>
+          ${e.room_id ? `<button class="zbtn danger" data-rf-delete="1">${esc(this._rl("deleteRoom"))}</button>` : ""}
+        </div>
+      </div>`;
+  }
+
+  _bindRoomEditor(root) {
+    const e = this._edit;
+    if (!e) return;
+    root.querySelectorAll("[data-rf]").forEach((el) => el.addEventListener("change", () => {
+      const k = el.dataset.rf;
+      if (el.type === "checkbox") e.data[k] = el.checked;
+      else e.data[k] = el.value.trim();
+      if (el.classList.contains("ent")) this._render();
+    }));
+    root.querySelectorAll("[data-rf-add]").forEach((el) => el.addEventListener("change", () => {
+      const k = el.dataset.rfAdd;
+      const v = el.value.trim();
+      if (!v || !this._hass.states[v]) return;
+      e.data[k] = [...new Set([...(e.data[k] || []), v])];
+      this._render();
+    }));
+    root.querySelectorAll("[data-rf-del]").forEach((el) => el.addEventListener("click", () => {
+      const k = el.dataset.rfDel;
+      e.data[k] = (e.data[k] || []).filter((x) => x !== el.dataset.val);
+      this._render();
+    }));
+    root.querySelector("[data-rf-name]")?.addEventListener("input", (ev) => { e.name = ev.target.value; });
+    root.querySelector("[data-rf-more]")?.addEventListener("toggle", (ev) => { e.more = ev.target.open; });
+    root.querySelector("[data-rf-area]")?.addEventListener("change", async (ev) => {
+      e.area_id = ev.target.value;
+      const area = (this._roomsCfg?.areas || []).find((a) => a.area_id === e.area_id);
+      if (area && !e.name) e.name = area.name;
+      if (area && !e.room_id) {
+        try {
+          const sug = await this._hass.callWS({ type: "heating_optimizer/room_suggest", area_id: e.area_id });
+          for (const [k, v] of Object.entries(sug)) if (e.data[k] == null || e.data[k] === "" || (Array.isArray(e.data[k]) && !e.data[k].length)) e.data[k] = v;
+          e.suggested = Object.keys(sug).length > 0;
+        } catch (err) { /* suggestions are optional */ }
+      }
+      this._render();
+    });
+    root.querySelector("[data-rf-save]")?.addEventListener("click", async () => {
+      const data = {};
+      for (const [k, v] of Object.entries(e.data)) {
+        if (v === "" || v == null || (Array.isArray(v) && !v.length) || v === false) continue;
+        data[k] = v;
+      }
+      const msg = { type: "heating_optimizer/room_save", name: (e.name || "").trim() || "?", area_id: e.area_id, data };
+      if (e.room_id) msg.room_id = e.room_id;
+      try {
+        await this._hass.callWS(msg);
+        e.msg = this._rl("saved"); e.ok = true;
+        this._render();
+        setTimeout(() => { this._modal = null; this._edit = null; this._dataKey = null; this._load(); }, 2500);
+      } catch (err) {
+        e.msg = this._rl("err_" + err?.code) !== "err_" + err?.code ? this._rl("err_" + err.code) : (err?.message || String(err));
+        e.ok = false;
+        this._render();
+      }
+    });
+    root.querySelector("[data-rf-delete]")?.addEventListener("click", async () => {
+      if (!window.confirm(this._rl("deleteConfirm"))) return;
+      try {
+        await this._hass.callWS({ type: "heating_optimizer/room_delete", room_id: e.room_id });
+        this._modal = null; this._edit = null;
+        setTimeout(() => { this._dataKey = null; this._load(); }, 2500);
+        this._render();
+      } catch (err) { e.msg = err?.message || String(err); e.ok = false; this._render(); }
+    });
+  }
+
   _settingsTab(entry) {
     const n = entry.notify || { enabled: false, targets: [], types: [], all_types: [] };
     const types = n.all_types.map((t) => `
       <label class="tgl setrow"><input type="checkbox" data-notify-type="${esc(t)}" ${n.types.includes(t) ? "checked" : ""}>
         <span><b>${esc(this._t("nt_" + t))}</b><br><span class="muted">${esc(this._t("ntd_" + t))}</span></span></label>`).join("");
+    const roomList = entry.rooms.map((r) => `<div class="rlrow"><span>${esc(r.name)}</span><button class="iconbtn" data-room-edit="${esc(r.room_id)}" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>`).join("");
     return `
+      <h2>${esc(this._rl("rooms"))}</h2>
+      <div class="card">${roomList}<div class="sactions"><button class="zbtn act" data-room-edit="">${esc(this._rl("addRoom"))}</button></div></div>
       <h2>${esc(this._t("notifications"))}</h2>
       <div class="card">
         ${n.enabled
@@ -2018,6 +2233,8 @@ class HeatingOptimizerPanel extends HTMLElement {
       this._dataKey = null;
       await this._load();
     }));
+    root.querySelectorAll("[data-room-edit]").forEach((el) => el.addEventListener("click", () => this._openRoomEditor(el.dataset.roomEdit || null)));
+    if (this._modal?.kind === "roomedit") this._bindRoomEditor(root);
     root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
       const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
       try { await this._hass.callWS({ type: "heating_optimizer/set_notify", types }); } catch (err) { this._error = err?.message || String(err); }
@@ -2358,6 +2575,20 @@ const STYLE = `
   .wins li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
   .wins ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
   @media (max-width: 480px) { .modal { width: 100%; max-height: 92vh; align-self: end; border-radius: 16px 16px 0 0; } .backdrop { padding: 0; } .hverdict { font-size: 19px; } .ring { width: 64px; height: 64px; } }
+
+  .redit h4 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
+  .frow { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 8px; align-items: center; padding: 4px 0; font-size: 14px; }
+  .frow.tgl { display: flex; }
+  .frow input.ent, .frow select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--divider-color); border-radius: 8px; background: var(--card-background-color, #fff); color: var(--primary-text-color); width: 100%; box-sizing: border-box; min-width: 0; }
+  .fname { grid-column: 2; font-size: 12px; color: var(--secondary-text-color); margin-top: -4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .chips input.ent { flex: 1; min-width: 120px; }
+  .echip { display: inline-flex; align-items: center; font-size: 12px; padding: 1px 2px 1px 8px; border-radius: 12px; background: var(--secondary-background-color, #eee); }
+  .more summary { cursor: pointer; color: var(--primary-color); margin: 12px 0 4px; font-size: 14px; }
+  .zbtn.danger { color: var(--error-color, #c62828); border-color: var(--error-color, #c62828); margin-left: auto; }
+  .okline { color: var(--success-color, #2e7d32); font-size: 14px; }
+  .rlrow { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--divider-color); font-size: 15px; }
+  @media (max-width: 480px) { .frow { grid-template-columns: 1fr; gap: 2px; } }
 `;
 
 if (!customElements.get("heating-optimizer-panel")) {

@@ -79,3 +79,55 @@ async def test_panel_can_be_disabled(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert PANEL_URL not in hass.data.get(frontend.DATA_PANELS, {})
+
+
+async def test_rooms_managed_from_the_panel(hass: HomeAssistant, hass_ws_client) -> None:
+    """Add, change and remove a room via the panel's WebSocket commands (SYNTHETIC)."""
+    from homeassistant.helpers import area_registry as ar
+
+    area = ar.async_get(hass).async_create("Office")
+    hass.states.async_set("climate.office", "heat", {"current_temperature": 18.0, "temperature": 19.0})
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    await client.send_json({"id": 1, "type": "heating_optimizer/rooms"})
+    msg = await client.receive_json()
+    assert msg["success"] and any(a["area_id"] == area.id for a in msg["result"]["areas"])
+    before = len(msg["result"]["rooms"])
+
+    # neither thermostat nor temperature sensor: refused
+    await client.send_json({"id": 2, "type": "heating_optimizer/room_save", "name": "Office",
+                            "area_id": area.id, "data": {}})
+    assert (await client.receive_json())["error"]["code"] == "need_temperature"
+
+    await client.send_json({"id": 3, "type": "heating_optimizer/room_save", "name": "Office",
+                            "area_id": area.id, "data": {"climate_entity": "climate.office", "window_sensors": []}})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    room_id = msg["result"]["room_id"]
+    await hass.async_block_till_done()
+    assert entry.subentries[room_id].data["climate_entity"] == "climate.office"
+    assert "window_sensors" not in entry.subentries[room_id].data  # empty values are not stored
+
+    # the same area twice: refused
+    await client.send_json({"id": 4, "type": "heating_optimizer/room_save", "name": "Office 2",
+                            "area_id": area.id, "data": {"climate_entity": "climate.office"}})
+    assert (await client.receive_json())["error"]["code"] == "area_already_configured"
+
+    # change: new name and an extra setting
+    await client.send_json({"id": 5, "type": "heating_optimizer/room_save", "room_id": room_id, "name": "Kantoor",
+                            "area_id": area.id,
+                            "data": {"climate_entity": "climate.office", "uncontrolled_radiator": True}})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert entry.subentries[room_id].title == "Kantoor"
+    assert entry.subentries[room_id].data["uncontrolled_radiator"] is True
+
+    await client.send_json({"id": 6, "type": "heating_optimizer/room_delete", "room_id": room_id})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    await client.send_json({"id": 7, "type": "heating_optimizer/rooms"})
+    assert len((await client.receive_json())["result"]["rooms"]) == before

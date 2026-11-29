@@ -2,6 +2,20 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.10.0] - 2026-11-30
+
+### Toegevoegd
+- **Ruimtes beheren in het paneel** (tab Instellingen → Ruimtes). Toevoegen,
+  bewerken en verwijderen op één plek, in een rustig venster: Ruimte
+  (gebied, naam, thermostaat), Temperatuur, Comforttijd, Ramen en
+  aanwezigheid, en de rest ingeklapt onder "Meer opties". Kies je bij een
+  nieuwe ruimte een gebied, dan vult het venster de thermostaat, sensoren,
+  ramen en aanwezigheid uit dat gebied alvast in. De integratie laadt na
+  opslaan vanzelf opnieuw. Via Apparaten en diensten werkt het ook nog.
+- WebSocket-commando's `rooms`, `room_suggest`, `room_save` en
+  `room_delete` (alleen beheerders), met dezelfde controle als de
+  configuratiewizard.
+
 ## [0.9.9] - 2026-11-30
 
 ### Toegevoegd
