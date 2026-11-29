@@ -38,8 +38,8 @@ const I18N = {
     tempHelp: "Comfort: als je er bent. Eco: de rest van de tijd; nooit lager dan nodig tegen vocht en schimmel. Toegestane daling: hoeveel de kamer aan het eind van een comfortblok mag zakken, zodat de verwarming eerder terug kan.",
     why_control_active: "De automatische regeling is actief.", why_control_shadow: "De regeling staat op schaduw: hij laat zien wat hij zou doen, maar stuurt nog niet.",
     why_control_off: "De automatische regeling staat uit.", why_rooms_without_comfort: "{n} ruimte(s) zonder comforttijd: die verwarmen op de eigen thermostaat.",
-    why_use_up: "Deze week {pct}% meer gas per graaddag dan normaal.", why_use_down: "Deze week {pct}% minder gas per graaddag dan normaal.",
-    why_use_same: "Je verbruik per graaddag is normaal.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    why_use_up: "Deze week {pct}% meer gas dan normaal voor hetzelfde weer.", why_use_down: "Deze week {pct}% minder gas dan normaal voor hetzelfde weer.",
+    why_use_same: "Je gasverbruik is normaal voor dit weer.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Er is niets gevonden dat energie verspilt.", verdictSub_fair: "", verdictSub_poor: "",
@@ -48,7 +48,10 @@ const I18N = {
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
-    kpiUse: "Verbruik deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseMore: "{pct}% meer dan normaal", kpiUseLess: "{pct}% minder dan normaal", ddShort: "graaddag",
+    kpiUse: "Gas voor verwarming deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseNoBaseShort: "nog geen vergelijking",
+    kpiUseMore: "{pct}% meer dan normaal", kpiUseLess: "{pct}% minder dan normaal", kpiUseSame: "net als normaal", ddShort: "graaddag",
+    kpiUseSub: "Eerlijk vergeleken: rekening gehouden met hoe koud het was.", whatMeans: "Wat betekent dit?",
+    kpiUseExplain: "Als het kouder is, stook je meer. Dat is normaal en zegt niets over hoe slim je stookt. Daarom kijkt deze tegel niet naar hoeveel gas je gebruikte, maar naar hoeveel gas per beetje kou. Dat beetje kou heet een graaddag: elke graad dat het buiten een dag kouder is dan 18 °C. Voorbeeld: is het een dag gemiddeld 8 °C, dan is dat 10 graaddagen; gebruik je die dag 2 m³ gas, dan is dat 0,2 m³ per graaddag. Deze week was het bij jou {week} m³ per graaddag, normaal is {base}. Hoger dan normaal betekent: bij dezelfde kou meer gas, bijvoorbeeld door kamers warmer te stoken, een raam open of een verwarming die onnodig doorstookt.",
     kpiMonth: "Stookkosten deze maand", kpiToday: "vandaag {v}", kpiSaved: "Gemeten besparing",
     reassureTitle: "Moet de verwarming uit om geld te besparen?",
     reassure1: "Nee. Je hele huis op 20 °C kost bij dit weer ongeveer {hour} per uur; een warme avond van vijf uur dus zo'n {evening}.",
@@ -205,8 +208,8 @@ const I18N = {
     tempHelp: "Comfort: when you are there. Eco: the rest of the time; never lower than needed against damp and mould. Allowed drop: how much the room may cool at the end of a comfort block, so heating can stop earlier.",
     why_control_active: "Automatic control is active.", why_control_shadow: "Control is in shadow mode: it shows what it would do but does not steer yet.",
     why_control_off: "Automatic control is off.", why_rooms_without_comfort: "{n} room(s) without a comfort time: they heat on their own thermostat.",
-    why_use_up: "This week {pct}% more gas per degree day than usual.", why_use_down: "This week {pct}% less gas per degree day than usual.",
-    why_use_same: "Your use per degree day is normal.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    why_use_up: "This week {pct}% more gas than usual for the same weather.", why_use_down: "This week {pct}% less gas than usual for the same weather.",
+    why_use_same: "Your gas use is normal for this weather.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Nothing found that wastes energy.", verdictSub_fair: "", verdictSub_poor: "",
@@ -215,7 +218,10 @@ const I18N = {
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
-    kpiUse: "Use this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseMore: "{pct}% more than usual", kpiUseLess: "{pct}% less than usual", ddShort: "degree day",
+    kpiUse: "Heating gas this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseNoBaseShort: "no comparison yet",
+    kpiUseMore: "{pct}% more than usual", kpiUseLess: "{pct}% less than usual", kpiUseSame: "same as usual", ddShort: "degree day",
+    kpiUseSub: "A fair comparison: corrected for how cold it was.", whatMeans: "What does this mean?",
+    kpiUseExplain: "When it is colder you heat more. That is normal and says nothing about how smartly you heat. So this tile does not look at how much gas you used, but at how much gas per bit of cold. That bit of cold is called a degree day: every degree that a day is colder than 18 °C outside. Example: a day averaging 8 °C is 10 degree days; if you use 2 m³ of gas that day, that is 0.2 m³ per degree day. This week you used {week} m³ per degree day, usually {base}. Higher than usual means: more gas for the same cold, for example from warmer rooms, an open window or heating that keeps running for nothing.",
     kpiMonth: "Heating cost this month", kpiToday: "today {v}", kpiSaved: "Measured saving",
     reassureTitle: "Do you need to switch the heating off to save money?",
     reassure1: "No. Your whole house at 20 °C costs about {hour} per hour in this weather; a warm five-hour evening about {evening}.",
@@ -1743,14 +1749,19 @@ class HeatingOptimizerPanel extends HTMLElement {
     const w = v.gas_per_dd_week;
     const b = v.gas_per_dd_baseline;
     if (w && w.value != null) {
-      let sub = esc(this._t("kpiUseNoBase"));
+      let main = esc(this._t("kpiUseNoBaseShort"));
       let cls = "";
       if (b && b.value) {
         const pct = Math.round(((w.value - b.value) / b.value) * 100);
         cls = pct >= 15 ? "bad" : pct <= -5 ? "good" : "";
-        sub = esc((pct > 0 ? this._t("kpiUseMore") : this._t("kpiUseLess")).replace("{pct}", Math.abs(pct)));
+        main = Math.abs(pct) < 5
+          ? esc(this._t("kpiUseSame"))
+          : esc((pct > 0 ? this._t("kpiUseMore") : this._t("kpiUseLess")).replace("{pct}", Math.abs(pct)));
       }
-      tiles.push(tile("mdi:fire", this._t("kpiUse"), `${esc(this._fmtNumber(w.value, 2))}<small> m³/${esc(this._t("ddShort"))}</small>`, sub, cls));
+      const explain = this._t("kpiUseExplain")
+        .replace("{week}", this._fmtNumber(w.value, 2))
+        .replace("{base}", b && b.value ? this._fmtNumber(b.value, 2) : "–");
+      tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p></details>`);
     }
     if (this._known(v.heating_cost_month)) {
       tiles.push(tile("mdi:cash", this._t("kpiMonth"), esc(this._money(v.heating_cost_month.value, currency)),
@@ -2221,8 +2232,13 @@ const STYLE = `
   .kvalue { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
   .kvalue small { font-size: 13px; font-weight: normal; color: var(--secondary-text-color); }
   .ksub { font-size: 12px; color: var(--secondary-text-color); }
-  .kpi.good .ksub { color: var(--success-color, #2e7d32); }
-  .kpi.bad .ksub { color: var(--error-color, #c62828); }
+  .kpi.good .kvalue { color: var(--success-color, #2e7d32); }
+  .kpi.bad .kvalue { color: var(--error-color, #c62828); }
+  details.kpi summary { list-style: none; cursor: pointer; }
+  details.kpi summary::-webkit-details-marker { display: none; }
+  .kmore { color: var(--primary-color); white-space: nowrap; }
+  .kexplain { font-size: 13px; line-height: 1.5; margin: 8px 0 2px; }
+  details.kpi[open] { grid-column: 1 / -1; }
   .reassure { border-left: 4px solid var(--primary-color); font-size: 14px; line-height: 1.5; }
   .reassure p { margin: 6px 0; }
   .rtitle2 { display: flex; gap: 8px; align-items: center; margin-top: 4px; }

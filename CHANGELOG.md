@@ -2,6 +2,17 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.6] - 2026-11-29
+
+### Gewijzigd
+- De tegel "Verbruik deze week" heet nu "Gas voor verwarming deze week" en
+  zegt in gewone taal wat er aan de hand is ("55% meer dan normaal",
+  "net als normaal"). Achter "Wat betekent dit?" staat een uitleg met
+  voorbeeld van wat een graaddag is en waarom we zo vergelijken; de
+  m³-per-graaddag-getallen staan alleen nog in die uitleg.
+- De redenen bij de stookscore zeggen "meer gas dan normaal voor hetzelfde
+  weer" in plaats van "per graaddag".
+
 ## [0.9.5] - 2026-11-29
 
 ### Toegevoegd
