@@ -355,9 +355,6 @@ async def test_room_device_is_linked_to_home_device(hass: HomeAssistant) -> None
 
 async def test_own_weekly_schedule_via_websocket(hass: HomeAssistant, hass_ws_client, freezer) -> None:
     """A schedule made in the panel drives the room, no helper needed (SYNTHETIC)."""
-    client = await hass_ws_client(hass)  # authenticate before moving the clock
-    freezer.move_to("2026-11-30 05:45:00+00:00")  # Monday 06:45 in Amsterdam
-    await hass.config.async_set_time_zone("Europe/Amsterdam")
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
     calls = async_mock_service(hass, "climate", "set_temperature")
     entry = MockConfigEntry(
@@ -373,6 +370,9 @@ async def test_own_weekly_schedule_via_websocket(hass: HomeAssistant, hass_ws_cl
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    client = await hass_ws_client(hass)  # set up first, then connect, then move the clock
+    freezer.move_to("2026-11-30 05:45:00+00:00")  # Monday 06:45 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
     control = entry.runtime_data.control
     sub = next(iter(entry.subentries))
     control.set_mode("active")

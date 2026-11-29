@@ -1,1 +1,2 @@
-pytest-homeassistant-custom-component
+# Pinned so CI tests the same Home Assistant version as local development.
+pytest-homeassistant-custom-component==0.13.316
