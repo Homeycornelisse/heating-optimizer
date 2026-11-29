@@ -2,6 +2,17 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.1] - 2026-11-29
+
+### Opgelost
+- Test voor het eigen weekschema faalde op GitHub (nieuwere testomgeving):
+  de test maakt nu eerst de integratie aan, dan de verbinding, en zet pas
+  daarna de klok.
+- De testomgeving staat vast op dezelfde versie als lokaal
+  (`pytest-homeassistant-custom-component==0.13.316`).
+- GitHub-acties bijgewerkt (checkout v5, setup-python v6) voor de Node
+  20-waarschuwing.
+
 ## [0.12.0] - 2026-11-30
 
 ### Toegevoegd
