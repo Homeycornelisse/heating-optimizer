@@ -1,0 +1,134 @@
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: refresh and export_report are registered in async_setup.
+  appropriate-polling:
+    status: done
+    comment: Analysis every 30 min (min 5), control every minute plus state events.
+  brands: done
+  common-modules:
+    status: done
+    comment: coordinator.py and entity.py; the calculations live in heating_core.
+  config-flow-test-coverage:
+    status: todo
+    comment: config_flow.py is at 77 %; error paths and the room reconfigure flow are not covered.
+  config-flow:
+    status: todo
+    comment: Works, but only a few fields have a data_description.
+  dependency-transparency:
+    status: done
+    comment: No external requirements.
+  docs-actions:
+    status: done
+    comment: docs/INSTALLATION.md, section Services.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  entity-event-setup:
+    status: done
+    comment: All listeners are registered via entry.async_on_unload.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: No device or account to connect to; the config flow validates the chosen entities.
+  test-before-setup:
+    status: exempt
+    comment: >-
+      Calculated from the recorder; the first analysis deliberately runs after
+      Home Assistant has started, and a failed analysis raises UpdateFailed.
+  unique-config-entry:
+    status: done
+    comment: single_config_entry in manifest.json.
+
+  # Silver
+  action-exceptions:
+    status: todo
+    comment: export_report raises an untranslated HomeAssistantError on a write error.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: The options are explained in the UI, but not all of them in the docs.
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: Handled by the DataUpdateCoordinator.
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: No authentication.
+  test-coverage:
+    status: todo
+    comment: 91 % overall; notifier.py 68 %, config_flow.py 77 %, websocket.py 82 %. Target above 95 %.
+
+  # Gold
+  devices: done
+  diagnostics:
+    status: done
+    comment: Anonymised (entity ids and room names replaced).
+  discovery-update-info:
+    status: exempt
+    comment: Nothing to discover.
+  discovery:
+    status: exempt
+    comment: Nothing to discover.
+  docs-data-update:
+    status: todo
+    comment: Analysis and control intervals are not described in the docs.
+  docs-examples:
+    status: todo
+    comment: No example automations (e.g. using the events or the away switch).
+  docs-known-limitations:
+    status: todo
+    comment: >-
+      Not collected in one place (e.g. no flow temperature via Tado, other
+      automations controlling the same thermostats).
+  docs-supported-devices:
+    status: done
+    comment: README, section "Werkt met".
+  docs-supported-functions:
+    status: todo
+    comment: There is no list of all entities and what each one does.
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: done
+    comment: Rooms are config subentries; adding one creates its device.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: todo
+    comment: >-
+      No entity is disabled by default; per-room diagnostic entities could be,
+      to keep a new install quiet.
+  entity-translations: done
+  exception-translations:
+    status: todo
+    comment: Websocket errors and the export error are plain English strings.
+  icon-translations: done
+  reconfiguration-flow:
+    status: done
+    comment: Rooms have a reconfigure flow; house settings use the options flow and the panel.
+  repair-issues:
+    status: todo
+    comment: >-
+      Needed: a linked entity that no longer exists or stays unavailable, and
+      another automation controlling the same thermostat.
+  stale-devices:
+    status: done
+    comment: Room devices belong to their subentry and go with it. Not covered by a test yet.
+
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: No external library.
+  inject-websession:
+    status: exempt
+    comment: No HTTP calls.
+  strict-typing:
+    status: todo
+    comment: Type hints are used, but mypy does not run in CI.
