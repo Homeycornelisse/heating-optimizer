@@ -177,9 +177,13 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             data = await async_collect(self.hass, self.home, self.comfort, self.season_degree_days)
             data.control_activated = self.store.activated if self.store is not None else None
         except Exception as err:  # recorder errors are not typed consistently
-            raise UpdateFailed(f"Could not read recorder data: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="recorder_failed", translation_placeholders={"error": str(err)}
+            ) from err
         try:
             return await self.hass.async_add_executor_job(analyze_home, data)
         except Exception as err:
             _LOGGER.exception("Heating analysis failed")
-            raise UpdateFailed(f"Analysis failed: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="analysis_failed", translation_placeholders={"error": str(err)}
+            ) from err

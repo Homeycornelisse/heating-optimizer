@@ -77,22 +77,20 @@ rules:
     status: exempt
     comment: Nothing to discover.
   docs-data-update:
-    status: todo
-    comment: Analysis and control intervals are not described in the docs.
+    status: done
+    comment: docs/REFERENCE.md, section "Hoe vaak wordt alles bijgewerkt?".
   docs-examples:
-    status: todo
-    comment: No example automations (e.g. using the events or the away switch).
+    status: done
+    comment: docs/REFERENCE.md, section "Voorbeelden".
   docs-known-limitations:
-    status: todo
-    comment: >-
-      Not collected in one place (e.g. no flow temperature via Tado, other
-      automations controlling the same thermostats).
+    status: done
+    comment: docs/REFERENCE.md, section "Bekende beperkingen".
   docs-supported-devices:
     status: done
     comment: README, section "Werkt met".
   docs-supported-functions:
-    status: todo
-    comment: There is no list of all entities and what each one does.
+    status: done
+    comment: docs/REFERENCE.md, section "Alle entiteiten" (entities, actions, event).
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
@@ -101,23 +99,19 @@ rules:
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default:
-    status: todo
-    comment: >-
-      No entity is disabled by default; per-room diagnostic entities could be,
-      to keep a new install quiet.
+    status: done
+    comment: Five detailed per-room sensors are disabled by default; the panel shows them anyway.
   entity-translations: done
   exception-translations:
-    status: todo
-    comment: Websocket errors and the export error are plain English strings.
+    status: done
+    comment: Action and update errors are translated; websocket errors are codes the panel translates.
   icon-translations: done
   reconfiguration-flow:
     status: done
     comment: Rooms have a reconfigure flow; house settings use the options flow and the panel.
   repair-issues:
-    status: todo
-    comment: >-
-      Needed: a linked entity that no longer exists or stays unavailable, and
-      another automation controlling the same thermostat.
+    status: done
+    comment: Missing linked entities, and another automation controlling the same thermostat (issues.py).
   stale-devices:
     status: done
     comment: Room devices belong to their subentry and go with it. Not covered by a test yet.

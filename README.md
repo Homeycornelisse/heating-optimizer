@@ -80,6 +80,7 @@ staan in [docs/CALCULATIONS.md](docs/CALCULATIONS.md).
 | Document | Inhoud |
 |---|---|
 | [INSTALLATION.md](docs/INSTALLATION.md) | Installeren en instellen |
+| [REFERENCE.md](docs/REFERENCE.md) | Alle entiteiten, voorbeelden, bijwerken en bekende beperkingen |
 | [CALCULATIONS.md](docs/CALCULATIONS.md) | Alle berekeningen en aannames |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Opbouw en ontwerpkeuzes |
 | [DATA_MODEL.md](docs/DATA_MODEL.md) | Modellen en exportformaat |

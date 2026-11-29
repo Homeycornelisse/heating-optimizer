@@ -2,6 +2,29 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.14.0] - 2026-11-29
+
+Kwaliteit: alle regels van niveau goud van de Home Assistant Integration
+Quality Scale (zie `quality_scale.yaml`).
+
+### Toegevoegd
+- Herstelmeldingen (Instellingen → Reparaties):
+  - een gekoppelde entiteit bestaat niet meer (hernoemd of verwijderd), met
+    de lijst en waar hij gebruikt werd; verdwijnt vanzelf als het opgelost is;
+  - een andere automatisering past een geregelde thermostaat aan: de
+    melding noemt de automatisering en de ruimte. De ruimte pauzeert zoals
+    bij een handmatige wijziging; in het paneel staat nu "aangepast door een
+    andere automatisering" in plaats van "handmatige wijziging".
+- `docs/REFERENCE.md`: alle entiteiten, acties en het event, hoe vaak alles
+  bijwerkt, voorbeeldautomatiseringen en bekende beperkingen.
+
+### Gewijzigd
+- Vijf detailsensoren per ruimte staan bij nieuwe installaties standaard
+  uit (hersteltijd per graad, tijdconstante, warmte uit rest van woning,
+  stabiliteit, effect ventilatie). Bestaande entiteiten blijven zoals ze zijn;
+  in het paneel zie je de waarden altijd.
+- Fouten bij het lezen van de recorder en bij de analyse zijn vertaald.
+
 ## [0.13.2] - 2026-11-29
 
 Kwaliteit: alle regels tot en met niveau zilver van de Home Assistant

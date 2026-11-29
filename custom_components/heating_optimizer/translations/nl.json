@@ -554,6 +554,22 @@
     },
     "export_failed": {
       "message": "Kon het rapport niet opslaan in {folder}: {error}"
+    },
+    "recorder_failed": {
+      "message": "Kon de geschiedenis niet uit de recorder lezen: {error}"
+    },
+    "analysis_failed": {
+      "message": "De analyse is mislukt: {error}"
+    }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "Heating Optimizer: {count} gekoppelde entiteiten bestaan niet meer",
+      "description": "Deze entiteiten zijn aan Heating Optimizer gekoppeld, maar Home Assistant kent ze niet meer, meestal omdat ze een andere naam kregen of verwijderd zijn:\n\n{entities}\n\nKoppel de nieuwe entiteit in het paneel (Instellingen → Ruimtes, of Ketel) of in de opties van de integratie. Deze melding verdwijnt vanzelf na de volgende analyse."
+    },
+    "automation_conflict": {
+      "title": "Een andere automatisering stuurt ook {thermostat}",
+      "description": "De automatisering **{automation}** (`{automation_id}`) heeft de thermostaat {thermostat} in {room} aangepast. Heating Optimizer pauzeert die ruimte dan, want twee regelaars op één thermostaat werken elkaar tegen.\n\nLaat er één de baas zijn: haal de thermostaat uit de automatisering, of zet de regeling van Heating Optimizer voor {room} uit. Heating Optimizer zet de verwarming zelf al lager als iedereen weg is, als een raam openstaat en in de zomer."
     }
   }
 }

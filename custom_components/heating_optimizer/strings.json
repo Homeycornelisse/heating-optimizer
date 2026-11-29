@@ -554,6 +554,22 @@
     },
     "export_failed": {
       "message": "Could not write the report to {folder}: {error}"
+    },
+    "recorder_failed": {
+      "message": "Could not read the history from the recorder: {error}"
+    },
+    "analysis_failed": {
+      "message": "The analysis failed: {error}"
+    }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "Heating Optimizer: {count} linked entities no longer exist",
+      "description": "These entities are linked to Heating Optimizer but Home Assistant no longer knows them, usually because they were renamed or removed:\n\n{entities}\n\nLink the new entity in the panel (Settings → Rooms, or Boiler) or in the integration options. This message disappears by itself after the next analysis."
+    },
+    "automation_conflict": {
+      "title": "Another automation also controls {thermostat}",
+      "description": "The automation **{automation}** (`{automation_id}`) changed the thermostat {thermostat} in {room}. Heating Optimizer then pauses that room, because two controllers on one thermostat work against each other.\n\nLet one of them be in charge: remove the thermostat from the automation, or switch off Heating Optimizer's control for {room}. Heating Optimizer already turns heating down when everybody is away, when a window is open and in summer."
     }
   }
 }

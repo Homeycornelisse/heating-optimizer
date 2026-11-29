@@ -197,7 +197,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
 
     @callback
     def _after_analysis() -> None:
+        from .issues import async_check_missing
+
         hass.async_create_task(notifier.async_check_result(coordinator.data), eager_start=True)
+        async_check_missing(hass, settings, home.rooms, store.boiler)
 
     entry.async_on_unload(coordinator.async_add_listener(_after_analysis))
 

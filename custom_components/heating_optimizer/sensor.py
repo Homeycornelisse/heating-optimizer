@@ -181,12 +181,14 @@ ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
     ),
     RoomSensorDescription(
         key="recovery_per_degree",
+        entity_registry_enabled_default=False,
         native_unit_of_measurement="min/°C",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda p: p.recovery_minutes_per_degree,
     ),
     RoomSensorDescription(
         key="time_constant",
+        entity_registry_enabled_default=False,
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.MEASUREMENT,
@@ -195,12 +197,14 @@ ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
     ),
     RoomSensorDescription(
         key="equilibrium_offset",
+        entity_registry_enabled_default=False,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=1,
         value_fn=lambda p: p.equilibrium_offset,
     ),
     RoomSensorDescription(
         key="stability",
+        entity_registry_enabled_default=False,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
@@ -256,6 +260,7 @@ ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
     ),
     RoomSensorDescription(
         key="ventilation_effect",
+        entity_registry_enabled_default=False,
         native_unit_of_measurement=PERCENTAGE,
         suggested_display_precision=0,
         value_fn=lambda p: p.ventilation_effect,

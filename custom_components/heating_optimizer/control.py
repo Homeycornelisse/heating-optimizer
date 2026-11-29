@@ -258,12 +258,20 @@ class ControlManager:
             return
         if abs(new_sp - room.last_command) < 0.05:
             return
-        # Someone changed the setpoint by hand (HA, app or the device itself).
+        # Someone changed the setpoint by hand (HA, app or the device itself),
+        # or another automation did.
+        from .issues import async_report_conflict, automation_for_context
+
+        automation = automation_for_context(self.hass, event.context)
         until = self._next_schedule_change(rc) or (dt_util.utcnow() + timedelta(hours=4))
         room.paused_until = until
-        room.pause_reason = "manual_change"
+        room.pause_reason = "automation" if automation else "manual_change"
         room.pause_while_away = self._away_condition()
-        self._log(room_id, rc, "paused", None, "manual_change", {"setpoint": new_sp, "until": until.isoformat()})
+        details: dict[str, Any] = {"setpoint": new_sp, "until": until.isoformat()}
+        if automation:
+            details["automation"] = automation
+            async_report_conflict(self.hass, automation, rc.climate, rc.name)
+        self._log(room_id, rc, "paused", None, room.pause_reason, details)
 
     # ------------------------------------------------------------- away mode
 
