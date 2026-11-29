@@ -2,6 +2,16 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.2] - 2026-11-29
+
+### Gewijzigd
+- Batterij-icoon groen als de batterij in orde is, rood als hij bijna leeg is.
+- Staat er een raam of deur open, dan pulseert er een rood icoon (deur of
+  raam) naast de naam van de ruimte, in het overzicht, bij Ruimtes en bij
+  Regeling. Het verschijnt en verdwijnt direct, zonder de pagina te
+  verversen. Wie "minder beweging" heeft ingesteld, krijgt een stilstaand
+  rood icoon.
+
 ## [0.12.1] - 2026-11-29
 
 ### Opgelost

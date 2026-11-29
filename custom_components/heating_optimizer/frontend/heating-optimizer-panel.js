@@ -1082,8 +1082,6 @@ class HeatingOptimizerPanel extends HTMLElement {
       const occ = c.presence.occupied === true ? "mdi:account" : c.presence.occupied === false ? "mdi:account-off-outline" : "mdi:account-question-outline";
       if (on) icons.push(`<ha-icon icon="${occ}" title="${esc(this._t("presenceTitle"))}"></ha-icon>`);
     }
-    if (c.window_open_since && d?.reason !== "window_open") icons.push(`<ha-icon icon="mdi:window-open-variant" title="${esc(this._t("windowCounting"))}"></ha-icon>`);
-    if (d?.reason === "window_open") icons.push(`<ha-icon class="warnicon" icon="mdi:window-open-variant" title="${esc(this._reasonText("window_open"))}"></ha-icon>`);
     if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
     if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
     const unconfigured = !this._hasComfortSource(c);
@@ -1092,6 +1090,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
         <div class="rchead">
           <span class="rcname">${esc(room.name)}</span>
+          <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
           ${this._batteryIcon(room)}
           <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
           <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
@@ -1199,6 +1198,17 @@ class HeatingOptimizerPanel extends HTMLElement {
           <div class="mbody">${body}</div>
         </div>
       </div>`;
+  }
+
+  _openIcon(room) {
+    const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+    const open = (c?.windows || [])
+      .map((w) => this._hass.states[w.entity_id])
+      .filter((st) => st && st.state === "on");
+    if (!open.length) return "";
+    const door = open.some((st) => st.attributes?.device_class === "door");
+    const names = open.map((st) => st.attributes?.friendly_name || st.entity_id).join(", ");
+    return `<ha-icon class="openpulse" icon="${door ? "mdi:door-open" : "mdi:window-open-variant"}" title="${esc(names)} ${esc(this._t("openWord"))}"></ha-icon>`;
   }
 
   _batteryIcon(room) {
@@ -1479,6 +1489,11 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (!this.shadowRoot || !this._data) return;
     const entry = this._data.entries?.[0];
     if (!entry) return;
+    this.shadowRoot.querySelectorAll("[data-open-room]").forEach((el) => {
+      const room = entry.rooms.find((r) => r.room_id === el.dataset.openRoom);
+      const html = room ? this._openIcon(room) : "";
+      if (el._last !== html) { el.innerHTML = html; el._last = html; }
+    });
     for (const room of entry.rooms) {
       const el = this.shadowRoot.getElementById(`live-${room.room_id}`);
       if (el) {
@@ -1502,6 +1517,7 @@ class HeatingOptimizerPanel extends HTMLElement {
           <div class="rtitle">
             <ha-icon icon="mdi:door"></ha-icon>
             <span class="rname">${esc(room.name)}</span>
+            <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
             ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(room.recommendations.length === 1 ? this._t("adviceOne") : this._t("advice").toLowerCase())}</span>` : ""}
             <span class="chev">▾</span>
           </div>
@@ -1981,7 +1997,7 @@ class HeatingOptimizerPanel extends HTMLElement {
   _overviewTab(entry, currency) {
     const rooms = entry.rooms.map((r) => `
       <div class="mini" data-room-link="${esc(r.room_id)}">
-        <div class="mname">${esc(r.name)} ${(r.batteries || []).some((b) => b.low) ? this._batteryIcon(r) : ""}</div>
+        <div class="mname">${esc(r.name)} <span class="liveopen" data-open-room="${esc(r.room_id)}">${this._openIcon(r)}</span>${(r.batteries || []).some((b) => b.low) ? this._batteryIcon(r) : ""}</div>
         <div class="live small" id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div>
       </div>`).join("");
     return `
@@ -2788,7 +2804,11 @@ const STYLE = `
   .mbody { padding: 12px 16px 18px; overflow-y: auto; font-size: 14px; }
   .mbody .tgl { margin: 6px 0; display: flex; }
   .batlow { color: var(--error-color, #c62828); --mdc-icon-size: 20px; }
-  .batok { color: var(--secondary-text-color); --mdc-icon-size: 18px; }
+  .batok { color: var(--success-color, #2e7d32); --mdc-icon-size: 18px; }
+  .openpulse { color: var(--error-color, #d32f2f); --mdc-icon-size: 20px; animation: openpulse 1.4s ease-in-out infinite; }
+  @keyframes openpulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.9); } }
+  @media (prefers-reduced-motion: reduce) { .openpulse { animation: none; } }
+  .liveopen { display: inline-flex; vertical-align: middle; }
   .body14 { font-size: 14px; line-height: 1.5; }
   .setrow { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--divider-color); font-size: 14px; }
   .setrow input { margin-top: 3px; }
