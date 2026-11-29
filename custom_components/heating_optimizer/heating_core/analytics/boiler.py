@@ -167,3 +167,35 @@ def condensing(return_temperature: float | None) -> bool | None:
     if return_temperature is None:
         return None
     return return_temperature < CONDENSING_RETURN_MAX
+
+
+#: A tap or shower uses roughly this much water per minute; used to turn a
+#: meter-reading increase into the few minutes water actually flowed.
+TYPICAL_FLOW_L_PER_MIN = 6.0
+MAX_FLOW_WINDOW = timedelta(minutes=15)
+
+
+def water_periods_from_meter(
+    readings: list[tuple[datetime, float | None]], liters_per_unit: float = 1000.0
+) -> list[tuple[datetime, datetime]]:
+    """Periods with water flowing, from a cumulative meter reading.
+
+    A meter reports a new reading only after water was used, so the time
+    between two readings says nothing about how long water flowed. Each
+    increase is placed just before the new reading, lasting as long as that
+    volume takes at a typical tap flow (at least 30 s, at most 15 min).
+    Example: +20 L reported at 12:35 means water flowed about 12:32-12:35,
+    not since the previous reading hours earlier.
+    """
+    out: list[tuple[datetime, datetime]] = []
+    prev: float | None = None
+    for t, v in readings:
+        if not isinstance(v, (int, float)) or isinstance(v, bool):
+            continue
+        if prev is not None and v > prev:
+            liters = (v - prev) * liters_per_unit
+            minutes = max(0.5, liters / TYPICAL_FLOW_L_PER_MIN)
+            length = min(timedelta(minutes=minutes), MAX_FLOW_WINDOW)
+            out.append((t - length, t))
+        prev = v
+    return out

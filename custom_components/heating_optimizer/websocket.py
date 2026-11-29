@@ -597,7 +597,12 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     """Boiler details and what it did in the last 24 hours."""
     from homeassistant.components.recorder import get_instance, history
 
-    from .heating_core.analytics.boiler import analyze_boiler, condensing, running_periods
+    from .heating_core.analytics.boiler import (
+        analyze_boiler,
+        condensing,
+        running_periods,
+        water_periods_from_meter,
+    )
 
     entry = _entry(hass)
     store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
@@ -662,9 +667,10 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             pts = series(water_id)
             wst = hass.states.get(water_id)
             if wst is not None and wst.attributes.get("state_class") in ("total", "total_increasing"):
-                # a meter reading: water flowed between two rising readings
-                water = [(a[0], b[0]) for a, b in zip(pts, pts[1:], strict=False)
-                         if isinstance(a[1], float) and isinstance(b[1], float) and b[1] > a[1]]
+                # a meter reading: place each increase just before the new reading
+                unit = str(wst.attributes.get("unit_of_measurement") or "m³").lower()
+                per_unit = 1.0 if unit in ("l", "liter", "litre") else 1000.0
+                water = water_periods_from_meter(pts, per_unit)
             else:
                 water = running_periods(pts, 0.0, end)
         out["day"] = analyze_boiler(runs, demand, water).as_dict()

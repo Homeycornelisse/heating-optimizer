@@ -27,6 +27,7 @@ const I18N = {
     bNow: "Ketel nu", bOn: "draait", bOff: "staat stil", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
     bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
     bNoDemand: "{m} minuten draaide de ketel terwijl geen ruimte warmte vroeg: meestal warm water (douchen, kraan).",
+    bKeepWarm: "{m} minuten brandde de ketel zonder dat een ruimte warmte vroeg én zonder dat er water liep. Meestal is dat het warmhouden van het warme water (comfortstand), zodat het snel uit de kraan komt. Dat kost gas zonder dat je het merkt; het warmwaterschema 's nachts helpt hiertegen.",
     bNotCondensing: "Het retourwater is warmer dan 55 °C: de ketel condenseert niet en haalt zijn hoge rendement niet. Een lagere aanvoertemperatuur (of OpenTherm) helpt.",
     bCondensing: "Het retourwater is onder 55 °C: de ketel condenseert.",
     bNoData: "Kies een stroommeting (slimme stekker) of aanvoer/retour, dan ziet de integratie wat de ketel doet.",
@@ -226,6 +227,7 @@ const I18N = {
     bNow: "Boiler now", bOn: "running", bOff: "idle", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
     bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
     bNoDemand: "For {m} minutes the boiler ran while no room asked for heat: usually hot water (shower, tap).",
+    bKeepWarm: "For {m} minutes the boiler burned while no room asked for heat and no water was used. Usually that is keeping hot water warm (comfort mode) so it comes out of the tap quickly. It costs gas without you noticing; the hot water schedule at night helps.",
     bNotCondensing: "The return water is above 55 °C: the boiler does not condense and misses its high efficiency. A lower flow temperature (or OpenTherm) helps.",
     bCondensing: "The return water is below 55 °C: the boiler condenses.",
     bNoData: "Pick a power measurement (smart plug) or flow/return, so the integration sees what the boiler does.",
@@ -2203,7 +2205,14 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (r.return != null) stats.push(`<div class="bstat"><span>${esc(this._t("bReturn"))}</span><b>${esc(this._fmtNumber(r.return, 1))} °C</b></div>`);
     const notes = [];
     if (d?.short_cycling) notes.push(`<p class="warnline">${esc(this._t("bCycling"))}</p>`);
-    if (r.day?.no_demand_minutes != null && r.day.no_demand_minutes >= 60) notes.push(`<p class="muted">${esc(this._t("bNoDemand").replace("{m}", r.day.no_demand_minutes))}</p>`);
+    const nd = (r.burner || r.day)?.no_demand_minutes;
+    const hw = (r.burner || r.day)?.hot_water_minutes;
+    if (nd != null && hw != null) {
+      const idle = Math.max(0, nd - hw);
+      if (idle >= 30) notes.push(`<p class="muted">${esc(this._t("bKeepWarm").replace("{m}", idle))}</p>`);
+    } else if (nd != null && nd >= 60) {
+      notes.push(`<p class="muted">${esc(this._t("bNoDemand").replace("{m}", nd))}</p>`);
+    }
     if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
     if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
     if (!b.power_entity && !b.flow_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);

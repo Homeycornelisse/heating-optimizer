@@ -2,6 +2,18 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.6] - 2026-11-29
+
+### Opgelost
+- Met een watermeter-meterstand (m³) telde alle ketel-tijd tussen twee
+  meterstanden als warm water (soms uren). Nu wordt elke toename geplaatst
+  vlak voor de nieuwe meterstand, zo lang als dat volume bij een gewone kraan
+  duurt (20 liter is ongeveer 3 minuten).
+
+### Toegevoegd
+- Ketelkaart: brandtijd zonder warmtevraag én zonder waterverbruik wordt
+  apart genoemd: meestal het warmhouden van warm water (comfortstand).
+
 ## [0.12.5] - 2026-11-29
 
 ### Gewijzigd

@@ -59,3 +59,18 @@ def test_hot_water_from_water_meter_and_settings_comparison():
     res = compare_settings(rows, [(date(2026, 11, 10), 60.0), (date(2026, 11, 1), 70.0)])
     assert [x["value"] for x in res] == [70.0, 60.0]
     assert res[0]["gas_per_dd"] == 0.2 and res[1]["gas_per_dd"] == 0.16 and res[1]["until"] is None
+
+
+def test_meter_readings_become_short_flow_periods():
+    """+20 L reported hours after the last reading: about 3 minutes of flow, not hours (SYNTHETIC)."""
+    from heating_core.analytics.boiler import water_periods_from_meter
+
+    readings = [(T0, 74.257), (T0 + timedelta(hours=4, minutes=35), 74.277), (T0 + timedelta(hours=5), 74.277)]
+    periods = water_periods_from_meter(readings)
+    assert len(periods) == 1
+    start, end = periods[0]
+    assert end == T0 + timedelta(hours=4, minutes=35)
+    assert timedelta(minutes=3) <= end - start <= timedelta(minutes=4)
+    # boiler ran 4 hours around it with no room demand: only the overlap counts as hot water
+    runs = [(T0 + timedelta(hours=1), T0 + timedelta(hours=5))]
+    assert analyze_boiler(runs, [], periods).hot_water_minutes in (3, 4)
