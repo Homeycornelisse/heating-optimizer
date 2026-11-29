@@ -112,6 +112,13 @@ HOME_SENSORS: tuple[HomeSensorDescription, ...] = (
         value_fn=lambda r: r.house_heat_loss,
     ),
     HomeSensorDescription(
+        key="heating_limit",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda r: r.heating_limit,
+    ),
+    HomeSensorDescription(
         key="season_cost",
         device_class=SensorDeviceClass.MONETARY,
         suggested_display_precision=0,

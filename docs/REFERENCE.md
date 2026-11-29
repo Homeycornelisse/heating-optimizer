@@ -35,6 +35,7 @@ gebruiken. In het paneel zie je ze altijd.
 | Kosten per kWh warmte | Wat één kWh warmte je kost met je huidige prijs en rendement. |
 | Omslagpunt COP | Vanaf welke COP een warmtepomp goedkoper is dan je gasketel. |
 | Warmteverliescoëfficiënt woning | Hoeveel watt het huis verliest per graad verschil met buiten (W/K). |
+| Stookgrens | Buitentemperatuur waarboven jouw huis geen verwarming nodig heeft, geleerd uit gas en buitentemperatuur. Bepaalt wanneer het zomer is. |
 | Geschatte stookkosten per seizoen | Voor een normaal stookseizoen. |
 | Besparingspotentieel | Wat de adviezen samen naar schatting opleveren. |
 | Gemeten besparing (% en geld) | Weer-gecorrigeerd verbruik sinds de regeling aan staat, vergeleken met daarvoor. |

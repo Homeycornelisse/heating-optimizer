@@ -143,3 +143,29 @@ def test_measured_savings_wired_into_home_result():
     result = analyze_home(data)
     assert result.measured_savings_percent.value is None  # only 3 days of synthetic data
     assert "≥10" in result.measured_savings_percent.note
+
+
+def test_heating_limit_learned_and_used_for_degree_days():
+    """60 days, gas follows max(0, 14 − T): limit learned, degree days on that base (SYNTHETIC)."""
+    from heating_core.engine import daily_gas_and_degree_days
+
+    now = datetime(2026, 11, 30, 12, tzinfo=UTC)
+    start = now - timedelta(days=60)
+    gas, out = [], []
+    for h in range(60 * 24):
+        t = start + timedelta(hours=h)
+        temp = 20 - 15 * h / (60 * 24)  # September-like to winter-like
+        out.append((t, temp))
+        gas.append((t, (0.8 + 0.6 * max(0.0, 14.0 - temp)) / 24))
+    data = HomeData(
+        config=HomeConfig(), now=now, tz=UTC, rooms=[], gas_hourly=gas,
+        outdoor_hourly=TimeSeries.from_pairs("out", out, "°C"),
+    )
+    result = analyze_home(data)
+    assert result.heating_limit.is_known and abs(result.heating_limit.value - 14.0) <= 0.5
+    assert result.as_dict()["values"]["heating_limit"]["value"] == result.heating_limit.value
+    # degree days now count from the learned limit: a 16 °C day has none,
+    # while the fixed 18 °C base would count 2
+    i = 15  # about 16 °C
+    assert result.daily_rows[i][2] == 0.0
+    assert daily_gas_and_degree_days(data)[i][2] > 1.5

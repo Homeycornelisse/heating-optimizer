@@ -409,3 +409,30 @@ Besparingen worden alleen in euro's gegeven als de onderliggende energie
 gemeten is. Kamerniveau-adviezen zonder kamerenergiemeting blijven daarom
 kwalitatief. Er zijn geen adviezen over gasinstallaties of
 veiligheidsinstellingen.
+
+## 14. Stookgrens (`analytics/heating_limit.py`)
+
+Boven een bepaalde buitentemperatuur houdt een huis zichzelf warm met zon,
+mensen en apparaten. Die stookgrens verschilt per huis: tabellen gebruiken
+16-18 °C, een goed geïsoleerd appartement stookt soms pas onder 13 °C.
+
+Model (change-point): `gas per dag = basis + helling × max(0, grens − T_buiten)`,
+met T_buiten het daggemiddelde. Voor elke kandidaat-grens van 10 tot 20 °C
+(stappen van 0,5) volgen basis en helling uit kleinste kwadraten; de grens
+met de kleinste fout wint. Voorwaarden: ≥ 14 complete dagen, ≥ 3 dagen
+boven en ≥ 3 dagen ruim onder de grens (anders is de knik niet te zien),
+helling > 0, R² ≥ 0,6, en de grens niet op de rand van het bereik.
+Betrouwbaarheid "middel" vanaf 30 dagen, 5 dagen aan elke kant en R² ≥ 0,75.
+
+Gebruik:
+- **Seizoen**: zomer als het 72-uursgemiddelde ≥ grens + 1 °C, stookseizoen
+  bij ≤ grens − 1 °C (zonder geleerde grens: 16,5 en 14,5 °C).
+- **Graaddagen** in de vergelijking "gas per graaddag" en in de gemeten
+  besparing tellen vanaf deze grens in plaats van 18 °C. Dan krijgt een dag
+  van 16 °C in een huis met grens 13 °C terecht nul graaddagen.
+- De seizoensschatting met `season_degree_days` blijft de standaard
+  (18 °C-)graaddagen gebruiken, omdat dat getal uit tabellen komt.
+
+Let op: het model ziet gedrag als natuurkunde. Zet je de verwarming in het
+najaar pas laat aan, dan lijkt de grens lager dan hij fysiek is.
+

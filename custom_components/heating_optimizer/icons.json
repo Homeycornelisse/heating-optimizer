@@ -99,6 +99,9 @@
       },
       "measured_savings_cost": {
         "default": "mdi:piggy-bank"
+      },
+      "heating_limit": {
+        "default": "mdi:thermometer-chevron-up"
       }
     },
     "binary_sensor": {

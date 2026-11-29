@@ -2,6 +2,21 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.15.0] - 2026-11-29
+
+### Toegevoegd
+- **Stookgrens van jouw huis**, geleerd uit gasverbruik per dag tegen de
+  buitentemperatuur (sensor "Stookgrens", en in het paneel bij het seizoen).
+  Zonder genoeg koude én warme dagen blijft hij onbekend en geldt de
+  standaard.
+
+### Gewijzigd
+- De zomerstand schakelt rond de geleerde stookgrens (een graad erboven of
+  eronder) in plaats van vast tussen 14,5 en 16,5 °C.
+- Graaddagen voor "gas per graaddag" en de gemeten besparing tellen vanaf de
+  geleerde stookgrens; warme dagen zonder stoken vertekenen de vergelijking
+  niet meer.
+
 ## [0.14.0] - 2026-11-29
 
 Kwaliteit: alle regels van niveau goud van de Home Assistant Integration

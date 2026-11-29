@@ -69,7 +69,9 @@ const I18N = {
     windowCounting: "raam of deur open, nog binnen de wachttijd",
     noEffectLine: "De radiator gaf 3 uur geen warmte. Om de ketel niet voor niets te laten draaien, vraagt de regeling geen warmte tot", seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
     season_auto: "Automatisch", season_heating: "Stookseizoen", season_summer: "Zomer",
-    seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer", outdoor72: "buiten gemiddeld (3 dagen)",
+    seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer",
+    limitLearned: "Stookgrens van jouw huis: {t} °C (geleerd uit {d} dagen). Is het 3 dagen gemiddeld een graad warmer, dan is het zomer.",
+    limitDefault: "Stookgrens: nog niet geleerd, standaard 15,5 °C. Daarvoor zijn zowel koude dagen als warme dagen zonder stoken nodig.", outdoor72: "buiten gemiddeld (3 dagen)",
     mtab_temps: "Temperaturen", mtab_schedule: "Weekschema", mtab_presence: "Aanwezigheid", mtab_info: "Status",
     sourceOrder: "Heeft deze ruimte ook tijd-entiteiten (bijvoorbeeld van een slaapcoach), dan gaan die voor op het weekschema.",
     thermostat: "Thermostaat", roomSensor: "kamersensor",
@@ -282,7 +284,9 @@ const I18N = {
     windowCounting: "window or door open, still within the delay",
     noEffectLine: "The radiator gave no heat for 3 hours. So the boiler does not run for nothing, control asks no heat until", seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
     season_auto: "Automatic", season_heating: "Heating season", season_summer: "Summer",
-    seasonNow_heating: "heating season", seasonNow_summer: "summer", outdoor72: "outdoor mean (3 days)",
+    seasonNow_heating: "heating season", seasonNow_summer: "summer",
+    limitLearned: "Heating limit of your house: {t} °C (learned from {d} days). One degree warmer on a 3-day average means summer.",
+    limitDefault: "Heating limit: not learned yet, default 15.5 °C. It needs cold days as well as warm days without heating.", outdoor72: "outdoor mean (3 days)",
     mtab_temps: "Temperatures", mtab_schedule: "Weekly schedule", mtab_presence: "Presence", mtab_info: "Status",
     sourceOrder: "If this room also has time entities (e.g. from a sleep coach), they come before the weekly schedule.",
     thermostat: "Thermostat", roomSensor: "room sensor",
@@ -1152,7 +1156,11 @@ class HeatingOptimizerPanel extends HTMLElement {
     const seasons = ["auto", "heating", "summer"]
       .map((m) => `<button class="seg ${a.season_mode === m ? "act active" : ""}" data-act="mode" data-val="${m}" data-entity="${esc(seasonEntity)}">${esc(this._t("season_" + m))}</button>`).join("");
     const out = entry.result?.values?.outdoor_mean_72h;
-    const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}`;
+    const lim = entry.result?.values?.heating_limit;
+    const limitLine = lim?.value != null
+      ? this._t("limitLearned").replace("{t}", this._fmtNumber(lim.value, 1)).replace("{d}", lim.samples)
+      : this._t("limitDefault");
+    const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}<br>${esc(limitLine)}`;
     return `
       <div class="card ctl">
         <div class="ctlrow">

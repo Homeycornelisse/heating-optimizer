@@ -77,7 +77,10 @@ class HomeResult:
     #: What a warm house (20 °C) costs right now: per_hour, per_day, per_degree_month, kw.
     heat_cost_now: dict[str, float | None] = field(default_factory=dict)
     #: (local day, gas m³, degree days) of complete past days, for comparisons.
+    #: Degree days use this house's learned heating limit when it is known.
     daily_rows: list[tuple[date, float, float]] = field(default_factory=list)
+    #: Outdoor temperature above which this house needs no heating, learned.
+    heating_limit: Value = field(default_factory=lambda: Value.unknown("°C", "Not calculated"))
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -105,6 +108,7 @@ class HomeResult:
                     "gas_per_dd_week",
                     "gas_per_dd_baseline",
                     "annual_heating_gas",
+                    "heating_limit",
                 )
             },
             "heat_cost_now": self.heat_cost_now,
@@ -345,7 +349,13 @@ def analyze_home(data: HomeData) -> HomeResult:
             for ts in demand_series
         )
 
-    sav_pct, sav_gas, sav_cost = _measured_savings(data, gas_price_now)
+    from .analytics.heating_limit import learn_heating_limit
+
+    raw_days = _daily_gas_and_outdoor(data)
+    limit_fit = learn_heating_limit([(d, g, sum(o) / len(o)) for d, g, o in raw_days])
+    dd_base = limit_fit.limit.value if limit_fit.limit.is_known else DD_BASE
+    daily_rows = daily_gas_and_degree_days(data, dd_base)
+    sav_pct, sav_gas, sav_cost = _measured_savings(data, gas_price_now, daily_rows)
 
     from .analytics.assessment import (
         annual_heating_gas,
@@ -362,8 +372,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         if recent
         else Value.unknown("°C", "No outdoor value in the last 3 hours")
     )
-    daily_rows = daily_gas_and_degree_days(data)
-    dd_week, dd_base = gas_per_degree_day(daily_rows, data.now.astimezone(data.tz).date())
+    dd_week, dd_baseline = gas_per_degree_day(daily_rows, data.now.astimezone(data.tz).date())
     annual = (
         annual_heating_gas(
             loss.ua.value, data.season_degree_days, cfg.heat_source.effective_efficiency, 9.769
@@ -377,7 +386,8 @@ def analyze_home(data: HomeData) -> HomeResult:
         outdoor_mean_72h=out_mean,
         outdoor_now=out_now,
         gas_per_dd_week=dd_week,
-        gas_per_dd_baseline=dd_base,
+        gas_per_dd_baseline=dd_baseline,
+        heating_limit=limit_fit.limit,
         annual_heating_gas=annual,
         heat_cost_now=cost_now,
         daily_rows=daily_rows,
@@ -403,10 +413,19 @@ def analyze_home(data: HomeData) -> HomeResult:
     )
 
 
-def daily_gas_and_degree_days(data: HomeData) -> list[tuple[date, float, float]]:
-    """(local day, gas m³, heating degree days) for complete past days."""
+#: Base temperature of degree days when the house's own heating limit is not known yet.
+DD_BASE = 18.0
+
+
+def daily_gas_and_degree_days(data: HomeData, base: float = DD_BASE) -> list[tuple[date, float, float]]:
+    """(local day, gas m³, heating degree days above ``base``) for complete past days."""
     from .analytics.savings import degree_days
 
+    return [(day, gas, degree_days(outs, base)) for day, gas, outs in _daily_gas_and_outdoor(data)]
+
+
+def _daily_gas_and_outdoor(data: HomeData) -> list[tuple[date, float, list[float]]]:
+    """(local day, gas m³, hourly outdoor means) for complete past days."""
     gas_by_day: dict[date, list[float]] = {}
     for t, v in data.gas_hourly:
         gas_by_day.setdefault(t.astimezone(data.tz).date(), []).append(v)
@@ -420,11 +439,13 @@ def daily_gas_and_degree_days(data: HomeData) -> list[tuple[date, float, float]]
         outs = out_by_day.get(day, [])
         if day >= today or len(gas) < 23 or len(outs) < 20:
             continue
-        rows.append((day, sum(gas), degree_days(outs)))
+        rows.append((day, sum(gas), outs))
     return rows
 
 
-def _measured_savings(data: HomeData, gas_price: float | None) -> tuple[Value, Value, Value]:
+def _measured_savings(
+    data: HomeData, gas_price: float | None, daily_rows: list[tuple[date, float, float]]
+) -> tuple[Value, Value, Value]:
     from .analytics.savings import measured_savings
 
     if data.control_activated is None:
@@ -433,7 +454,7 @@ def _measured_savings(data: HomeData, gas_price: float | None) -> tuple[Value, V
     if not data.gas_hourly or data.outdoor_hourly is None:
         note = "Needs gas meter statistics and an outdoor sensor"
         return Value.unknown("%", note), Value.unknown("m³", note), Value.unknown("EUR", note)
-    res = measured_savings(daily_gas_and_degree_days(data), data.control_activated)
+    res = measured_savings(daily_rows, data.control_activated)
     cost = Value.unknown("EUR", res.gas.note or "Missing price")
     if res.gas.value is not None and gas_price is not None:
         g = res.gas

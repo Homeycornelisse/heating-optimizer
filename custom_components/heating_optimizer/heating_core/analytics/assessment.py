@@ -77,17 +77,24 @@ def outdoor_mean(series: list[tuple[datetime, float]], now: datetime, hours: int
     )
 
 
-def season_from_outdoor(mean: float | None, previous: str | None) -> str:
-    """'heating' or 'summer', with hysteresis. Unknown temperature: keep heating."""
+def season_from_outdoor(mean: float | None, previous: str | None, limit: float | None = None) -> str:
+    """'heating' or 'summer', with hysteresis. Unknown temperature: keep heating.
+
+    ``limit``: this house's learned heating limit. The band is then one
+    degree on either side of it instead of the fixed 14.5-16.5 °C.
+    """
     if mean is None:
         return previous or "heating"
-    if mean >= SUMMER_ABOVE:
+    summer_above, heating_below = (
+        (limit + 1.0, limit - 1.0) if limit is not None else (SUMMER_ABOVE, HEATING_BELOW)
+    )
+    if mean >= summer_above:
         return "summer"
-    if mean <= HEATING_BELOW:
+    if mean <= heating_below:
         return "heating"
     if previous in ("heating", "summer"):
         return previous
-    return "summer" if mean >= (SUMMER_ABOVE + HEATING_BELOW) / 2 else "heating"
+    return "summer" if mean >= (summer_above + heating_below) / 2 else "heating"
 
 
 # ------------------------------------------------------- weather-corrected use

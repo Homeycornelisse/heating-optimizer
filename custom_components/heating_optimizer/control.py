@@ -559,7 +559,9 @@ class ControlManager:
             return self.state.season_mode
         data = self.entry.runtime_data.coordinator.data
         mean = getattr(getattr(data, "outdoor_mean_72h", None), "value", None)
-        self.state.season_active = season_from_outdoor(mean, self.state.season_active)
+        limit = getattr(data, "heating_limit", None)
+        learned = limit.value if limit is not None and limit.is_known else None
+        self.state.season_active = season_from_outdoor(mean, self.state.season_active, learned)
         return self.state.season_active
 
     async def async_evaluate(self, urgent_room: str | None = None) -> None:

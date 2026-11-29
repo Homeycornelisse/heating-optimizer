@@ -435,6 +435,9 @@
       },
       "measured_savings_cost": {
         "name": "Measured saving (money)"
+      },
+      "heating_limit": {
+        "name": "Heating limit"
       }
     },
     "binary_sensor": {
