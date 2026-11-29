@@ -72,6 +72,9 @@ class RoomConfig:
     return_temperature: str | None = None
     #: none | natural | mechanical_exhaust | balanced_hr | unknown
     ventilation_type: str | None = None
+    #: A radiator without thermostat head (e.g. for circulation) also heats
+    #: this room whenever the boiler runs for any room.
+    uncontrolled_radiator: bool = False
     #: Entity showing the ventilation level (fan, select, number, sensor...).
     ventilation: str | None = None
     #: Home Assistant schedule entity with this room's comfort periods.

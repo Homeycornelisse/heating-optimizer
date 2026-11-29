@@ -60,6 +60,7 @@ from .const import (
     CONF_SHOW_PANEL,
     CONF_TARGET,
     CONF_TEMPERATURE,
+    CONF_UNCONTROLLED_RADIATOR,
     CONF_VALVE,
     CONF_VENTILATION,
     CONF_VENTILATION_TYPE,
@@ -177,6 +178,7 @@ ROOM_ENTITIES_SCHEMA = vol.Schema(
         vol.Optional(CONF_ENERGY): _ent("sensor", "energy"),
         vol.Optional(CONF_FLOW_TEMP): _ent("sensor", "temperature"),
         vol.Optional(CONF_RETURN_TEMP): _ent("sensor", "temperature"),
+        vol.Optional(CONF_UNCONTROLLED_RADIATOR): selector.BooleanSelector(),
         vol.Optional(CONF_VENTILATION_TYPE): _select(VENTILATION_TYPES, "ventilation_type"),
         vol.Optional(CONF_VENTILATION): _ent(
             ["fan", "input_select", "select", "sensor", "number", "input_number", "switch", "binary_sensor"]

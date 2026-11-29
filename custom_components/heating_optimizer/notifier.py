@@ -37,8 +37,16 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     },
 }
 REASONS = {
-    "nl": {"daily_limit": "daglimiet aan wijzigingen bereikt", "error": "thermostaat kon niet worden ingesteld"},
-    "en": {"daily_limit": "daily limit of changes reached", "error": "could not set the thermostat"},
+    "nl": {
+        "daily_limit": "daglimiet aan wijzigingen bereikt",
+        "error": "thermostaat kon niet worden ingesteld",
+        "no_effect": "de radiator gaf 3 uur geen warmte terwijl erom werd gevraagd; de regeling vraagt 6 uur geen warmte meer voor deze ruimte, zodat de ketel niet voor niets draait. Controleer ventiel en ontluchting",
+    },
+    "en": {
+        "daily_limit": "daily limit of changes reached",
+        "error": "could not set the thermostat",
+        "no_effect": "the radiator gave no heat for 3 hours while heat was asked; control asks no heat for this room for 6 hours, so the boiler does not run for nothing. Check the valve and bleed the radiator",
+    },
 }
 
 

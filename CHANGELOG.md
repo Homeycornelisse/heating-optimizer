@@ -2,6 +2,24 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.3] - 2026-11-29
+
+### Toegevoegd
+- **Radiator geeft geen warmte.** Vraagt een thermostaat 3 uur of langer
+  warmte terwijl de kamer minstens 0,5 °C onder het doel blijft en minder
+  dan 0,3 °C warmer wordt, dan komt er geen warm water in de radiator
+  (vastzittende ventielpen, lucht, dicht handwiel). De analyse meldt dat als
+  verbeterpunt met wat je kunt controleren. De regeling beschermt ook live:
+  na 3 uur vrijwel volle warmtevraag (≥ 90 %) zonder effect vraagt hij 6 uur
+  geen warmte voor die ruimte, zodat de ketel niet voor niets draait. Je
+  krijgt een melding en kunt het met "hervatten" direct opheffen.
+- **Radiator zonder thermostaatkop** als instelling per ruimte (bijvoorbeeld
+  de radiator die openstaat zodat de cv kan rondpompen). Voor zo'n ruimte
+  telt de analyse de uren dat hij meer dan 1 °C te warm werd terwijl een
+  andere ruimte warmte vroeg, en geeft vanaf gemiddeld 1 uur per dag een
+  advies (half dichtdraaien, of een automatisch overstortventiel laten
+  plaatsen).
+
 ## [0.9.2] - 2026-11-29
 
 ### Opgelost

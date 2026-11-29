@@ -10,7 +10,7 @@
 
 const I18N = {
   nl: {
-    seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
+    noEffectLine: "De radiator gaf 3 uur geen warmte. Om de ketel niet voor niets te laten draaien, vraagt de regeling geen warmte tot", seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
     season_auto: "Automatisch", season_heating: "Stookseizoen", season_summer: "Zomer",
     seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer", outdoor72: "buiten gemiddeld (3 dagen)",
     mtab_temps: "Temperaturen", mtab_schedule: "Weekschema", mtab_presence: "Aanwezigheid", mtab_info: "Status",
@@ -117,7 +117,7 @@ const I18N = {
     maxTemp: "Maximumtemperatuur", minInterval: "Minimale tijd tussen wijzigingen per ruimte", maxChanges: "Maximaal aantal wijzigingen per dag (hele woning)", defaultPreheat: "Standaard voorverwarmtijd zolang er niets is geleerd",
     tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
     changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
-    log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen",
+    log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen", log_protect: "beschermd: geen warmte meer gevraagd",
     needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
     fromTimes: "uit tijd-entiteiten", noComfortToday: "geen comforttijd (begin en eind gelijk)", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
@@ -159,7 +159,7 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
-    seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
+    noEffectLine: "The radiator gave no heat for 3 hours. So the boiler does not run for nothing, control asks no heat until", seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
     season_auto: "Automatic", season_heating: "Heating season", season_summer: "Summer",
     seasonNow_heating: "heating season", seasonNow_summer: "summer", outdoor72: "outdoor mean (3 days)",
     mtab_temps: "Temperatures", mtab_schedule: "Weekly schedule", mtab_presence: "Presence", mtab_info: "Status",
@@ -266,7 +266,7 @@ const I18N = {
     maxTemp: "Maximum temperature", minInterval: "Minimum time between changes per room", maxChanges: "Maximum changes per day (whole home)", defaultPreheat: "Default preheat time until learned",
     tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
     changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
-    log_paused: "paused", log_skipped: "skipped", log_error: "error while setting",
+    log_paused: "paused", log_skipped: "skipped", log_error: "error while setting", log_protect: "protected: no more heat requested",
     needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
     fromTimes: "from time entities", noComfortToday: "no comfort time (start equals end)", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
@@ -315,8 +315,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", no_effect: "radiator gives no heat: no heat requested for now" },
 };
 
 const PROVENANCE = {
@@ -791,6 +791,10 @@ class HeatingOptimizerPanel extends HTMLElement {
   }
 
   _pauseLine(room, c) {
+    if (c.no_effect_until) {
+      const until = new Date(c.no_effect_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      return `<p class="warnline">${esc(this._t("noEffectLine"))} ${esc(until)}. <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
+    }
     if (!c.paused_until) return "";
     const until = new Date(c.paused_until).toLocaleString(this._lang, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     return `<p class="warnline">${esc(this._t("pausedUntil"))} ${esc(until)} (${esc(this._reasonText(c.pause_reason))}) <button class="zbtn" data-act="resume" data-room="${esc(room.room_id)}">${esc(this._t("resume"))}</button></p>`;
@@ -889,7 +893,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
     if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
     const unconfigured = !this._hasComfortSource(c);
-    const warn = c.paused_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
+    const warn = c.paused_until || c.no_effect_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
     return `
       <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
         <div class="rchead">
@@ -2162,7 +2166,7 @@ const STYLE = `
   .rcfoot .chip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); font-size: 12px; }
   .rcfoot .chip.comfort, .rcfoot .chip.presence { background: rgba(76,175,80,.18); }
   .rcfoot .chip.preheat { background: rgba(255,152,0,.2); }
-  .rcfoot .chip.window_open, .rcfoot .chip.thermostat_unavailable { background: rgba(244,67,54,.16); }
+  .rcfoot .chip.window_open, .rcfoot .chip.thermostat_unavailable, .rcfoot .chip.no_effect { background: rgba(244,67,54,.16); }
   .rcicons { margin-left: auto; display: inline-flex; gap: 4px; color: var(--secondary-text-color); }
   .rcicons ha-icon { --mdc-icon-size: 18px; }
   .warnicon { color: var(--warning-color, #ef6c00); }

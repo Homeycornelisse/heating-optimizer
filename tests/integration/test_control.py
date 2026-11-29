@@ -509,3 +509,33 @@ async def test_no_commands_before_first_analysis(hass: HomeAssistant, freezer) -
     )
     await control.async_evaluate()
     assert calls[-1].data["temperature"] == 20.0
+
+
+async def test_radiator_without_effect_is_protected(hass: HomeAssistant, freezer) -> None:
+    """3 h of 100 % heat request without warming: stop asking heat for 6 h (SYNTHETIC)."""
+    hass.states.async_set("sensor.office_demand", "100", {"unit_of_measurement": "%"})
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    rc = control.rooms[sub]
+    rc.heat_demand = "sensor.office_demand"
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=15.4))
+    control.set_mode("active")
+
+    async def tick(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set(
+            "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=8)).isoformat()}
+        )
+        await control.async_evaluate()
+
+    await tick(0)
+    for _ in range(18):  # 3 hours, room does not warm
+        await tick(10)
+    room = control.state.room(sub)
+    assert room.decision.reason == "no_effect" and room.no_effect_until is not None
+    assert calls[-1].data["temperature"] == 14.0  # just below the room temperature
+    assert any(entry_["action"] == "protect" for entry_ in control.state.log)
+
+    control.resume(sub)  # the user fixed the radiator
+    await hass.async_block_till_done()
+    assert room.no_effect_until is None

@@ -143,7 +143,8 @@
             "ventilation_entity": "Ventilation level (optional)",
             "schedule_entity": "Comfort schedule",
             "comfort_start_entity": "Comfort from (time entity)",
-            "comfort_end_entity": "Comfort until (time entity)"
+            "comfort_end_entity": "Comfort until (time entity)",
+            "uncontrolled_radiator": "Radiator without thermostat head"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
@@ -152,7 +153,8 @@
             "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling.",
             "schedule_entity": "Optional. Easier: make a weekly schedule in the Heating Optimizer tab → Control. Only pick a Home Assistant Schedule helper here if you already use one.",
             "comfort_start_entity": "Instead of a schedule: an entity holding a time, e.g. your bedtime from a sleep coach (input_datetime or a text like 01:00). The room is warm from this time.",
-            "comfort_end_entity": "For example your wake-up time. Times may cross midnight."
+            "comfort_end_entity": "For example your wake-up time. Times may cross midnight.",
+            "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room."
           }
         },
         "reconfigure": {
@@ -174,7 +176,8 @@
             "ventilation_entity": "Ventilation level (optional)",
             "schedule_entity": "Comfort schedule",
             "comfort_start_entity": "Comfort from (time entity)",
-            "comfort_end_entity": "Comfort until (time entity)"
+            "comfort_end_entity": "Comfort until (time entity)",
+            "uncontrolled_radiator": "Radiator without thermostat head"
           },
           "data_description": {
             "temperature_sensor": "Preferably a sensor away from the radiator. If empty, the thermostat's own reading is used.",
@@ -183,7 +186,8 @@
             "ventilation_entity": "An entity that shows how hard the ventilation runs (fan, select with modes, number). Used to measure how ventilation affects cooling.",
             "schedule_entity": "Optional. Easier: make a weekly schedule in the Heating Optimizer tab → Control. Only pick a Home Assistant Schedule helper here if you already use one.",
             "comfort_start_entity": "Instead of a schedule: an entity holding a time, e.g. your bedtime from a sleep coach (input_datetime or a text like 01:00). The room is warm from this time.",
-            "comfort_end_entity": "For example your wake-up time. Times may cross midnight."
+            "comfort_end_entity": "For example your wake-up time. Times may cross midnight.",
+            "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room."
           }
         }
       },

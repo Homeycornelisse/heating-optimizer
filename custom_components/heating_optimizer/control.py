@@ -18,6 +18,7 @@ setpoint pauses that room until the next schedule change.
 from __future__ import annotations
 
 import logging
+import math
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -42,6 +43,9 @@ from .const import (
     DEFAULT_PREHEAT_MIN,
     DEFAULT_PRESENCE_DELAY,
     EVENT_CONTROL_ACTION,
+    NO_EFFECT_AFTER,
+    NO_EFFECT_MIN_DEMAND,
+    NO_EFFECT_PAUSE,
     ROOM_SENSOR_STALE,
     STARTUP_HOLD,
     WINDOW_ALERT_AFTER,
@@ -76,6 +80,10 @@ class RoomControl:
     presence_delay_min: float = DEFAULT_PRESENCE_DELAY
     absence_delay_min: float = DEFAULT_ABSENCE_DELAY
     occupied: bool | None = None  # last answer of occupied(), for the panel
+    # radiator gives no heat: full heat request without the room warming
+    full_since: datetime | None = None
+    full_start_temp: float | None = None
+    no_effect_until: datetime | None = None
     first_seen: datetime | None = None  # start of the current stay
     last_seen: datetime | None = None  # last moment the sensor was "on"
 
@@ -481,7 +489,7 @@ class ControlManager:
                 room.decision = Decision(None, "not_configured")
                 continue
             inp = self.build_input(room_id, rc, self._profile(room_id))
-            decision = decide(inp)
+            decision = self._no_effect_guard(room_id, rc, room, inp, decide(inp), now)
             previous = room.decision.reason if room.decision else None
             room.decision = decision
             self._check_window_alert(room_id, rc, inp)
@@ -499,7 +507,7 @@ class ControlManager:
                 continue
             # Window opened/closed or everybody left/came home: act at once.
             urgent = room_id == urgent_room or bool(
-                {"window_open", "away", "presence", "absent", "summer"} & {decision.reason, previous}
+                {"window_open", "away", "presence", "absent", "summer", "no_effect"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)
         self._notify()
@@ -590,7 +598,9 @@ class ControlManager:
         }
         self.state.log.appendleft(entry)
         self.hass.bus.async_fire(EVENT_CONTROL_ACTION, entry)
-        alert = action == "error" or (action == "skipped" and reason == "daily_limit")
+        alert = action == "error" or (action == "skipped" and reason == "daily_limit") or (
+            action == "protect" and reason == "no_effect"
+        )
         if alert and self.notifier is not None:
             self.hass.async_create_task(
                 self.notifier.async_alert("control", f"control:{reason}", {"room": rc.name, "reason": reason}),
@@ -599,7 +609,61 @@ class ControlManager:
         _LOGGER.info("%s %s %s (%s)", rc.name, action, setpoint, reason)
 
     @callback
+    def _heat_request_full(self, rc: RoomConfig) -> bool:
+        """Is the thermostat asking (nearly) full heat right now?"""
+        st = self.hass.states.get(rc.heat_demand) if rc.heat_demand else None
+        if st is not None and st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            value = _float(st.state)
+            if value is not None:
+                return value >= NO_EFFECT_MIN_DEMAND
+            return st.state == "on"
+        climate = self.hass.states.get(rc.climate) if rc.climate else None
+        return climate is not None and climate.attributes.get("hvac_action") == "heating"
+
+    def _no_effect_guard(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput, d: Decision, now: datetime
+    ) -> Decision:
+        """Stop asking heat for a room whose radiator gives none.
+
+        Three hours of (nearly) full heat request while the room stays at
+        least 0.5 °C below the target and warms less than 0.3 °C: no hot water
+        reaches the radiator. The boiler then runs for nothing (and warms
+        rooms with an open radiator). For six hours the thermostat gets a
+        target just below the room temperature, then the control tries again.
+        Open window, away and summer go first; "resume" ends it at once.
+        """
+        t = inp.current_temperature
+        if room.no_effect_until is not None:
+            if now >= room.no_effect_until:
+                room.no_effect_until = room.full_since = None
+            elif d.setpoint is not None and t is not None and d.reason not in ("window_open", "away", "summer"):
+                target = max(inp.thermostat_min, math.floor((t - 1.0) / inp.step) * inp.step)
+                return Decision(
+                    round(target, 2), "no_effect", floor=d.floor, command=round(target, 2),
+                    compensation="off", details={"until": room.no_effect_until.isoformat()},
+                )
+            return d
+        wants_heat = d.setpoint is not None and t is not None and d.setpoint - t >= 0.5
+        if not wants_heat or not self._heat_request_full(rc):
+            room.full_since = room.full_start_temp = None
+            return d
+        if room.full_since is None:
+            room.full_since, room.full_start_temp = now, t
+            return d
+        if t - (room.full_start_temp or t) >= 0.3:
+            room.full_since, room.full_start_temp = now, t  # it does warm up: start counting again
+            return d
+        if now - room.full_since >= NO_EFFECT_AFTER:
+            room.no_effect_until = now + NO_EFFECT_PAUSE
+            self._log(room_id, rc, "protect", None, "no_effect", {
+                "hours": round((now - room.full_since).total_seconds() / 3600, 1),
+                "start_temp": room.full_start_temp, "temp": t, "until": room.no_effect_until.isoformat(),
+            })
+            return self._no_effect_guard(room_id, rc, room, inp, d, now)
+        return d
+
     def resume(self, room_id: str) -> None:
         room = self.state.room(room_id)
         room.paused_until = room.pause_reason = None
+        room.no_effect_until = room.full_since = None
         self.hass.async_create_task(self.async_evaluate(), eager_start=True)

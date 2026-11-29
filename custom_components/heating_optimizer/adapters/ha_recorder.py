@@ -439,4 +439,5 @@ def _room_data(
         power=power,
         ventilation=ventilation,
         ventilation_type=rc.ventilation_type,
+        uncontrolled_radiator=rc.uncontrolled_radiator,
     )

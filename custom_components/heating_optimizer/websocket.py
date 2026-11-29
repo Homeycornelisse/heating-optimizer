@@ -77,6 +77,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "decision": room.decision.as_dict() if room.decision else None,
             "paused_until": room.paused_until.isoformat() if room.paused_until else None,
             "pause_reason": room.pause_reason,
+            "no_effect_until": room.no_effect_until.isoformat() if room.no_effect_until else None,
             "entities": {
                 "enabled": eid(f"{room_id}_control_enabled"),
                 "comfort": eid(f"{room_id}_comfort_temperature"),

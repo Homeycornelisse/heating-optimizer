@@ -13,6 +13,20 @@ from .heating_core.models.results import Recommendation
 
 TEXTS: dict[str, dict[str, dict[str, str]]] = {
     "nl": {
+        "heating_no_effect": {
+            "title": "Radiator geeft geen warmte",
+            "problem": "De thermostaat vroeg {hours} uur lang warmte, maar de kamer bleef op {start_temp}-{max_temp} °C terwijl {setpoint} °C was gevraagd.",
+            "cause": "Er komt geen warm water in de radiator: een vastzittende ventielpen onder de thermostaatkop, lucht in de radiator, of een dichtgedraaid handwiel of voetventiel. Ondertussen draait de ketel voor niets en warmen ruimtes met een radiator zonder thermostaatkop mee.",
+            "suggestion": "Voel of de radiator warm wordt als er warmte wordt gevraagd. Zo niet: haal de thermostaatkop eraf en kijk of de pen eronder vrij in en uit beweegt, ontlucht de radiator en controleer of het handwiel open staat.",
+            "comfort": "Positief: de kamer wordt warm, en andere ruimtes worden niet meer te warm.",
+        },
+        "uncontrolled_overheating": {
+            "title": "Warm door de radiator zonder thermostaatkop",
+            "problem": "{hours} uur per dag was het hier meer dan 1 °C warmer dan ingesteld, terwijl deze ruimte zelf geen warmte vroeg maar een andere ruimte wel.",
+            "cause": "De radiator zonder thermostaatkop krijgt warm water zodra de ketel voor welke ruimte dan ook brandt. Hij is er vaak zodat de cv kan rondpompen.",
+            "suggestion": "Draai die radiator half dicht met het voetventiel, zodat er nog wel water doorheen kan. Beter: laat een installateur een automatisch overstortventiel (bypass) bij de ketel plaatsen; dan kan op die radiator ook een thermostaatkop.",
+            "comfort": "Positief: deze ruimte wordt niet meer te warm.",
+        },
         "sensor_near_heat_source": {
             "title": "Temperatuurmeting springt omhoog zodra de verwarming start",
             "problem": "{count}× steeg de gemeten temperatuur sneller dan fysiek mogelijk is voor een kamer, direct na de start van de verwarming.",
@@ -80,6 +94,20 @@ TEXTS: dict[str, dict[str, dict[str, str]]] = {
         },
     },
     "en": {
+        "heating_no_effect": {
+            "title": "Radiator gives no heat",
+            "problem": "The thermostat asked for heat for {hours} hours, but the room stayed at {start_temp}-{max_temp} °C while {setpoint} °C was asked.",
+            "cause": "No hot water reaches the radiator: a stuck valve pin under the thermostat head, air in the radiator, or a closed hand or lockshield valve. Meanwhile the boiler runs for nothing and warms rooms with a radiator without thermostat head.",
+            "suggestion": "Feel whether the radiator gets warm while heat is asked. If not: take the thermostat head off and check that the pin underneath moves freely, bleed the radiator, and check that the hand valve is open.",
+            "comfort": "Positive: the room becomes warm, and other rooms no longer overheat.",
+        },
+        "uncontrolled_overheating": {
+            "title": "Warm because of the radiator without thermostat head",
+            "problem": "For {hours} hours a day this room was more than 1 °C warmer than set, while it asked for no heat itself but another room did.",
+            "cause": "The radiator without thermostat head gets hot water whenever the boiler runs for any room. It is often there so the heating water can circulate.",
+            "suggestion": "Close that radiator half with its lockshield valve, so water can still flow. Better: have an installer fit an automatic bypass valve at the boiler; then this radiator can get a thermostat head too.",
+            "comfort": "Positive: this room no longer overheats.",
+        },
         "sensor_near_heat_source": {
             "title": "Temperature reading jumps when heating starts",
             "problem": "{count}× the measured temperature rose faster than physically plausible for a room right after heating started.",

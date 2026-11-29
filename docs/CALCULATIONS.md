@@ -339,7 +339,21 @@ mee, net als punten die de gebruiker heeft verborgen. 80 of hoger is
 Het referentiegetal "gemiddeld Nederlands huishouden rond 1.100 m³ per jaar,
 inclusief warm water en koken" is alleen een indicatie op het scherm.
 
-## 11. Adviezen (`recommendations/rules.py`)
+## 11. Radiator zonder effect en radiator zonder thermostaatkop
+
+**Radiator geeft geen warmte.** Een werkende radiator warmt een kamer die
+duidelijk onder het doel zit binnen ongeveer een uur. Een periode met
+warmtevraag van ≥ 3 uur, waarin de kamer steeds ≥ 0,5 °C onder het doel
+blijft en < 0,3 °C stijgt, betekent dat er geen warm water aankomt. Live:
+bij ≥ 90 % warmtevraag (of "verwarmen" zonder percentage) gedurende 3 uur
+zonder 0,3 °C stijging krijgt de thermostaat 6 uur een doel net onder de
+kamertemperatuur.
+
+**Radiator zonder thermostaatkop.** Telt per uur waarin een andere ruimte
+warmte vroeg en deze niet: is deze ruimte > 1 °C boven het eigen doel, dan
+is dat een uur "meegewarmd". Advies vanaf gemiddeld 1 uur per dag.
+
+## 12. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |
 |---|---|---|

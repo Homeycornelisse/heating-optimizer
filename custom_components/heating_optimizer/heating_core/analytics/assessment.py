@@ -36,6 +36,8 @@ REFERENCE_HOUSEHOLD_GAS = 1100.0
 #: finding is about data or information, not about how the house is heated.
 WEIGHTS: dict[str, int] = {
     "heating_window_open": 15,
+    "heating_no_effect": 12,
+    "uncontrolled_overheating": 6,
     "overshoot": 8,
     "mould_risk_setback": 8,
     "setpoint_not_reached": 4,
@@ -48,6 +50,8 @@ WEIGHTS: dict[str, int] = {
 #: What kind of finding a code is (for grouping on screen).
 KINDS: dict[str, str] = {
     "heating_window_open": "energy",
+    "heating_no_effect": "energy",
+    "uncontrolled_overheating": "energy",
     "overshoot": "energy",
     "mould_risk_setback": "health",
     "setpoint_not_reached": "comfort",

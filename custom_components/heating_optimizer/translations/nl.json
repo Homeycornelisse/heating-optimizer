@@ -143,7 +143,8 @@
             "ventilation_entity": "Ventilatiestand (optioneel)",
             "schedule_entity": "Comfortschema",
             "comfort_start_entity": "Comfort vanaf (tijd-entiteit)",
-            "comfort_end_entity": "Comfort tot (tijd-entiteit)"
+            "comfort_end_entity": "Comfort tot (tijd-entiteit)",
+            "uncontrolled_radiator": "Radiator zonder thermostaatkop"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
@@ -152,7 +153,8 @@
             "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling.",
             "schedule_entity": "Optioneel. Makkelijker is een eigen weekschema in de tab Heating Optimizer → Regeling. Kies hier alleen een bestaande Schema-helper van Home Assistant als je die al gebruikt.",
             "comfort_start_entity": "In plaats van een schema: een entiteit met een tijd, bijvoorbeeld je bedtijd uit een slaapcoach (input_datetime of tekst zoals 01:00). Vanaf dit moment is de ruimte warm.",
-            "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan."
+            "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan.",
+            "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt."
           }
         },
         "reconfigure": {
@@ -174,7 +176,8 @@
             "ventilation_entity": "Ventilatiestand (optioneel)",
             "schedule_entity": "Comfortschema",
             "comfort_start_entity": "Comfort vanaf (tijd-entiteit)",
-            "comfort_end_entity": "Comfort tot (tijd-entiteit)"
+            "comfort_end_entity": "Comfort tot (tijd-entiteit)",
+            "uncontrolled_radiator": "Radiator zonder thermostaatkop"
           },
           "data_description": {
             "temperature_sensor": "Bij voorkeur een sensor op afstand van de radiator. Leeg laten gebruikt de meting van de thermostaat zelf.",
@@ -183,7 +186,8 @@
             "ventilation_entity": "Een entiteit die laat zien hoe hard de ventilatie draait (ventilator, keuzelijst met standen, getal). Hiermee wordt gemeten wat ventilatie doet met de afkoeling.",
             "schedule_entity": "Optioneel. Makkelijker is een eigen weekschema in de tab Heating Optimizer → Regeling. Kies hier alleen een bestaande Schema-helper van Home Assistant als je die al gebruikt.",
             "comfort_start_entity": "In plaats van een schema: een entiteit met een tijd, bijvoorbeeld je bedtijd uit een slaapcoach (input_datetime of tekst zoals 01:00). Vanaf dit moment is de ruimte warm.",
-            "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan."
+            "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan.",
+            "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt."
           }
         }
       },

@@ -18,7 +18,7 @@ from .pricing.energy import (
     heat_cost_per_kwh,
     split_gas_heating,
 )
-from .recommendations.rules import ComfortLimits, room_recommendations
+from .recommendations.rules import ComfortLimits, room_recommendations, uncontrolled_overheating
 from .thermal.profile import RoomData, RoomThermalProfile, analyze_room
 from .validation.quality import counter_deltas
 
@@ -179,6 +179,10 @@ def analyze_home(data: HomeData) -> HomeResult:
     recs: list[Recommendation] = []
     for p in profiles:
         recs.extend(room_recommendations(p, data.comfort))
+    for room in data.rooms:
+        rec = uncontrolled_overheating(room, data.heating_hours)
+        if rec is not None:
+            recs.append(rec)
 
     day_start = local_day_start(data.now, data.tz)
     month_start = local_month_start(data.now, data.tz)
