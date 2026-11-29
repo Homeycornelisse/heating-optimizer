@@ -43,6 +43,7 @@ from .const import (
     DEFAULT_PRESENCE_DELAY,
     EVENT_CONTROL_ACTION,
     ROOM_SENSOR_STALE,
+    STARTUP_HOLD,
     WINDOW_ALERT_AFTER,
 )
 from .heating_core.analytics.assessment import season_from_outdoor
@@ -149,6 +150,7 @@ class ControlManager:
         self.store = store
         self.notifier = notifier
         self._away_since: datetime | None = None
+        self._started_at = dt_util.utcnow()
         self._window_since: dict[str, datetime] = {}
         self._contexts: deque[str] = deque(maxlen=100)
         self._listeners: list = []
@@ -411,7 +413,13 @@ class ControlManager:
             comfort=room.comfort,
             eco=room.eco,
             max_temperature=self.state.max_temperature,
-            safe_floor=safe.value if safe is not None and safe.is_known and safe.value <= 21.0 else None,
+            # Only a reasonably certain estimate may lift the eco temperature.
+            safe_floor=safe.value
+            if safe is not None
+            and safe.is_known
+            and safe.value <= 21.0
+            and safe.confidence.value in ("medium", "high")
+            else None,
             window_open=window_open,
             away=self.away,
             occupied=occupied,
@@ -439,6 +447,16 @@ class ControlManager:
         if data is None:
             return None
         return next((p for p in data.rooms if p.room_id == room_id), None)
+
+    @property
+    def analysis_ready(self) -> bool:
+        """True once the first analysis is in, or 15 minutes after the start.
+
+        The time limit makes sure a failing analysis never blocks control.
+        """
+        if self.entry.runtime_data.coordinator.data is not None:
+            return True
+        return dt_util.utcnow() - self._started_at >= STARTUP_HOLD
 
     @property
     def season(self) -> str:
@@ -470,6 +488,12 @@ class ControlManager:
             if room.paused_until and now >= room.paused_until:
                 room.paused_until = room.pause_reason = None
             if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
+                continue
+            if not self.analysis_ready and decision.reason not in ("window_open", "away", "summer"):
+                # Just started: without the first analysis the learned values
+                # (coasting, preheating, frozen sensors) are unknown, and room
+                # sensors may still be unavailable. Acting now would undo a
+                # good setting (e.g. raise a coasting room back to comfort).
                 continue
             if room.paused_until:
                 continue

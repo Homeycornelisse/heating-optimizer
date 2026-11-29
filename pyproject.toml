@@ -10,6 +10,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+markers = ["startup_hold: run without skipping the startup hold of the control"]
 
 [tool.ruff]
 line-length = 110

@@ -142,6 +142,7 @@ COMPENSATION_DEADBAND: Final = 1.0
 ROOM_SENSOR_STALE: Final = timedelta(hours=6)
 DEFAULT_PRESENCE_DELAY: Final = 5  # minutes of presence before heating starts
 DEFAULT_ABSENCE_DELAY: Final = 30  # minutes without presence before heating stops
+STARTUP_HOLD: Final = timedelta(minutes=15)  # no commands before the first analysis (max)
 CONTROL_TICK: Final = timedelta(minutes=1)
 EVENT_CONTROL_ACTION: Final = "heating_optimizer_control_action"
 

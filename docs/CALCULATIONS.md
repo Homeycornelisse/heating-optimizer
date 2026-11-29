@@ -258,7 +258,8 @@ middernacht, zodat er geen onnodige wissel ontstaat. Tijden zijn lokale
 tijd, dus een blok 01:00–09:00 eindigt ook op de dag van de zomertijd om
 09:00.
 
-    ondergrens = max(eco, laagste veilige temperatuur)   (die laatste alleen als ≤ 21 °C)
+    ondergrens = max(eco, laagste veilige temperatuur), maar nooit boven comfort
+                 (de veilige temperatuur alleen als ≤ 21 °C en betrouwbaarheid ≥ middel)
     comfort    = tussen ondergrens en maximum
 
 1. Thermostaat onbereikbaar of schema onbekend → niets doen.
