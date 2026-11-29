@@ -2,6 +2,14 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.13.1] - 2026-11-29
+
+### Opgelost
+- Zet een andere automatisering bij vertrek de thermostaten uit, dan zag de
+  regeling dat als "met de hand aangepast" en bleef de ruimte tot 4 uur
+  gepauzeerd, ook na thuiskomst. Een pauze die begint terwijl iedereen weg
+  is, stopt nu zodra er iemand thuis is.
+
 ## [0.13.0] - 2026-11-29
 
 ### Toegevoegd

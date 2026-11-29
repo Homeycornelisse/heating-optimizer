@@ -797,3 +797,31 @@ async def test_bypass_room_too_warm_is_reported(hass: HomeAssistant) -> None:
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=20.5))
     await control.async_evaluate()
     assert control.state.bypass_hot == []
+
+
+async def test_thermostat_switched_off_while_away_resumes_when_home(hass: HomeAssistant) -> None:
+    """A 'leaving home' automation turns the thermostat off; coming home must bring it back (SYNTHETIC)."""
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("person.me", "home")
+    control.away_persons = ["person.me"]
+    control.state.mode = "active"
+    await control.async_evaluate()
+    assert len(calls) == 1
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[0].context)
+    await hass.async_block_till_done()
+
+    # leaving: another automation switches the thermostat off at once
+    hass.states.async_set("person.me", "not_home")
+    off = {**climate_attrs(5.0), "hvac_action": "off"}
+    hass.states.async_set("climate.bedroom", "off", off, context=Context())
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert room.pause_reason == "manual_change" and room.pause_while_away
+
+    # home again: the pause ends and the room gets its temperature back
+    hass.states.async_set("person.me", "home")
+    room.last_command_at = None
+    await control.async_evaluate()
+    assert room.paused_until is None
+    assert calls[-1].data["temperature"] == 20.0
