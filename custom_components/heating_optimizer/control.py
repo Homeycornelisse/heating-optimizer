@@ -88,6 +88,9 @@ class RoomControl:
     last_command_at: datetime | None = None
     paused_until: datetime | None = None
     pause_reason: str | None = None
+    #: the pause started while nobody was home (e.g. an "away" automation
+    #: switched the thermostat off): it ends as soon as someone is home
+    pause_while_away: bool = False
     # presence (needs a presence sensor on the room)
     window_delay_min: float = DEFAULT_WINDOW_DELAY
     window_open_since: datetime | None = None  # a window/door is open (maybe not long enough yet)
@@ -259,6 +262,7 @@ class ControlManager:
         until = self._next_schedule_change(rc) or (dt_util.utcnow() + timedelta(hours=4))
         room.paused_until = until
         room.pause_reason = "manual_change"
+        room.pause_while_away = self._away_condition()
         self._log(room_id, rc, "paused", None, "manual_change", {"setpoint": new_sp, "until": until.isoformat()})
 
     # ------------------------------------------------------------- away mode
@@ -594,8 +598,14 @@ class ControlManager:
             room.decision = decision
             self._check_window_alert(room_id, rc, inp)
             self._check_airing(room_id, rc, room, inp)
-            if room.paused_until and now >= room.paused_until:
+            if room.paused_until and (
+                now >= room.paused_until or (room.pause_while_away and not self._away_condition())
+            ):
+                # Ended, or set while everybody was away and someone is home
+                # again: a thermostat switched off by a "leaving home"
+                # automation must not keep the room cold after coming home.
                 room.paused_until = room.pause_reason = None
+                room.pause_while_away = False
             if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
                 continue
             if not self.analysis_ready and decision.reason not in ("window_open", "away", "summer"):

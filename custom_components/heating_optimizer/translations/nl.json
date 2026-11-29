@@ -19,7 +19,12 @@
           "efficiency": "Ketel: fractie (0,9) of percentage (90). Warmtepomp: seizoens-COP (bijv. 3,5). Leeg laten voor een voorzichtige standaardwaarde.",
           "gas_meter": "Heeft langetermijnstatistieken nodig (state class total_increasing), bijvoorbeeld de gassensor van je P1-meter.",
           "gas_price_entity": "Overschrijft de vaste prijs als je deze instelt.",
-          "electricity_price_entity": "Overschrijft de vaste prijs als je deze instelt."
+          "electricity_price_entity": "Overschrijft de vaste prijs als je deze instelt.",
+          "heat_source": "Waarmee het huis wordt verwarmd. Nodig om gas of stroom om te rekenen naar warmte en kosten.",
+          "gas_price": "Prijs per m³ inclusief belasting. Leeg laten als je een prijs-entiteit gebruikt.",
+          "electricity_price": "Prijs per kWh inclusief belasting. Leeg laten als je een prijs-entiteit gebruikt.",
+          "outdoor_temperature": "Sensor of weer-entiteit met de buitentemperatuur. Nodig voor graaddagen, seizoen en warmteverlies.",
+          "electricity_meter": "Totaalteller van je stroom (kWh), bijvoorbeeld de P1-meter."
         }
       },
       "building": {
@@ -30,6 +35,12 @@
           "construction_year": "Bouwjaar",
           "insulation": "Isolatieniveau",
           "heating_system": "Afgiftesysteem"
+        },
+        "data_description": {
+          "house_type": "Soort woning; alleen voor schattingen zolang er weinig data is.",
+          "construction_year": "Bouwjaar; alleen voor schattingen.",
+          "insulation": "Hoe goed het huis geïsoleerd is; alleen voor schattingen.",
+          "heating_system": "Radiatoren, vloerverwarming of een mix. Vloerverwarming reageert trager, dus voorverwarmen begint eerder."
         }
       }
     },
@@ -56,7 +67,12 @@
           "efficiency": "Ketel: fractie (0,9) of percentage (90). Warmtepomp: seizoens-COP (bijv. 3,5). Leeg laten voor een voorzichtige standaardwaarde.",
           "gas_meter": "Heeft langetermijnstatistieken nodig (state class total_increasing), bijvoorbeeld de gassensor van je P1-meter.",
           "gas_price_entity": "Overschrijft de vaste prijs als je deze instelt.",
-          "electricity_price_entity": "Overschrijft de vaste prijs als je deze instelt."
+          "electricity_price_entity": "Overschrijft de vaste prijs als je deze instelt.",
+          "heat_source": "Waarmee het huis wordt verwarmd. Nodig om gas of stroom om te rekenen naar warmte en kosten.",
+          "gas_price": "Prijs per m³ inclusief belasting. Leeg laten als je een prijs-entiteit gebruikt.",
+          "electricity_price": "Prijs per kWh inclusief belasting. Leeg laten als je een prijs-entiteit gebruikt.",
+          "outdoor_temperature": "Sensor of weer-entiteit met de buitentemperatuur. Nodig voor graaddagen, seizoen en warmteverlies.",
+          "electricity_meter": "Totaalteller van je stroom (kWh), bijvoorbeeld de P1-meter."
         }
       },
       "building": {
@@ -66,6 +82,12 @@
           "construction_year": "Bouwjaar",
           "insulation": "Isolatieniveau",
           "heating_system": "Afgiftesysteem"
+        },
+        "data_description": {
+          "house_type": "Soort woning; alleen voor schattingen zolang er weinig data is.",
+          "construction_year": "Bouwjaar; alleen voor schattingen.",
+          "insulation": "Hoe goed het huis geïsoleerd is; alleen voor schattingen.",
+          "heating_system": "Radiatoren, vloerverwarming of een mix. Vloerverwarming reageert trager, dus voorverwarmen begint eerder."
         }
       },
       "analysis": {
@@ -82,7 +104,9 @@
           "min_comfort_temperature": "Adviezen gaan nooit onder deze temperatuur.",
           "season_degree_days": "Gebruikt voor de seizoensschatting. Ongeveer 2900 voor Nederland (basis 18 °C).",
           "known_heat_loss": "Bijvoorbeeld uit een energieadviesrapport. Wordt alleen gebruikt zolang er te weinig data is om het te meten; de gemeten waarde gaat altijd voor.",
-          "show_panel": "Een overzichtspagina met alle waarden, uitleg, adviezen en grafieken (alleen lezen)."
+          "show_panel": "Een overzichtspagina met alle waarden, uitleg, adviezen en grafieken (alleen lezen).",
+          "max_overshoot": "Hoeveel graden boven de ingestelde temperatuur een ruimte mag komen voordat het als te warm telt.",
+          "scan_interval_minutes": "Hoe vaak de analyse draait. De regeling zelf kijkt elke minuut."
         }
       },
       "presence": {
@@ -94,7 +118,9 @@
           "away_delay_minutes": "Wachttijd voordat het huis op afwezig gaat"
         },
         "data_description": {
-          "away_delay_minutes": "Voorkomt schakelen bij even naar de winkel."
+          "away_delay_minutes": "Voorkomt schakelen bij even naar de winkel.",
+          "away_persons": "Personen of trackers. Is niemand thuis (na de wachttijd), dan gaan de geregelde ruimtes naar eco.",
+          "away_switch": "Optioneel: een schakelaar of input_boolean die AAN staat als iedereen weg is. Kies geen 'thuismodus'-schakelaar: die staat juist aan als er iemand thuis is."
         }
       },
       "notify": {
@@ -104,6 +130,11 @@
           "notify_entities": "Meldingsentiteiten",
           "notify_service": "Of een meldingsactie (bijv. mobile_app_mijn_telefoon)",
           "notify_types": "Meld mij bij"
+        },
+        "data_description": {
+          "notify_entities": "Melding-entiteiten (bijvoorbeeld je telefoon) die berichten krijgen.",
+          "notify_service": "Oudere meldingsdienst, bijvoorbeeld notify.mobile_app_telefoon. Alleen nodig zonder melding-entiteiten.",
+          "notify_types": "Welke soorten meldingen je wilt krijgen."
         }
       }
     }
@@ -121,6 +152,10 @@
           "data": {
             "area_id": "Gebied",
             "name": "Naam (optioneel)"
+          },
+          "data_description": {
+            "area_id": "Het Home Assistant-gebied van deze ruimte; thermostaat en sensoren worden dan vanzelf voorgesteld.",
+            "name": "Optionele naam; leeg = de naam van het gebied."
           }
         },
         "entities": {
@@ -158,7 +193,17 @@
             "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan.",
             "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt.",
             "battery_entities": "Alleen verwarmingsapparatuur telt mee: batterijen van de thermostaat en van apparaten in dit gebied van dezelfde integratie (bijvoorbeeld radiatorkranen) worden automatisch gevonden. Voeg hier andere toe.",
-            "extra_temperature_sensors": "De regeling regelt op het gemiddelde van de thermostaat of thermostaten in het gebied van deze ruimte en alle temperatuursensoren. Onbetrouwbare sensoren worden weggelaten."
+            "extra_temperature_sensors": "De regeling regelt op het gemiddelde van de thermostaat of thermostaten in het gebied van deze ruimte en alle temperatuursensoren. Onbetrouwbare sensoren worden weggelaten.",
+            "climate_entity": "De thermostaat of radiatorkraan die geregeld wordt.",
+            "target_temperature_entity": "Alleen als de doeltemperatuur een losse entiteit is (niet die van de thermostaat zelf).",
+            "humidity_sensor": "Luchtvochtigheid in de ruimte, voor schimmelrisico en ventilatieadvies.",
+            "valve_position_entity": "Ventielstand in %, als de radiatorkraan die doorgeeft.",
+            "window_sensors": "Raam- of deursensoren. Staat er een langer open dan de wachttijd, dan gaat de verwarming omlaag.",
+            "presence_sensor": "Beweging- of aanwezigheidssensor, voor verwarmen op aanwezigheid (per ruimte, optioneel).",
+            "energy_sensor": "Energiemeter van elektrische verwarming in deze ruimte (kWh).",
+            "flow_temperature_sensor": "Aanvoertemperatuur van het cv-water, als je die meet.",
+            "return_temperature_sensor": "Retourtemperatuur van het cv-water, als je die meet.",
+            "ventilation_type": "Hoe de ruimte geventileerd wordt; voor het ventilatieadvies."
           }
         },
         "reconfigure": {
@@ -195,7 +240,17 @@
             "comfort_end_entity": "Bijvoorbeeld je opstaantijd. Tijden mogen over middernacht gaan.",
             "uncontrolled_radiator": "Zet aan als hier ook een radiator zonder thermostaatkop hangt, bijvoorbeeld zodat de cv kan rondpompen. Deze ruimte warmt dan mee zodra de ketel voor welke ruimte dan ook brandt.",
             "battery_entities": "Alleen verwarmingsapparatuur telt mee: batterijen van de thermostaat en van apparaten in dit gebied van dezelfde integratie (bijvoorbeeld radiatorkranen) worden automatisch gevonden. Voeg hier andere toe.",
-            "extra_temperature_sensors": "De regeling regelt op het gemiddelde van de thermostaat of thermostaten in het gebied van deze ruimte en alle temperatuursensoren. Onbetrouwbare sensoren worden weggelaten."
+            "extra_temperature_sensors": "De regeling regelt op het gemiddelde van de thermostaat of thermostaten in het gebied van deze ruimte en alle temperatuursensoren. Onbetrouwbare sensoren worden weggelaten.",
+            "climate_entity": "De thermostaat of radiatorkraan die geregeld wordt.",
+            "target_temperature_entity": "Alleen als de doeltemperatuur een losse entiteit is (niet die van de thermostaat zelf).",
+            "humidity_sensor": "Luchtvochtigheid in de ruimte, voor schimmelrisico en ventilatieadvies.",
+            "valve_position_entity": "Ventielstand in %, als de radiatorkraan die doorgeeft.",
+            "window_sensors": "Raam- of deursensoren. Staat er een langer open dan de wachttijd, dan gaat de verwarming omlaag.",
+            "presence_sensor": "Beweging- of aanwezigheidssensor, voor verwarmen op aanwezigheid (per ruimte, optioneel).",
+            "energy_sensor": "Energiemeter van elektrische verwarming in deze ruimte (kWh).",
+            "flow_temperature_sensor": "Aanvoertemperatuur van het cv-water, als je die meet.",
+            "return_temperature_sensor": "Retourtemperatuur van het cv-water, als je die meet.",
+            "ventilation_type": "Hoe de ruimte geventileerd wordt; voor het ventilatieadvies."
           }
         }
       },
@@ -496,6 +551,9 @@
     },
     "no_analysis_yet": {
       "message": "De eerste analyse is nog niet klaar. Probeer het over een paar minuten opnieuw."
+    },
+    "export_failed": {
+      "message": "Kon het rapport niet opslaan in {folder}: {error}"
     }
   }
 }

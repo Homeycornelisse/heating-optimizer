@@ -111,3 +111,80 @@ async def test_options_flow(hass: HomeAssistant) -> None:
     assert entry.options["notify_service"] == "mobile_app_phone"
     assert entry.options[CONF_HEAT_SOURCE] == "heat_pump"
     assert entry.options["min_comfort_temperature"] == 19
+
+
+async def test_energy_dashboard_suggestions(hass: HomeAssistant) -> None:
+    """Gas and grid settings are read from the Energy dashboard (SYNTHETIC)."""
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from custom_components.heating_optimizer.config_flow import energy_dashboard_suggestions
+
+    assert await energy_dashboard_suggestions(hass) == {}  # energy not loaded
+    hass.config.components.add("energy")
+    prefs = {
+        "energy_sources": [
+            {"type": "gas", "stat_energy_from": "sensor.gas", "number_energy_price": 1.3,
+             "entity_energy_price": "sensor.gas_price"},
+            {"type": "grid", "flow_from": [{"stat_energy_from": "sensor.grid", "number_energy_price": 0.3}],
+             "entity_energy_price": "sensor.grid_price"},
+            {"type": "solar"},
+        ]
+    }
+    manager = MagicMock(data=prefs)
+    with patch("homeassistant.components.energy.data.async_get_manager", AsyncMock(return_value=manager)):
+        out = await energy_dashboard_suggestions(hass)
+    assert out == {
+        "gas_meter": "sensor.gas", "gas_price": 1.3, "gas_price_entity": "sensor.gas_price",
+        "electricity_meter": "sensor.grid", "electricity_price": 0.3, "electricity_price_entity": "sensor.grid_price",
+    }
+    with patch("homeassistant.components.energy.data.async_get_manager", AsyncMock(return_value=MagicMock(data=None))):
+        assert await energy_dashboard_suggestions(hass) == {}
+    with patch("homeassistant.components.energy.data.async_get_manager", AsyncMock(side_effect=RuntimeError)):
+        assert await energy_dashboard_suggestions(hass) == {}
+
+
+async def test_room_suggestions_all_kinds(hass: HomeAssistant) -> None:
+    """Humidity, power, windows and presence are recognised; disabled entities skipped (SYNTHETIC)."""
+    from custom_components.heating_optimizer.config_flow import suggest_room_entities
+
+    area = ar.async_get(hass).async_create("Kantoor")
+    ent_reg = er.async_get(hass)
+
+    def add(domain, uid, dc, **kw):
+        e = ent_reg.async_get_or_create(domain, "test", uid, original_device_class=dc, **kw)
+        ent_reg.async_update_entity(e.entity_id, area_id=area.id)
+        return e.entity_id
+
+    t = add("sensor", "t", "temperature")
+    h = add("sensor", "h", "humidity")
+    p = add("sensor", "p", "power")
+    w = add("binary_sensor", "w", "window")
+    d = add("binary_sensor", "d", "door")
+    m = add("binary_sensor", "m", "motion")
+    off = add("sensor", "x", "temperature", disabled_by=er.RegistryEntryDisabler.USER)
+    out = suggest_room_entities(hass, area.id)
+    assert out["temperature_sensor"] == t and out["humidity_sensor"] == h and out["power_sensor"] == p
+    assert out["window_sensors"] == [w, d] and out["presence_sensor"] == m
+    assert off not in out.values()
+
+
+async def test_room_reconfigure(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HEAT_SOURCE: "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(data={CONF_AREA: "kantoor", CONF_CLIMATE: "climate.k"}, subentry_type=SUBENTRY_ROOM,
+                               title="Kantoor", unique_id="kantoor")
+        ],
+    )
+    entry.add_to_hass(hass)
+    sub_id = next(iter(entry.subentries))
+    result = await entry.start_subentry_reconfigure_flow(hass, sub_id)
+    assert result["step_id"] == "reconfigure"
+    bad = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
+    assert bad["errors"] == {"base": "need_temperature"}
+    done = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_TEMPERATURE: "sensor.kantoor"}
+    )
+    assert done["type"] is FlowResultType.ABORT and done["reason"] == "reconfigure_successful"
+    assert entry.subentries[sub_id].data == {CONF_AREA: "kantoor", CONF_TEMPERATURE: "sensor.kantoor"}

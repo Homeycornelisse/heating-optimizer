@@ -85,6 +85,104 @@ Goed om te weten:
   de standaard voorverwarmtijd. Een losse kamersensor (niet op de radiator)
   maakt het voorverwarmen veel nauwkeuriger.
 
+## Alle instellingen
+
+Alles is achteraf te wijzigen: de woning- en analyse-instellingen via het
+tandwiel bij de integratie, ruimtes via **Instellingen → Ruimtes** in het
+paneel, en de regeling via **Regeling → tandwiel** in het paneel (of de
+bijbehorende entiteiten).
+
+### Installatie (stap 1, en Opties)
+
+| Instelling | Standaard | Wat het doet |
+|---|---|---|
+| Warmtebron | gasketel | Bepaalt hoe gas of stroom wordt omgerekend naar warmte en kosten. |
+| Rendement of (S)COP | 0,90 (HR-ketel) | Alleen invullen als je het weet; als percentage mag ook (92). |
+| Gasprijs / stroomprijs | uit Energie-dashboard | Vaste prijs inclusief belasting. |
+| Entiteit gasprijs / stroomprijs | leeg | Voor een dynamisch tarief; gaat vóór de vaste prijs. |
+| Buitentemperatuursensor | leeg | Nodig voor graaddagen, seizoen en warmteverlies. |
+| Gasmeter / elektriciteitsmeter | uit Energie-dashboard | Totaalstand met langetermijnstatistiek. |
+
+### Woning (optioneel)
+
+Woningtype, bouwjaar, isolatie en afgiftesysteem. Alleen gebruikt voor
+schattingen zolang er weinig meetdata is. Bij vloerverwarming begint
+voorverwarmen eerder.
+
+### Analyse en comfortgrenzen
+
+| Instelling | Standaard | Wat het doet |
+|---|---|---|
+| Minimale comforttemperatuur | 18 °C | Onder deze temperatuur in comforttijd telt een ruimte als te koud. |
+| Acceptabele doorschieting | 1 °C | Zoveel boven de ingestelde temperatuur telt nog niet als te warm. |
+| Analyse-interval | 30 min (min. 5) | Hoe vaak de analyse draait. De regeling kijkt elke minuut. |
+| Graaddagen per stookseizoen | 2900 | Voor de schatting van het jaarverbruik. |
+| Bekend warmteverlies | leeg | W/K uit een energielabel of berekening; anders wordt het gemeten. |
+| Toon in de zijbalk | aan | Het paneel "Heating Optimizer". |
+
+### Afwezigheidsstand
+
+| Instelling | Standaard | Wat het doet |
+|---|---|---|
+| Personen | leeg | Is niemand van hen thuis, dan gaat het huis na de wachttijd op afwezig: geregelde ruimtes naar eco. |
+| Afwezig-schakelaar | leeg | Een schakelaar die **aan** staat als iedereen weg is. Geen "thuismodus"-schakelaar kiezen: die werkt precies andersom. |
+| Wachttijd | 15 min | Voorkomt dat een gps-sprong of een rondje om het huis de verwarming omlaag zet. |
+
+### Meldingen
+
+Meldingsentiteiten (bijvoorbeeld je telefoon) of een oudere meldingsactie,
+en welke soorten: sensor vastgelopen, schimmelrisico, raam of deur open,
+regeling, weekoverzicht, gelucht. De soorten zijn ook in het paneel te
+kiezen.
+
+### Per ruimte (entiteiten)
+
+| Instelling | Wat het doet |
+|---|---|
+| Thermostaat | Wordt geregeld. Thermostaat of temperatuursensor is verplicht. |
+| Temperatuursensor en extra sensoren | Losse kamersensoren; de regeling neemt het gemiddelde van alle betrouwbare metingen. |
+| Weekschema / comfort vanaf–tot | Wanneer het warm moet zijn: een eigen weekschema (in het paneel), een `schedule`, of twee tijd-entiteiten. |
+| Warmtevraag, ventielstand | Laat zien of en hoe hard de radiator vraagt. |
+| Raam- en deursensoren | Na de raamwachttijd gaat de verwarming omlaag. |
+| Aanwezigheidssensor | Voor verwarmen op aanwezigheid. |
+| Luchtvochtigheid, ventilatie | Voor schimmel- en ventilatieadvies. |
+| Vermogen, energie, aanvoer/retour | Voor elektrische verwarming of extra ketelinzicht. |
+| Batterijen | Extra batterij-entiteiten om te bewaken (die van de thermostaat worden vanzelf gevonden). |
+| Radiator zonder thermostaatkop | Aanzetten als er in deze ruimte een radiator zonder kop hangt; dan meet hij hoeveel die meestookt en warmen andere ruimtes rustiger op als deze te warm is. |
+
+### Per ruimte (regeling)
+
+| Instelling | Standaard | Wat het doet |
+|---|---|---|
+| Regeling aan | aan | Deze ruimte laten regelen. |
+| Comfort / eco | 20 / 16 °C | Temperatuur in en buiten comforttijd. |
+| Toegestane daling | 0,5 °C | Hoeveel de ruimte aan het eind van comforttijd mag zakken als hij eerder stopt (uitlopen). |
+| Maximaal omlaag | 0 (geen grens) | Hoeveel graden onder comfort de ruimte buiten comforttijd mag zakken. |
+| Compenseren met kamersensor | aan | Regelt op het gemiddelde in plaats van alleen op de thermostaat. |
+| Raamwachttijd | 2 min | Zo lang moet een raam of deur open zijn voordat de verwarming omlaag gaat. |
+| Verwarmen bij aanwezigheid, eco bij afwezigheid | uit | Aanwezigheid per ruimte. |
+| Wachttijd aanwezig / afwezig | 5 / 30 min | Hoe lang iemand er moet zijn (of weg moet zijn) voordat het telt. |
+
+### Regeling (hele huis)
+
+| Instelling | Standaard | Wat het doet |
+|---|---|---|
+| Modus | uit | Uit, Schaduw (alleen laten zien wat hij zou doen) of Actief. |
+| Seizoen | automatisch | Automatisch op buitentemperatuur, of vast op stookseizoen of zomer. |
+| Maximumtemperatuur | 22 °C | Hoger zet hij nooit een thermostaat. |
+| Minimale tijd tussen wijzigingen | 15 min | Voorkomt heen-en-weer schakelen. |
+| Maximaal aantal wijzigingen per dag | 40 | Beschermt batterijen van radiatorkranen. |
+| Maximale compensatie | 3 °C | Hoeveel de thermostaat hoger of lager gezet mag worden dan het doel, om een afwijkende thermostaatmeting te compenseren. |
+| Standaard voorverwarmtijd | 60 min | Tot hij de opwarmsnelheid van een ruimte heeft geleerd. |
+
+### Ketel en warm water (paneel → Instellingen → Ketel)
+
+Merk, model, bouwjaar, onderhoudsdatum en foto (`/local/...`); stroommeting
+van de ketel met de grenzen "draait" en "brander"; aanvoer-, retour- en
+watermeter; de warmwater-entiteit met een "uit"-venster, uit bij
+afwezigheid, slim warm water (leert wanneer je het gebruikt) en ruimtes die
+warm water nodig hebben als ze op comfort gaan.
+
 ## Afwezigheid en meldingen
 
 Opties (tandwiel bij de integratie) bevatten twee extra stappen:

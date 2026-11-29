@@ -19,7 +19,12 @@
           "efficiency": "Boiler: fraction (0.9) or percentage (90). Heat pump: seasonal COP (e.g. 3.5). Leave empty for a conservative default.",
           "gas_meter": "Needs long-term statistics (state class total_increasing), e.g. your P1 meter's gas sensor.",
           "gas_price_entity": "If set, it overrides the fixed price.",
-          "electricity_price_entity": "If set, it overrides the fixed price."
+          "electricity_price_entity": "If set, it overrides the fixed price.",
+          "heat_source": "What heats the house. Used to turn gas or electricity into heat and cost.",
+          "gas_price": "Price per m³ including tax. Leave empty to use a price entity.",
+          "electricity_price": "Price per kWh including tax. Leave empty to use a price entity.",
+          "outdoor_temperature": "A sensor or weather entity for the outdoor temperature. Needed for degree days, season and heat loss.",
+          "electricity_meter": "Cumulative electricity meter (kWh), e.g. the P1 meter."
         }
       },
       "building": {
@@ -30,6 +35,12 @@
           "construction_year": "Construction year",
           "insulation": "Insulation level",
           "heating_system": "Heat emission system"
+        },
+        "data_description": {
+          "house_type": "Rough type of house; only used for estimates when there is little data.",
+          "construction_year": "Year the house was built; only used for estimates.",
+          "insulation": "How well the house is insulated; only used for estimates.",
+          "heating_system": "Radiators, floor heating or a mix. Floor heating reacts slower, so preheating starts earlier."
         }
       }
     },
@@ -56,7 +67,12 @@
           "efficiency": "Boiler: fraction (0.9) or percentage (90). Heat pump: seasonal COP (e.g. 3.5). Leave empty for a conservative default.",
           "gas_meter": "Needs long-term statistics (state class total_increasing), e.g. your P1 meter's gas sensor.",
           "gas_price_entity": "If set, it overrides the fixed price.",
-          "electricity_price_entity": "If set, it overrides the fixed price."
+          "electricity_price_entity": "If set, it overrides the fixed price.",
+          "heat_source": "What heats the house. Used to turn gas or electricity into heat and cost.",
+          "gas_price": "Price per m³ including tax. Leave empty to use a price entity.",
+          "electricity_price": "Price per kWh including tax. Leave empty to use a price entity.",
+          "outdoor_temperature": "A sensor or weather entity for the outdoor temperature. Needed for degree days, season and heat loss.",
+          "electricity_meter": "Cumulative electricity meter (kWh), e.g. the P1 meter."
         }
       },
       "building": {
@@ -66,6 +82,12 @@
           "construction_year": "Construction year",
           "insulation": "Insulation level",
           "heating_system": "Heat emission system"
+        },
+        "data_description": {
+          "house_type": "Rough type of house; only used for estimates when there is little data.",
+          "construction_year": "Year the house was built; only used for estimates.",
+          "insulation": "How well the house is insulated; only used for estimates.",
+          "heating_system": "Radiators, floor heating or a mix. Floor heating reacts slower, so preheating starts earlier."
         }
       },
       "analysis": {
@@ -82,7 +104,9 @@
           "min_comfort_temperature": "Advice never goes below this temperature.",
           "season_degree_days": "Used for the season estimate. About 2900 for the Netherlands (base 18 °C).",
           "known_heat_loss": "For example from an energy advice report. Only used until enough data exists to measure it; the measured value always wins.",
-          "show_panel": "A read-only overview page with all values, explanations, recommendations and charts."
+          "show_panel": "A read-only overview page with all values, explanations, recommendations and charts.",
+          "max_overshoot": "How far above the setpoint a room may get before it counts as overheating (°C).",
+          "scan_interval_minutes": "How often the analysis runs. Control itself runs every minute."
         }
       },
       "presence": {
@@ -94,7 +118,9 @@
           "away_delay_minutes": "Wait before switching to away"
         },
         "data_description": {
-          "away_delay_minutes": "Avoids switching for a quick trip to the shop."
+          "away_delay_minutes": "Avoids switching for a quick trip to the shop.",
+          "away_persons": "Persons or trackers. When none of them is home (for the away delay), controlled rooms go to eco.",
+          "away_switch": "Optional switch or input_boolean that is ON when everybody is away. Do not pick a 'home mode' switch: that one is ON when someone is home."
         }
       },
       "notify": {
@@ -104,6 +130,11 @@
           "notify_entities": "Notify entities",
           "notify_service": "Or a notify action (e.g. mobile_app_my_phone)",
           "notify_types": "Notify about"
+        },
+        "data_description": {
+          "notify_entities": "Notify entities (e.g. a phone) that receive messages.",
+          "notify_service": "Older notify service, e.g. notify.mobile_app_phone. Only needed without notify entities.",
+          "notify_types": "Which kinds of messages are sent."
         }
       }
     }
@@ -121,6 +152,10 @@
           "data": {
             "area_id": "Area",
             "name": "Name (optional)"
+          },
+          "data_description": {
+            "area_id": "The Home Assistant area of this room; its thermostat and sensors are suggested automatically.",
+            "name": "Optional name; the area name is used when empty."
           }
         },
         "entities": {
@@ -158,7 +193,17 @@
             "comfort_end_entity": "For example your wake-up time. Times may cross midnight.",
             "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room.",
             "battery_entities": "Only heating equipment counts: batteries of the thermostat and of devices in this area from the same integration (e.g. radiator valves) are found automatically. Add others here.",
-            "extra_temperature_sensors": "Control regulates on the average of the thermostat(s) in this room's area and all room temperature sensors. Unreliable sensors are left out."
+            "extra_temperature_sensors": "Control regulates on the average of the thermostat(s) in this room's area and all room temperature sensors. Unreliable sensors are left out.",
+            "climate_entity": "The thermostat or radiator head that is controlled.",
+            "target_temperature_entity": "Only when the setpoint is a separate entity (not the thermostat's own).",
+            "humidity_sensor": "Room humidity, for mould risk and ventilation advice.",
+            "valve_position_entity": "Valve opening in %, if the radiator head reports it.",
+            "window_sensors": "Window or door sensors. When one stays open for the window delay, heating goes down.",
+            "presence_sensor": "Motion or presence sensor, for heating on presence (per room, optional).",
+            "energy_sensor": "Energy meter of electric heating in this room (kWh).",
+            "flow_temperature_sensor": "Flow temperature of the heating water, if measured.",
+            "return_temperature_sensor": "Return temperature of the heating water, if measured.",
+            "ventilation_type": "How the room is ventilated; used for the ventilation advice."
           }
         },
         "reconfigure": {
@@ -195,7 +240,17 @@
             "comfort_end_entity": "For example your wake-up time. Times may cross midnight.",
             "uncontrolled_radiator": "Turn on if this room also has a radiator without thermostat head, e.g. so the heating water can circulate. It then warms along whenever the boiler runs for any room.",
             "battery_entities": "Only heating equipment counts: batteries of the thermostat and of devices in this area from the same integration (e.g. radiator valves) are found automatically. Add others here.",
-            "extra_temperature_sensors": "Control regulates on the average of the thermostat(s) in this room's area and all room temperature sensors. Unreliable sensors are left out."
+            "extra_temperature_sensors": "Control regulates on the average of the thermostat(s) in this room's area and all room temperature sensors. Unreliable sensors are left out.",
+            "climate_entity": "The thermostat or radiator head that is controlled.",
+            "target_temperature_entity": "Only when the setpoint is a separate entity (not the thermostat's own).",
+            "humidity_sensor": "Room humidity, for mould risk and ventilation advice.",
+            "valve_position_entity": "Valve opening in %, if the radiator head reports it.",
+            "window_sensors": "Window or door sensors. When one stays open for the window delay, heating goes down.",
+            "presence_sensor": "Motion or presence sensor, for heating on presence (per room, optional).",
+            "energy_sensor": "Energy meter of electric heating in this room (kWh).",
+            "flow_temperature_sensor": "Flow temperature of the heating water, if measured.",
+            "return_temperature_sensor": "Return temperature of the heating water, if measured.",
+            "ventilation_type": "How the room is ventilated; used for the ventilation advice."
           }
         }
       },
@@ -496,6 +551,9 @@
     },
     "no_analysis_yet": {
       "message": "The first analysis has not finished yet. Try again in a few minutes."
+    },
+    "export_failed": {
+      "message": "Could not write the report to {folder}: {error}"
     }
   }
 }

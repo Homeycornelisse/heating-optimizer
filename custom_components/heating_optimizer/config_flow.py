@@ -260,8 +260,8 @@ class HeatingOptimizerConfigFlow(ConfigFlow, domain=DOMAIN):
         return {SUBENTRY_ROOM: RoomSubentryFlow}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if self._async_current_entries():
-            return self.async_abort(reason="single_instance_allowed")
+        # One home only: "single_config_entry" in manifest.json makes Home
+        # Assistant abort a second flow before it gets here.
         if user_input is not None:
             self._data.update(_clean(user_input))
             return await self.async_step_building()
