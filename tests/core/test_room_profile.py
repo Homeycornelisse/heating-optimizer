@@ -297,3 +297,17 @@ def test_uncontrolled_radiator_overheating():
     assert rec.evidence["by_room"] == {"Office": 12} and rec.params["who"] == "Office 12"
     room.uncontrolled_radiator = False
     assert uncontrolled_overheating(room, other_demand) is None
+
+
+def test_slowly_cooling_room_is_not_counted_as_heated_by_others():
+    """A warm living room cooling down at night, while the hall heats: no overheating by the bypass (SYNTHETIC)."""
+    from heating_core.models.timeseries import TimeSeries
+    from heating_core.recommendations.rules import uncontrolled_overheating
+
+    times = [T0 + timedelta(hours=h) for h in range(48)]
+    cooling = TimeSeries.from_pairs("t", [(t, 23.0 - 0.1 * i) for i, t in enumerate(times)], "°C")
+    sp = TimeSeries.from_pairs("sp", [(times[0], 16.0)], "°C")
+    own = TimeSeries.from_pairs("a", [(times[0], False)])
+    room = RoomData(room_id="l", name="Living", window_start=times[0], window_end=times[-1],
+                    temperature=cooling, setpoint=sp, heating_active=own, uncontrolled_radiator=True)
+    assert uncontrolled_overheating(room, set(times[:40])) is None

@@ -193,3 +193,26 @@ def test_reference_is_frozen_only_from_a_model_that_predicts_well():
     # use changed half way: the model does not predict the later days, so nothing is frozen
     changed = [(d, g * (3 if i >= 40 else 1), o) for i, (d, g, o) in enumerate(raw)]
     assert _reference_candidate(data, changed) is None
+
+
+def test_waste_is_a_share_of_boiler_hours_and_never_above_100_percent():
+    from types import SimpleNamespace
+
+    from heating_core.engine import _score_inputs
+    from heating_core.models.results import Value
+
+    now = datetime(2026, 11, 30, tzinfo=UTC)
+    start = now - timedelta(days=10)
+    room = RoomData(room_id="r", name="R", window_start=start, window_end=now,
+                    temperature=TimeSeries.from_pairs("t", [(start, 20.0)], "°C"))
+    data = HomeData(config=HomeConfig(), now=now, tz=UTC, rooms=[room])
+    data.heating_hours = {start + timedelta(hours=h) for h in range(0, 240, 4)}  # 6 h a day
+    profile = SimpleNamespace(
+        name="R", heating_hours_per_day=Value(1.0, "h/d", "calculated", "high"),
+        window_open_heating_minutes=Value(0, "min", "measured", "high"), ineffective_heating=[],
+        setpoint_deviation=Value.unknown("°C", "x"),
+    )
+    recs = [SimpleNamespace(code="uncontrolled_overheating", evidence={"hours_per_day": 8.3})]
+    fit = SimpleNamespace(base_m3_per_day=None)
+    si = _score_inputs(data, [profile], recs, [], [], fit, ua=None, efficiency=0.9)
+    assert si.heat_hours_per_day == 6.0 and si.waste_share == 1.0 and si.waste_hours_per_day == 6.0

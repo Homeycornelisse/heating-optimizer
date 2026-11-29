@@ -2,6 +2,17 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.17.2] - 2026-11-29
+
+### Opgelost
+- Verspilling kon boven 100 % uitkomen ("8,3 van 6,8 uur"): de uren werden
+  gedeeld door de opgetelde verwarmingsuren per ruimte. Nu is de basis het
+  aantal uren per dag dat er warmte werd gevraagd (de ketel draaide voor
+  iemand), en elke vorm van verspilling is daar een deel van.
+- "Warm door de radiator zonder thermostaatkop" telde ook uren waarin de
+  ruimte gewoon langzaam afkoelde na de avond. Nu alleen uren waarin de
+  ruimte niet afkoelt: dan krijgt hij ergens warmte vandaan.
+
 ## [0.17.1] - 2026-11-29
 
 ### Opgelost

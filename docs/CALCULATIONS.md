@@ -358,7 +358,8 @@ kamertemperatuur.
 
 **Radiator zonder thermostaatkop.** Telt per uur waarin een andere ruimte
 warmte vroeg en deze niet: is deze ruimte > 1 °C boven het eigen doel, dan
-is dat een uur "meegewarmd". Advies vanaf gemiddeld 1 uur per dag. Per
+en koelt deze ruimte in dat uur niet af, dan is dat een uur "meegewarmd". Een ruimte
+die na de avond langzaam afkoelt telt dus niet mee. Advies vanaf gemiddeld 1 uur per dag. Per
 meegewarmd uur wordt ook geteld welke andere ruimtes toen warmte vroegen;
 het advies noemt de top 3 ("wie stookte er").
 
@@ -457,7 +458,7 @@ De score komt alleen uit metingen, elk met een genoemde referentie:
 | Onderdeel | Gewicht | Meting | Punten van het onderdeel |
 |---|---|---|---|
 | Verbruik | 45 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1); niets af bij 1 of lager |
-| Verspilling | 25 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door alle verwarmingsuren | 100 − 300 × aandeel |
+| Verspilling | 25 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door het aantal uren per dag dat er ergens warmte werd gevraagd (maximaal 100 %) | 100 − 300 × aandeel |
 | Comfort | 30 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
 
 Minder gas dan de referentie levert geen extra punten op (verbruik maximaal

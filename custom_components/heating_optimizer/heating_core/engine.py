@@ -477,27 +477,26 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
         out.use_ratio, out.use_reference = round(ratio, 3), ref
     out.use_week, out.use_expected = week, expected
 
-    heat = waste = 0.0
-    known_heat = False
-    by_name = {r.name: r for r in data.rooms}
-    for p in profiles:
-        room = by_name.get(p.name)
-        days = (
-            max(1.0, (room.window_end - room.window_start).total_seconds() / 86400.0) if room is not None else 1.0
-        )
-        if p.heating_hours_per_day.is_known:
-            heat += p.heating_hours_per_day.value
-            known_heat = True
-        if p.window_open_heating_minutes.value is not None:
-            waste += p.window_open_heating_minutes.value / 60.0 / days
-        waste += sum(float(i.get("hours") or 0.0) for i in p.ineffective_heating) / days
-    for rec in recs:
-        if rec.code == "uncontrolled_overheating":
-            waste += float(rec.evidence.get("hours_per_day") or 0.0)
-    if known_heat and heat >= 0.5:
-        out.heat_hours_per_day = round(heat, 1)
-        out.waste_hours_per_day = round(waste, 1)
-        out.waste_share = round(min(1.0, waste / heat), 3)
+    # Waste is measured in boiler hours: hours in which at least one room
+    # asked for heat (the boiler ran for someone). Every kind of waste is a
+    # part of those hours, so the share can never exceed 100 %.
+    waste = 0.0
+    windows = [(r.window_start, r.window_end) for r in data.rooms]
+    if windows:
+        ws, we = min(w[0] for w in windows), max(w[1] for w in windows)
+        days = max(1.0, (we - ws).total_seconds() / 86400.0)
+        boiler_hours = sum(1 for h in data.heating_hours if ws <= h < we) / days
+        for p in profiles:
+            if p.window_open_heating_minutes.value is not None:
+                waste += p.window_open_heating_minutes.value / 60.0 / days
+            waste += sum(float(i.get("hours") or 0.0) for i in p.ineffective_heating) / days
+        for rec in recs:
+            if rec.code == "uncontrolled_overheating":
+                waste += float(rec.evidence.get("hours_per_day") or 0.0)
+        if boiler_hours >= 0.5:
+            out.heat_hours_per_day = round(boiler_hours, 1)
+            out.waste_hours_per_day = round(min(waste, boiler_hours), 1)
+            out.waste_share = round(min(1.0, waste / boiler_hours), 3)
 
     devs = [abs(p.setpoint_deviation.value) for p in profiles if p.setpoint_deviation.is_known]
     if devs:

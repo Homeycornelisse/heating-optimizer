@@ -392,8 +392,8 @@ def uncontrolled_overheating(
     other rooms ask for heat.
 
     Counted per hour in which some room asked for heat but this room did
-    not, and this room was more than ``comfort_margin`` above its own
-    setpoint. Reported from one hour per day on average. With ``others``
+    not, this room was more than ``comfort_margin`` above its own setpoint,
+    and it did not cool down during that hour (it got heat from somewhere). Reported from one hour per day on average. With ``others``
     (the other rooms) it also counts, per room, in how many of those hours
     that room asked for heat: who heats this room.
     """
@@ -412,7 +412,17 @@ def uncontrolled_overheating(
             continue
         t = data.temperature.value_at(mid)
         sp = data.setpoint.value_at(mid)
-        if isinstance(t, (int, float)) and isinstance(sp, (int, float)) and t - sp > comfort_margin:
+        t0 = data.temperature.value_at(hour)
+        t1 = data.temperature.value_at(hour + timedelta(hours=1))
+        # Only when the room is not cooling down: a warm room that slowly
+        # cools after the evening is not being heated by the other radiator.
+        warming = isinstance(t0, (int, float)) and isinstance(t1, (int, float)) and t1 - t0 >= 0
+        if (
+            warming
+            and isinstance(t, (int, float))
+            and isinstance(sp, (int, float))
+            and t - sp > comfort_margin
+        ):
             hours += 1
             for other in others or []:
                 if other is not data and _asks_heat(other, mid):
