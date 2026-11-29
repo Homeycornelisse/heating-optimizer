@@ -622,3 +622,57 @@ async def test_room_batteries(hass: HomeAssistant) -> None:
     assert by_id["binary_sensor.valve_battery"]["low"] and by_id["sensor.door_battery"]["low"]
     assert not by_id["sensor.pir_battery"]["low"] and by_id["sensor.pir_battery"]["level"] == 64
     assert bats[-1]["entity_id"] == "sensor.pir_battery"  # low ones first
+
+
+async def test_average_of_all_heads_and_sensors(hass: HomeAssistant, freezer) -> None:
+    """Two radiator heads in the area + two room sensors, one stuck: average of the trusted ones (SYNTHETIC)."""
+    from homeassistant.helpers import area_registry as ar
+
+    area = ar.async_get(hass).async_create("Living")
+    ent_reg = er.async_get(hass)
+    head2 = ent_reg.async_get_or_create("climate", "test", "head2", suggested_object_id="living_head_2")
+    ent_reg.async_update_entity(head2.entity_id, area_id=area.id)
+    hass.states.async_set("climate.living", "heat", climate_attrs(20.0, current=18.0))
+    hass.states.async_set("climate.living_head_2", "heat", climate_attrs(20.0, current=19.0))
+    hass.states.async_set("sensor.living_a", "20.0")
+    hass.states.async_set("sensor.living_b", "25.0")
+    async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": area.id, "climate_entity": "climate.living",
+                      "temperature_sensor": "sensor.living_a",
+                      "extra_temperature_sensors": ["sensor.living_b"]},
+                subentry_type=SUBENTRY_ROOM, title="Living", unique_id="living",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    rc = control.rooms[sub]
+    assert control._area_climates(rc) == ["climate.living_head_2"]
+
+    inp = control.build_input(sub, rc, None)
+    # (18 + 19 + 20 + 25) / 4
+    assert inp.current_temperature == 20.5
+    assert control.state.room(sub).reading["basis"] == "average"
+
+    # sensor b stuck for 7 hours: left out; the others keep their fresh values
+    freezer.tick(timedelta(hours=7))
+    for eid, attrs in (("climate.living", climate_attrs(20.0, current=18.1)),
+                       ("climate.living_head_2", climate_attrs(20.0, current=19.1))):
+        hass.states.async_set(eid, "heat", attrs)
+    hass.states.async_set("sensor.living_a", "20.1")
+    inp = control.build_input(sub, rc, None)
+    assert inp.current_temperature == round((18.1 + 19.1 + 20.1) / 3, 2)
+    parts = {p["entity_id"]: p for p in control.state.room(sub).reading["parts"]}
+    assert parts["sensor.living_b"]["trusted"] is False and inp.room_sensor_ok
+
+    # average off: only the room's own thermostat
+    control.state.room(sub).compensate = False
+    assert control.build_input(sub, rc, None).current_temperature == 18.1

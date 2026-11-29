@@ -2,6 +2,20 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.9] - 2026-11-30
+
+### Toegevoegd
+- **Gemiddelde van alle metingen in een ruimte.** De regeling middelt nu
+  automatisch de thermostaat van de ruimte, andere thermostaten
+  (radiatorkoppen) in hetzelfde gebied, de kamersensor en nieuwe "extra
+  temperatuursensoren" (meerdere te kiezen bij de ruimte). Een sensor die
+  vastzit of geen waarde geeft, valt weg. Uit: alleen de eigen thermostaat.
+  Let op: Tado geeft per zone één temperatuur; losse Tado-kranen hebben
+  geen eigen meting in Home Assistant.
+- De uitlegregel op de kaart noemt elke meting ("Woonkamer 18,1° +
+  Kop 2 19,1° + Netatmo 20,1° → gemiddeld 19,1° · doel 20,0°"); een
+  vastgelopen sensor staat erbij met "(genegeerd)".
+
 ## [0.9.8] - 2026-11-30
 
 ### Gewijzigd

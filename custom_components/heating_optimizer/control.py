@@ -26,6 +26,8 @@ from typing import Any
 
 from homeassistant.const import ATTR_TEMPERATURE, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
@@ -392,39 +394,59 @@ class ControlManager:
         schedule_on, next_change, _source = self.comfort_state(rc)
         climate = self.hass.states.get(rc.climate) if rc.climate else None
         available = climate is not None and climate.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
-        temp = None
-        room_sensor_ok = True
-        if rc.temperature:
-            ts = self.hass.states.get(rc.temperature)
-            temp = _float(ts.state) if ts else None
-            # A sensor stuck on one value (e.g. empty battery) must not steer.
-            room_sensor_ok = (
-                ts is not None
-                and now - ts.last_changed < ROOM_SENSOR_STALE
-                and not _frozen_in_analysis(profile, rc.temperature, now)
-            )
         thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
-        has_room_sensor = temp is not None
-        room_temp = temp if room_sensor_ok else None
+
+        def trusted(entity_id: str, check_analysis: bool) -> float | None:
+            st = self.hass.states.get(entity_id)
+            value = _float(st.state) if st is not None else None
+            if value is None or now - st.last_changed >= ROOM_SENSOR_STALE:
+                return None  # stuck on one value (e.g. empty battery) or no value
+            if check_analysis and _frozen_in_analysis(profile, entity_id, now):
+                return None
+            return value
+
+        # Everything that measures this room: the thermostat, other
+        # thermostats (radiator heads) in the same area, and the room sensors.
+        parts: list[dict[str, Any]] = []
+        if thermostat_temp is not None:
+            parts.append({"entity_id": rc.climate, "kind": "thermostat", "value": thermostat_temp})
+        for other in self._area_climates(rc):
+            st = self.hass.states.get(other)
+            v = _float(st.attributes.get("current_temperature")) if st is not None else None
+            if v is not None:
+                parts.append({"entity_id": other, "kind": "thermostat", "value": v})
+        sensors = ([rc.temperature] if rc.temperature else []) + list(rc.extra_temperatures)
+        has_room_sensor = False
+        for i, sensor in enumerate(sensors):
+            st = self.hass.states.get(sensor)
+            raw = _float(st.state) if st is not None else None
+            has_room_sensor = has_room_sensor or raw is not None
+            value = trusted(sensor, check_analysis=i == 0 and sensor == rc.temperature)
+            parts.append({"entity_id": sensor, "kind": "sensor", "value": raw, "trusted": value is not None})
         # What the control regulates on:
-        # - no (working) room sensor: the thermostat's own reading;
-        # - with a room sensor and "average" on: the mean of both. Two sensors
-        #   that are each a bit off (one high on the wall, one behind a
-        #   curtain) are usually closer to the room together than apart.
-        if room.compensate and room_temp is not None and thermostat_temp is not None:
-            temp, basis = round((room_temp + thermostat_temp) / 2, 2), "average"
+        # - no trusted room sensor and only one thermostat: the thermostat;
+        # - otherwise, with "average" on: the mean of all trusted readings;
+        # - "average" off: the thermostat only (the rest is for information).
+        usable = [p["value"] for p in parts if p["kind"] == "thermostat" or p.get("trusted")]
+        if room.compensate and len(usable) > 1:
+            temp, basis = round(sum(usable) / len(usable), 2), "average"
         elif thermostat_temp is not None:
             temp, basis = thermostat_temp, "thermostat"
         else:
-            temp, basis = room_temp, "room"
+            trusted_sensors = [p["value"] for p in parts if p.get("trusted")]
+            temp = round(sum(trusted_sensors) / len(trusted_sensors), 2) if trusted_sensors else None
+            basis = "room"
+        # Room sensors configured but none usable (all stuck): not ok.
+        room_sensor_ok = not sensors or any(p.get("trusted") for p in parts if p["kind"] == "sensor")
+        for p in parts:
+            p["name"] = (st.name if (st := self.hass.states.get(p["entity_id"])) is not None else p["entity_id"])
         room.reading = {
             "thermostat": thermostat_temp,
-            "room": _float(self.hass.states.get(rc.temperature).state)
-            if rc.temperature and self.hass.states.get(rc.temperature)
-            else None,
-            "room_ok": room_temp is not None,
+            "room": next((p["value"] for p in parts if p["kind"] == "sensor"), None),
+            "room_ok": room_sensor_ok,
             "reference": temp,
             "basis": basis,
+            "parts": parts,
         }
         # A window or door counts as open once one has been open for
         # ``window_delay`` minutes: walking through a door does not switch the
@@ -696,6 +718,21 @@ class ControlManager:
         _LOGGER.info("%s %s %s (%s)", rc.name, action, setpoint, reason)
 
     @callback
+    def _area_climates(self, rc: RoomConfig) -> list[str]:
+        """Other thermostats (e.g. separate radiator heads) in the room's area."""
+        if not rc.area_id:
+            return []
+        ent_reg = er.async_get(self.hass)
+        dev_reg = dr.async_get(self.hass)
+        found: list[str] = []
+        entries = list(er.async_entries_for_area(ent_reg, rc.area_id))
+        for device in dr.async_entries_for_area(dev_reg, rc.area_id):
+            entries += [e for e in er.async_entries_for_device(ent_reg, device.id) if e.area_id is None]
+        for e in entries:
+            if e.domain == "climate" and e.entity_id != rc.climate and not e.disabled_by and e.entity_id not in found:
+                found.append(e.entity_id)
+        return found
+
     def _heat_request_full(self, rc: RoomConfig) -> bool:
         """Is the thermostat asking (nearly) full heat right now?"""
         st = self.hass.states.get(rc.heat_demand) if rc.heat_demand else None

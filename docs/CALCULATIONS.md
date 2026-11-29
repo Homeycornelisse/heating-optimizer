@@ -248,8 +248,11 @@ en adviseert Heating Optimizer de vochtigheid te verlagen.
 
 Per ruimte, elke minuut en bij een wijziging van schema, raam of thermostaat.
 
-**Waarop geregeld wordt.** Zonder (betrouwbare) kamersensor: de meting van
-de thermostaat. Met kamersensor en "gemiddelde" aan: `(thermostaat + kamer) / 2`.
+**Waarop geregeld wordt.** Het gemiddelde van alle betrouwbare metingen in de
+ruimte: de eigen thermostaat, andere thermostaten in hetzelfde gebied, de
+kamersensor en extra temperatuursensoren. Een sensor zonder wijziging in 6 uur,
+of die de analyse als vastgelopen ziet, telt niet mee. Is er maar één meting,
+of staat "gemiddelde" uit, dan alleen de eigen thermostaat.
 De opdracht aan de thermostaat is dan `doel + (thermostaat − gemiddelde)`,
 dus de helft van het verschil tussen beide sensoren (begrensd op de maximale
 sensorcompensatie).

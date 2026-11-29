@@ -169,8 +169,8 @@ const I18N = {
     comp_no_reading: "Compensatie: geen meting van thermostaat of kamersensor.",
     comp_stale: "Compensatie uit: de kamersensor gaf al 6 uur dezelfde waarde (lege batterij?).",
     comp_window: "Compensatie uit zolang het raam open is.",
-    compensateLabel: "Regel op het gemiddelde van thermostaat en kamersensor (uit: alleen de thermostaat; de kamersensor is dan alleen ter info)",
-    goal: "doel", sendsShort: "thermostaat op",
+    compensateLabel: "Regel op het gemiddelde van alle thermostaten en temperatuursensoren in deze ruimte (uit: alleen de thermostaat; de rest is dan ter info)",
+    goal: "doel", sendsShort: "thermostaat op", avgWord: "gemiddeld", ignored: "(genegeerd)", restInfo: "andere sensoren ter info",
     whyThermoOnly: "Regelt op de thermostaat: {t}", whySensorBad: "Kamersensor onbetrouwbaar, regelt op de thermostaat: {t}",
     whyThermoInfo: "Regelt op de thermostaat: {t} (kamersensor {r}, ter info)",
     whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
@@ -343,8 +343,8 @@ const I18N = {
     comp_no_reading: "Compensation: no reading from thermostat or room sensor.",
     comp_stale: "Compensation off: the room sensor reported the same value for 6 hours (empty battery?).",
     comp_window: "Compensation off while the window is open.",
-    compensateLabel: "Regulate on the average of thermostat and room sensor (off: thermostat only; the room sensor is then for information)",
-    goal: "target", sendsShort: "thermostat at",
+    compensateLabel: "Regulate on the average of all thermostats and temperature sensors in this room (off: thermostat only; the rest is for information)",
+    goal: "target", sendsShort: "thermostat at", avgWord: "average", ignored: "(ignored)", restInfo: "other sensors for information",
     whyThermoOnly: "Regulates on the thermostat: {t}", whySensorBad: "Room sensor unreliable, regulates on the thermostat: {t}",
     whyThermoInfo: "Regulates on the thermostat: {t} (room sensor {r}, for information)",
     whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
@@ -940,6 +940,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     const goal = d?.setpoint != null ? ` · ${this._t("goal")} ${f(d.setpoint)}` : "";
     const sends = d?.command != null && d?.setpoint != null && Math.abs(d.command - d.setpoint) >= 0.05
       ? ` · ${this._t("sendsShort")} ${f(d.command)}` : "";
+    const label = (p) => (p.name || p.entity_id).replace(/ (temperatuur|temperature)$/i, "");
+    if (s.parts && s.parts.length > 1) {
+      if (c.compensate === false) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal} (${this._t("restInfo")})`;
+      const list = s.parts.map((p) => `${label(p)} ${f(p.value)}${p.kind === "sensor" && !p.trusted ? " " + this._t("ignored") : ""}`).join(" + ");
+      return s.usable.length > 1 ? `${list} → ${this._t("avgWord")} ${f(s.now)}${goal}${sends}` : `${list}${goal}${sends}`;
+    }
     if (!room.sources.temperature) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal}`;
     if (!s.sensorOk) return `${this._t("whySensorBad").replace("{t}", f(s.thermo))}${goal}`;
     if (c.compensate === false) return `${this._t("whyThermoInfo").replace("{t}", f(s.thermo)).replace("{r}", f(s.sensor))}${goal}`;
@@ -1286,12 +1292,18 @@ class HeatingOptimizerPanel extends HTMLElement {
     const tempSensor = st(room.sources.temperature);
     const thermo = parseFloat(climate?.attributes?.current_temperature);
     const sensor = tempSensor ? parseFloat(tempSensor.state) : NaN;
-    // Show what the control regulates on: the average of thermostat and room
-    // sensor when "average" is on (and the sensor is trusted), else the thermostat.
+    // Show what the control regulates on: the average of all trusted readings
+    // (thermostats in the room + room sensors) when "average" is on, else the thermostat.
     const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
     const sensorOk = Number.isFinite(sensor) && c?.reading?.room_ok !== false;
+    const parts = (c?.reading?.parts || []).map((p) => {
+      const ps = this._hass.states[p.entity_id];
+      const v = p.kind === "thermostat" ? parseFloat(ps?.attributes?.current_temperature) : parseFloat(ps?.state);
+      return { ...p, value: Number.isFinite(v) ? v : null };
+    });
+    const usable = parts.filter((p) => p.value != null && (p.kind === "thermostat" || p.trusted));
     let now = NaN;
-    if (sensorOk && Number.isFinite(thermo) && c?.compensate !== false) now = (sensor + thermo) / 2;
+    if (c?.compensate !== false && usable.length > 1) now = usable.reduce((a, p) => a + p.value, 0) / usable.length;
     else if (Number.isFinite(thermo)) now = thermo;
     else if (sensorOk) now = sensor;
     let target = null;
@@ -1313,7 +1325,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const humSensor = st(room.sources.humidity);
     let rh = humSensor ? parseFloat(humSensor.state) : NaN;
     if (!Number.isFinite(rh)) rh = parseFloat(climate?.attributes?.current_humidity);
-    return { thermo: Number.isFinite(thermo) ? thermo : null, sensor: Number.isFinite(sensor) ? sensor : null, sensorOk, now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
+    return { parts, usable, thermo: Number.isFinite(thermo) ? thermo : null, sensor: Number.isFinite(sensor) ? sensor : null, sensorOk, now: Number.isFinite(now) ? now : null, target: Number.isFinite(target) ? target : null, off, heating, pct, vent, rh: Number.isFinite(rh) ? rh : null };
   }
 
   _dew(t, rh) {

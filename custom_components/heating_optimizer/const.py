@@ -46,6 +46,7 @@ ALERT_REPEAT: Final = timedelta(hours=24)
 # --- room (subentry data) ---------------------------------------------------
 CONF_AREA: Final = "area_id"
 CONF_TEMPERATURE: Final = "temperature_sensor"
+CONF_EXTRA_TEMPERATURES: Final = "extra_temperature_sensors"
 CONF_CLIMATE: Final = "climate_entity"
 CONF_TARGET: Final = "target_temperature_entity"
 CONF_HEAT_DEMAND: Final = "heat_demand_entity"
@@ -79,6 +80,7 @@ MECHANICAL_VENTILATION: Final = ("mechanical_supply", "mechanical_exhaust", "bal
 
 ROOM_ENTITY_KEYS: Final = (
     CONF_TEMPERATURE,
+    CONF_EXTRA_TEMPERATURES,
     CONF_CLIMATE,
     CONF_TARGET,
     CONF_HEAT_DEMAND,
