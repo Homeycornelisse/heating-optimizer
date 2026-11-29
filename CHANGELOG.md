@@ -2,6 +2,22 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.5] - 2026-11-29
+
+### Toegevoegd
+- **Melding "luchten klaar".** Zet je een raam of deur open, dan onthoudt de
+  integratie het doel van dat moment (comfort in de comfortperiode, anders
+  eco). Was de kamer warmer, dan krijg je een melding zodra hij daarop is
+  afgekoeld ("Woonkamer is gelucht: 20,0 °C, je kunt de balkondeur weer
+  dichtdoen"). Was hij al op temperatuur, dan na 1 graad afkoelen, nooit
+  lager dan eco. Eén melding per keer openen.
+- **Tabblad Instellingen** in het paneel: per soort melding aan of uit
+  (sensor vastgelopen, schimmelrisico, raam open tijdens verwarmen,
+  regeling, weekoverzicht, luchten klaar), naar wie meldingen gaan, een
+  knop "Testmelding sturen", uitleg over luchten en een snelkoppeling naar
+  de instellingen van de regeling. Keuzes in het paneel gaan voor op die in
+  de integratie-opties en vragen geen herstart.
+
 ## [0.9.4] - 2026-11-29
 
 ### Toegevoegd

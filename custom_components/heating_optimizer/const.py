@@ -36,7 +36,9 @@ CONF_AWAY_DELAY: Final = "away_delay_minutes"
 CONF_NOTIFY_ENTITIES: Final = "notify_entities"
 CONF_NOTIFY_SERVICE: Final = "notify_service"
 CONF_NOTIFY_TYPES: Final = "notify_types"
-NOTIFY_TYPES: Final = ("sensor", "mould", "window", "control", "weekly")
+NOTIFY_TYPES: Final = ("sensor", "mould", "window", "control", "weekly", "airing")
+#: Airing: a room that was at or below its target counts as aired after this drop.
+AIRING_FRESH_AIR_DROP: Final = 1.0
 DEFAULT_AWAY_DELAY: Final = 15
 WINDOW_ALERT_AFTER: Final = timedelta(minutes=30)
 ALERT_REPEAT: Final = timedelta(hours=24)

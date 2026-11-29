@@ -27,6 +27,8 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "window": ("Raam open terwijl {room} verwarmt", "Het raam staat al {minutes} minuten open en de verwarming staat aan."),
         "control": ("Automatische regeling: {reason}", "{room}: {reason}. Bekijk het logboek in Heating Optimizer."),
         "weekly": ("Heating Optimizer: je week", "{body}"),
+        "airing": ("{room} is gelucht", "Het is nu {temp} °C (doel {target} °C). Je kunt {opening} weer dichtdoen."),
+        "test": ("Heating Optimizer: testmelding", "Meldingen werken. Je krijgt alleen bericht als er iets aan de hand is."),
     },
     "en": {
         "sensor": ("Sensor reports the same value for a long time", "{room}: {source} has been {value} for {hours} hours. Check its battery or connection. Heating Optimizer ignores this reading for now."),
@@ -34,6 +36,8 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "window": ("Window open while {room} is heating", "The window has been open for {minutes} minutes while heating."),
         "control": ("Automatic control: {reason}", "{room}: {reason}. See the log in Heating Optimizer."),
         "weekly": ("Heating Optimizer: your week", "{body}"),
+        "airing": ("{room} has been aired", "It is now {temp} °C (target {target} °C). You can close {opening} again."),
+        "test": ("Heating Optimizer: test notification", "Notifications work. You only get a message when something needs attention."),
     },
 }
 REASONS = {
@@ -64,8 +68,14 @@ class Notifier:
         self.store = store
         self.entities = list(entities or [])
         self.service = (service or "").strip().removeprefix("notify.") or None
-        self.types = set(types or [])
+        self._option_types = set(types or [])
         self._unsub = None
+
+    @property
+    def types(self) -> set[str]:
+        """Chosen in the panel (stored), otherwise from the integration options."""
+        stored = self.store.notify_types if self.store is not None else None
+        return set(stored) if stored is not None else self._option_types
 
     @property
     def enabled(self) -> bool:
@@ -98,7 +108,7 @@ class Notifier:
             self.store.clear_alert(key)
 
     async def async_alert(self, kind: str, key: str, params: dict[str, Any]) -> bool:
-        if not self.enabled or kind not in self.types:
+        if not self.enabled or (kind not in self.types and kind != "test"):
             return False
         now = dt_util.utcnow()
         last = self.store.last_alert(key) if self.store is not None else None

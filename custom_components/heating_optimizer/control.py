@@ -30,6 +30,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    AIRING_FRESH_AIR_DROP,
     COMPENSATION_DEADBAND,
     CONTROL_TICK,
     DEFAULT_ABSENCE_DELAY,
@@ -78,6 +79,7 @@ class RoomControl:
     # presence (needs a presence sensor on the room)
     window_delay_min: float = DEFAULT_WINDOW_DELAY
     window_open_since: datetime | None = None  # a window/door is open (maybe not long enough yet)
+    airing: dict[str, Any] | None = None  # current airing session (window/door open)
     heat_on_presence: bool = False
     eco_on_absence: bool = False
     presence_delay_min: float = DEFAULT_PRESENCE_DELAY
@@ -125,6 +127,11 @@ def _frozen_in_analysis(profile, entity_id: str, now: datetime) -> bool:
         if end is not None and now - end < timedelta(hours=2):
             return True
     return False
+
+
+def _fmt1(value: float, hass: HomeAssistant) -> str:
+    text = f"{value:.1f}"
+    return text.replace(".", ",") if hass.config.language.startswith("nl") else text
 
 
 def _float(value: Any) -> float | None:
@@ -504,6 +511,7 @@ class ControlManager:
             previous = room.decision.reason if room.decision else None
             room.decision = decision
             self._check_window_alert(room_id, rc, inp)
+            self._check_airing(room_id, rc, room, inp)
             if room.paused_until and now >= room.paused_until:
                 room.paused_until = room.pause_reason = None
             if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
@@ -599,6 +607,55 @@ class ControlManager:
                 self.notifier.async_alert("window", f"window:{room_id}", {"room": rc.name, "minutes": minutes}),
                 eager_start=True,
             )
+
+    def _check_airing(self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput) -> None:
+        """Tell the user when an opened window or door may be closed again.
+
+        At opening the target is the temperature the room should have now:
+        comfort inside a comfort period, eco outside it. A room that was
+        warmer than that (a 23 °C living room with the balcony door open) is
+        aired when it has cooled to the target. A room that was already at or
+        below it (airing for fresh air) is aired after a 1 °C drop, but never
+        below eco. One message per opening; closing ends the session.
+        """
+        t = inp.current_temperature
+        if room.window_open_since is None:
+            if room.airing is not None and self.notifier is not None:
+                self.notifier.resolve(room.airing["key"])
+            room.airing = None
+            return
+        if t is None:
+            return
+        if room.airing is None or room.airing["since"] != room.window_open_since.isoformat():
+            target = room.comfort if inp.schedule_on else room.eco
+            threshold = target if t > target + 0.3 else max(room.eco, t - AIRING_FRESH_AIR_DROP)
+            room.airing = {
+                "since": room.window_open_since.isoformat(),
+                "start_temp": t,
+                "target": round(threshold, 1),
+                "done": False,
+                "key": f"airing:{room_id}:{int(room.window_open_since.timestamp())}",
+            }
+            return
+        if room.airing["done"] or t > room.airing["target"]:
+            return
+        room.airing["done"] = True
+        if self.notifier is None:
+            return
+        opening = ", ".join(
+            (st.name if (st := self.hass.states.get(w)) is not None else w)
+            for w in rc.windows
+            if (st := self.hass.states.get(w)) is not None and st.state in BINARY_ON
+        ) or ("het raam" if self.hass.config.language.startswith("nl") else "the window")
+        self.hass.async_create_task(
+            self.notifier.async_alert(
+                "airing",
+                room.airing["key"],
+                {"room": rc.name, "temp": _fmt1(t, self.hass), "target": _fmt1(room.airing["target"], self.hass),
+                 "opening": opening},
+            ),
+            eager_start=True,
+        )
 
     def _log(self, room_id: str, rc: RoomConfig, action: str, setpoint, reason: str, details: dict) -> None:
         entry = {

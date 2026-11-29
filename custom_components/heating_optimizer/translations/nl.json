@@ -271,7 +271,8 @@
         "mould": "Schimmelrisico",
         "window": "Verwarmen met een raam dat langer dan 30 minuten open staat",
         "control": "Regeling gepauzeerd of daglimiet bereikt",
-        "weekly": "Weekoverzicht (maandagochtend)"
+        "weekly": "Weekoverzicht (maandagochtend)",
+        "airing": "Raam of deur open: de kamer is afgekoeld tot het doel (je kunt weer dichtdoen)"
       }
     }
   },

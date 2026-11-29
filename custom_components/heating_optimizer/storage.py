@@ -16,7 +16,7 @@ STORAGE_VERSION = 1
 class HeatingStore:
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
-        self.data: dict[str, Any] = {"activated": None, "alerts": {}, "schedules": {}, "dismissed": {}}
+        self.data: dict[str, Any] = {"activated": None, "alerts": {}, "schedules": {}, "dismissed": {}, "notify_types": None}
 
     async def async_load(self) -> None:
         loaded = await self._store.async_load()
@@ -88,4 +88,15 @@ class HeatingStore:
             self.data["dismissed"][key] = until.isoformat()
         else:
             self.data["dismissed"].pop(key, None)
+        await self._store.async_save(self.data)
+
+    # ------------------------------------------------------------ notification choice
+
+    @property
+    def notify_types(self) -> list[str] | None:
+        """Notification kinds chosen in the panel; None = use the integration options."""
+        return self.data.get("notify_types")
+
+    async def async_set_notify_types(self, types: list[str]) -> None:
+        self.data["notify_types"] = list(types)
         await self._store.async_save(self.data)

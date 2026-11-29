@@ -271,7 +271,8 @@
         "mould": "Mould risk",
         "window": "Heating with a window open for more than 30 minutes",
         "control": "Automatic control paused or daily limit reached",
-        "weekly": "Weekly summary (Monday morning)"
+        "weekly": "Weekly summary (Monday morning)",
+        "airing": "Window or door open: the room has cooled to its target (you can close it again)"
       }
     }
   },

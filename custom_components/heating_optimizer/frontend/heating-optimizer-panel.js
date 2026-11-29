@@ -10,6 +10,18 @@
 
 const I18N = {
   nl: {
+    testSent: "Verstuurd ✓", notifications: "Meldingen", notifyTo: "Meldingen gaan naar", testNotify: "Testmelding sturen",
+    notifyNoTarget: "Nog geen ontvanger ingesteld. Kies je telefoon via Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Meldingen.",
+    nt_airing: "Luchten klaar", ntd_airing: "Raam of deur open en de kamer is afgekoeld tot het doel: je kunt weer dichtdoen.",
+    nt_window: "Raam open tijdens verwarmen", ntd_window: "Een raam of deur staat langer dan 30 minuten open terwijl de radiator nog warm is.",
+    nt_sensor: "Sensor vastgelopen", ntd_sensor: "Een sensor meldt al lang dezelfde waarde, bijvoorbeeld door een lege batterij.",
+    nt_mould: "Schimmelrisico", ntd_mould: "Het koudste oppervlak in een ruimte wordt naar schatting te vochtig.",
+    nt_control: "Regeling", ntd_control: "Een radiator geeft geen warmte, de daglimiet is bereikt, of een thermostaat kon niet worden ingesteld.",
+    nt_weekly: "Weekoverzicht", ntd_weekly: "Elke maandagochtend een korte samenvatting van je week.",
+    airingTitle: "Luchten",
+    airingHelp: "Zet je een raam of deur open, dan gaat de verwarming na de wachttijd omlaag (instelbaar per ruimte, tandwiel → Temperaturen). Was de kamer warmer dan het doel van dat moment (comfort in de comfortperiode, anders eco), dan krijg je een melding zodra hij daarop is afgekoeld. Was hij al op temperatuur, dan na 1 graad afkoelen: genoeg voor frisse lucht. Doe je dicht, dan gaat het programma meteen verder.",
+    controlSettingsHelp: "Maximumtemperatuur, minimale tijd tussen wijzigingen, daglimiet, standaard voorverwarmtijd, sensorcompensatie en het logboek.",
+    openControlSettings: "Instellingen regeling openen",
     batTitle: "Batterijen", batLow: "bijna leeg", batOk: "in orde", batChip: "{n} batterij(en) bijna leeg",
     batNone: "Geen batterijen gevonden. Kies ze bij de ruimte (opnieuw configureren → Batterijen), of zet het apparaat in het gebied van deze ruimte.",
     windowsTitle: "Ramen en deuren", noWindows: "Nog geen raam- of deursensoren. Kies ze via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren (je kunt er meerdere kiezen).",
@@ -157,7 +169,7 @@ const I18N = {
     compensateLabel: "Compenseer de meting van de thermostaat met de kamersensor",
     noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
     maxOffset: "Maximale compensatie van de thermostaatmeting",
-    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_details: "Details",
+    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_settings: "Instellingen", tab_details: "Details",
     needsAttention: "punten vragen aandacht", needsAttentionOne: "punt vraagt aandacht", allGood: "Alles in orde",
     awayNow: "iedereen weg", awayActive: "Afwezigheidsstand actief: iedereen is weg, geregelde ruimtes staan op eco.", moreAdvice: "Alle adviezen staan onder Details.",
     showAll: "Toon ook waarden die nog onbekend zijn", hiddenUnknown: "nog onbekende waarden verborgen",
@@ -165,6 +177,18 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
+    testSent: "Sent ✓", notifications: "Notifications", notifyTo: "Notifications go to", testNotify: "Send test notification",
+    notifyNoTarget: "No recipient yet. Pick your phone via Settings → Devices & services → Heating Optimizer → Configure → Notifications.",
+    nt_airing: "Airing done", ntd_airing: "Window or door open and the room has cooled to its target: you can close it again.",
+    nt_window: "Window open while heating", ntd_window: "A window or door has been open for more than 30 minutes while the radiator is still warm.",
+    nt_sensor: "Sensor stuck", ntd_sensor: "A sensor reports the same value for a long time, e.g. because of an empty battery.",
+    nt_mould: "Mould risk", ntd_mould: "The coldest surface in a room is estimated to get too humid.",
+    nt_control: "Control", ntd_control: "A radiator gives no heat, the daily limit was reached, or a thermostat could not be set.",
+    nt_weekly: "Weekly summary", ntd_weekly: "Every Monday morning a short summary of your week.",
+    airingTitle: "Airing",
+    airingHelp: "When you open a window or door, heating goes down after the delay (per room, cog → Temperatures). If the room was warmer than its target at that moment (comfort in the comfort period, otherwise eco), you get a message once it has cooled to it. If it was already at temperature, after a 1 degree drop: enough for fresh air. When you close it, the program continues at once.",
+    controlSettingsHelp: "Maximum temperature, minimum time between changes, daily limit, default preheat time, sensor compensation and the log.",
+    openControlSettings: "Open control settings",
     batTitle: "Batteries", batLow: "almost empty", batOk: "OK", batChip: "{n} batter(y/ies) almost empty",
     batNone: "No batteries found. Pick them for the room (reconfigure → Batteries), or put the device in this room's area.",
     windowsTitle: "Windows and doors", noWindows: "No window or door sensors yet. Pick them via Settings → Devices & services → Heating Optimizer → room → reconfigure (you can pick several).",
@@ -312,7 +336,7 @@ const I18N = {
     compensateLabel: "Compensate the thermostat's reading with the room sensor",
     noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
     maxOffset: "Maximum compensation of the thermostat reading",
-    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_details: "Details",
+    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_settings: "Settings", tab_details: "Details",
     needsAttention: "things need attention", needsAttentionOne: "thing needs attention", allGood: "All good",
     awayNow: "everybody away", awayActive: "Away mode active: everybody is away, controlled rooms are at eco.", moreAdvice: "All recommendations are under Details.",
     showAll: "Also show values that are still unknown", hiddenUnknown: "unknown values hidden",
@@ -1805,6 +1829,27 @@ class HeatingOptimizerPanel extends HTMLElement {
       ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
   }
 
+  _settingsTab(entry) {
+    const n = entry.notify || { enabled: false, targets: [], types: [], all_types: [] };
+    const types = n.all_types.map((t) => `
+      <label class="tgl setrow"><input type="checkbox" data-notify-type="${esc(t)}" ${n.types.includes(t) ? "checked" : ""}>
+        <span><b>${esc(this._t("nt_" + t))}</b><br><span class="muted">${esc(this._t("ntd_" + t))}</span></span></label>`).join("");
+    return `
+      <h2>${esc(this._t("notifications"))}</h2>
+      <div class="card">
+        ${n.enabled
+          ? `<p class="muted">${esc(this._t("notifyTo"))}: ${esc(n.targets.join(", "))}</p>`
+          : `<p class="warnline">${esc(this._t("notifyNoTarget"))}</p>`}
+        ${types}
+        <div class="sactions"><button class="zbtn" data-test-notify="1" ${n.enabled ? "" : "disabled"}>${esc(this._t("testNotify"))}</button></div>
+      </div>
+      <h2>${esc(this._t("airingTitle"))}</h2>
+      <div class="card"><p class="body14">${esc(this._t("airingHelp"))}</p></div>
+      <h2>${esc(this._t("controlSettings"))}</h2>
+      <div class="card"><p class="muted">${esc(this._t("controlSettingsHelp"))}</p>
+        <div class="sactions"><button class="zbtn" data-modal="home">${esc(this._t("openControlSettings"))}</button></div></div>`;
+  }
+
   _detailsTab(entry, currency) {
     const v = entry.result?.values || {};
     const recs = entry.recommendations || [];
@@ -1848,6 +1893,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         overview: () => this._overviewTab(entry, currency),
         rooms: () => this._roomsTab(entry, currency),
         control: () => this._controlTab(entry),
+        settings: () => this._settingsTab(entry),
         details: () => this._detailsTab(entry, currency),
       }[tab]();
       body = `${!result ? `<div class="card notice"><p>${esc(this._t("noAnalysis"))}</p></div>` : ""}${inner}`;
@@ -1863,7 +1909,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="last">${esc(this._t("lastAnalysis"))}: ${esc(last)}</div>
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
-      <nav class="tabs">${["overview", "rooms", "control", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
+      <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
       <div class="content">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
@@ -1919,6 +1965,21 @@ class HeatingOptimizerPanel extends HTMLElement {
       }
       this._dataKey = null;
       await this._load();
+    }));
+    root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
+      const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
+      try { await this._hass.callWS({ type: "heating_optimizer/set_notify", types }); } catch (err) { this._error = err?.message || String(err); }
+      this._dataKey = null;
+      await this._load();
+    }));
+    root.querySelectorAll("[data-test-notify]").forEach((el) => el.addEventListener("click", async () => {
+      el.disabled = true;
+      try {
+        await this._hass.callWS({ type: "heating_optimizer/test_notify" });
+        el.textContent = this._t("testSent");
+      } catch (err) {
+        el.textContent = err?.message || String(err);
+      }
     }));
     root.querySelectorAll("[data-toggle-hidden]").forEach((el) => el.addEventListener("click", () => {
       this._showHidden = !this._showHidden;
@@ -2231,6 +2292,9 @@ const STYLE = `
   .mbody .tgl { margin: 6px 0; display: flex; }
   .batlow { color: var(--error-color, #c62828); --mdc-icon-size: 20px; }
   .batok { color: var(--secondary-text-color); --mdc-icon-size: 18px; }
+  .body14 { font-size: 14px; line-height: 1.5; }
+  .setrow { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--divider-color); font-size: 14px; }
+  .setrow input { margin-top: 3px; }
   .wins { list-style: none; padding: 0; margin: 6px 0; }
   .wins li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
   .wins ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }

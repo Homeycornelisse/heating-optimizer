@@ -1,8 +1,8 @@
 """WebSocket API for the Heating Optimizer sidebar panel.
 
 Reads the analysis and control state; the only writes are resuming a paused
-room, saving a room's own weekly schedule (admins only) and hiding or
-snoozing advice.
+room, saving a room's own weekly schedule, choosing notifications, sending a
+test notification (admins only) and hiding or snoozing advice.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import BATTERY_LOW_PERCENT, CONF_AREA, DOMAIN, SUBENTRY_ROOM
+from .const import BATTERY_LOW_PERCENT, CONF_AREA, DOMAIN, NOTIFY_TYPES, SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
 from .heating_core.analytics.assessment import REFERENCE_HOUSEHOLD_GAS, Finding, assess
 from .heating_core.control.timewindow import normalize_week
@@ -30,6 +30,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_resume)
     websocket_api.async_register_command(hass, ws_set_schedule)
     websocket_api.async_register_command(hass, ws_dismiss)
+    websocket_api.async_register_command(hass, ws_set_notify)
+    websocket_api.async_register_command(hass, ws_test_notify)
 
 
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
@@ -193,6 +195,40 @@ async def ws_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
 
 
+def _notifier(hass: HomeAssistant):
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        notifier = getattr(getattr(entry, "runtime_data", None), "notifier", None)
+        if notifier is not None:
+            return notifier
+    return None
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/set_notify", vol.Required("types"): [vol.In(NOTIFY_TYPES)]}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_set_notify(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    notifier = _notifier(hass)
+    if notifier is None or notifier.store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    await notifier.store.async_set_notify_types(sorted(set(msg["types"])))
+    connection.send_result(msg["id"], {"types": sorted(notifier.types)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_notify"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_notify(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    notifier = _notifier(hass)
+    if notifier is None or not notifier.enabled:
+        connection.send_error(msg["id"], "no_target", "No notification target configured")
+        return
+    await notifier.async_alert("test", f"test:{dt_util.utcnow().timestamp()}", {})
+    connection.send_result(msg["id"], {"sent": True})
+
+
 def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     home = entry.runtime_data.home
@@ -219,6 +255,7 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
             "known_heat_loss": home.known_heat_loss,
         },
         "result": None,
+        "notify": _notify_payload(entry),
         "control": _control_payload(hass, entry),
         "rooms": [],
         "recommendations": [],
@@ -314,6 +351,18 @@ def ws_result(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         e for e in hass.config_entries.async_loaded_entries(DOMAIN) if getattr(e, "runtime_data", None)
     ]
     connection.send_result(msg["id"], {"entries": [entry_payload(hass, e) for e in entries]})
+
+
+def _notify_payload(entry: HeatingOptimizerConfigEntry) -> dict[str, Any]:
+    n = getattr(entry.runtime_data, "notifier", None)
+    if n is None:
+        return {"enabled": False, "targets": [], "types": [], "all_types": list(NOTIFY_TYPES)}
+    return {
+        "enabled": n.enabled,
+        "targets": [*n.entities, *([f"notify.{n.service}"] if n.service else [])],
+        "types": sorted(n.types),
+        "all_types": list(NOTIFY_TYPES),
+    }
 
 
 def _batteries(hass: HomeAssistant, rc, area_id: str | None) -> list[dict[str, Any]]:
