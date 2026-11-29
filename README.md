@@ -2,88 +2,119 @@
 
 *Door [Homey Cornelisse](https://homeycornelisse.nl). English summary below.*
 
-Een lokale, merkonafhankelijke Home Assistant-integratie die leert hoe jouw
-woning opwarmt en afkoelt, wat verwarmen echt kost en waar je kunt besparen
-zonder comfort in te leveren. Standaard **leest hij alleen en adviseert hij**.
-Zet je de **automatische regeling** aan, dan stelt hij per ruimte de
-doeltemperatuur van je thermostaat in op basis van je comfortschema en wat
-hij over je huis heeft geleerd. Ketel- en veiligheidsinstellingen raakt hij
-nooit aan.
+**Een slimme coach voor je verwarming in Home Assistant.** Heating Optimizer
+leert hoe jouw huis opwarmt en afkoelt, verwarmt elke kamer alleen als dat
+nodig is, en vertelt je in gewone taal of je slim stookt en wat het kost.
+Alles lokaal: geen cloud, geen abonnement.
 
-> Liever "onbekend" dan een verzonnen getal. Elke waarde vermeldt of hij
-> **gemeten**, **berekend** of **geschat** is, met een betrouwbaarheid en
-> waar mogelijk een bandbreedte.
+> Zie het als een ervaren chauffeur voor je cv. Niet vol gas en dan remmen,
+> maar vooruitkijken: op tijd beginnen met verwarmen, iets eerder stoppen
+> omdat de kamer nog even warm blijft, en niet stoken als het raam openstaat.
 
-## Wat het doet (fase 1)
+## Wat doet het?
 
-- **Per ruimte**: opwarmsnelheid, afkoelsnelheid, opwarmtijd, hersteltijd per
-  graad, thermische tijdconstante (RC-model), hoeveel warmte uit de rest van
-  de woning komt, temperatuurstabiliteit, doorschieting, verwarmingsuren.
-- **Woning**: gasverbruik vandaag, geschat verwarmingsgas (gesplitst van warm
-  water en koken), verwarmingskosten vandaag en deze maand, kosten per kWh
-  warmte, omslagpunt-COP voor warmtepomp of airco, warmteverlies in W/K
-  (alleen als de data het onderbouwt), seizoensschatting.
-- **Datakwaliteit**: herkent ontbrekende data, bevroren waarden,
-  onmogelijke temperatuursprongen (bijvoorbeeld een sensor op de radiator),
-  tellerresets en eenheidsverschillen.
-- **Adviezen** met probleem, onderbouwing, oorzaak, voorstel, betrouwbaarheid
-  en comfortimpact. Technische inregeling altijd via een erkende installateur.
-- **Automatische regeling (optioneel)**: uit, schaduw (alleen tonen) of
-  actief. Voorverwarmen op basis van de geleerde opwarmtijd, eerder
-  terugschakelen als de kamer nog warm genoeg blijft, raam-open-detectie, een
-  ondergrens tegen schimmel en een pauze zodra je zelf de temperatuur
-  verandert.
-- **Eigen tab "Heating Optimizer" in de zijbalk** met alle adviezen, uitleg per
-  waarde, een temperatuurgrafiek per ruimte en de datakwaliteit.
-- **Export** naar JSON en CSV voor eigen onderzoek.
+**Het leert je huis kennen.** Uit de metingen die Home Assistant al bewaart:
+hoe snel elke kamer opwarmt en afkoelt, hoeveel warmte je huis verliest en
+waar warmte vandaan komt. Is er te weinig data, dan zegt hij dat eerlijk;
+hij verzint geen getallen.
 
-Werkt met Tado, OpenTherm, ESPHome, generieke thermostaten, airco's,
-elektrische verwarming en P1-meters, via standaard HA-entiteiten.
+**Het regelt per kamer.** Per kamer kies je wanneer het warm moet zijn: een
+weekschema in de app zelf, tijden uit een andere entiteit, of op
+aanwezigheid. Daarbuiten gaat de kamer naar een zuinige temperatuur.
+Voorverwarmen en uitlopen gaan vanzelf. Met meerdere sensoren in een kamer
+regelt hij op het gemiddelde.
 
-## Installatie
+**Het let op wat er gebeurt.**
+- Raam of deur een paar minuten open: verwarming omlaag, daarna weer verder.
+  Met een melding als de kamer genoeg gelucht is.
+- Iedereen weg, of zomer: niet stoken.
+- Een radiator die uren warmte vraagt maar geen warmte geeft: hij stopt met
+  vragen, zodat de ketel niet voor niets draait, en waarschuwt je.
+- Batterij bijna leeg, sensor vastgelopen: je ziet het meteen.
 
-Zie [docs/INSTALLATION.md](docs/INSTALLATION.md). Kort: voeg deze repository
-toe als aangepaste HACS-repository, installeer, herstart, voeg de integratie
-toe en klik per ruimte op **Ruimte toevoegen**.
+**Het legt uit en adviseert.**
+- Een score: "Je stookt slim", "Kan slimmer" of "Hier lekt geld weg", met de
+  redenen erbij.
+- Wat warmte nu kost, bijvoorbeeld "je hele huis op 20 °C kost nu ongeveer
+  15 cent per uur", en wat één graad lager scheelt.
+- Je gasverbruik eerlijk vergeleken: gecorrigeerd voor hoe koud het was.
+- Eén lijst met verbeterpunten, op volgorde van wat het oplevert.
+
+**Het kijkt naar je ketel** (optioneel). Met een slimme stekker, watermeter
+of OpenTherm: branduren, pendelen, hoeveel tijd naar warm water gaat, warm
+water 's nachts uit, en meten wat een lagere aanvoertemperatuur oplevert.
+
+Ketel- en veiligheidsinstellingen raakt hij nooit aan. Hij zet alleen de
+doeltemperatuur van je thermostaten (en, als je dat kiest, het warme water).
+
+## Werkt met
+
+Tado, OpenTherm, ESPHome, Zigbee-radiatorkranen, generieke thermostaten,
+airco's, elektrische verwarming en P1-meters: alles wat in Home Assistant
+een thermostaat of sensor is.
+
+## Aan de slag
+
+1. Installeer via HACS (aangepaste repository) en herstart Home Assistant.
+2. Voeg de integratie toe: Instellingen → Apparaten en diensten → Heating
+   Optimizer.
+3. Open de tab **Heating Optimizer** in de zijbalk → **Instellingen** →
+   **Ruimtes** → **Ruimte toevoegen**. Kies een gebied; thermostaat en
+   sensoren worden vanzelf ingevuld.
+4. Maak per kamer een weekschema (Regeling → tandwiel).
+5. Zet de regeling op **Schaduw** om eerst te zien wat hij zou doen, of
+   meteen op **Actief**.
+
+Meer uitleg: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+## Eerlijk over getallen
+
+Elke waarde vermeldt of hij **gemeten**, **berekend** of **geschat** is, met
+een betrouwbaarheid. Liever "onbekend" dan een verzonnen getal. Alle formules
+staan in [docs/CALCULATIONS.md](docs/CALCULATIONS.md).
 
 ## Documentatie
 
 | Document | Inhoud |
 |---|---|
-| [PROJECT.md](docs/PROJECT.md) | Doel, uitgangspunten, bevindingen testinstallatie |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Opbouw, ontwerpkeuzes, adaptercontract (Homey) |
+| [INSTALLATION.md](docs/INSTALLATION.md) | Installeren en instellen |
+| [CALCULATIONS.md](docs/CALCULATIONS.md) | Alle berekeningen en aannames |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Opbouw en ontwerpkeuzes |
 | [DATA_MODEL.md](docs/DATA_MODEL.md) | Modellen en exportformaat |
-| [CALCULATIONS.md](docs/CALCULATIONS.md) | Alle formules en aannames |
-| [ROADMAP.md](docs/ROADMAP.md) | Fases, status, open punten |
-| [CHANGELOG.md](CHANGELOG.md) | Wijzigingen |
+| [ROADMAP.md](docs/ROADMAP.md) | Plannen |
+| [CHANGELOG.md](CHANGELOG.md) | Wijzigingen per versie |
 
 ## Privacy
 
 Geen cloud, geen telemetrie, geen externe verbindingen. Alle data blijft in
-je eigen Home Assistant. Diagnostiek is geanonimiseerd.
+je eigen Home Assistant.
 
 ## Ontwikkelen
 
 ```bash
-pytest tests/core                        # rekenkern, geen Home Assistant nodig
 pip install -r requirements_test.txt
-pytest                                   # alles, incl. integratietests
+pytest tests/core      # rekenkern, zonder Home Assistant
+pytest                 # alles, inclusief integratietests
 ```
 
 ---
 
 ## English
 
-Heating Optimizer is a local, vendor-neutral Home Assistant integration. It
-is read-only by default; an optional automatic control mode (off / shadow /
-active) sets room thermostat setpoints from a comfort schedule and what it
-learned about the house. It learns per-room heating and cooling behaviour (rates, RC time
-constant, heat from neighbouring rooms), estimates heating cost from your gas
-meter (split from hot water and cooking), detects data problems such as
-sensors mounted on radiators, and gives rule-based advice. Every value is
-labelled measured, calculated or estimated, with a confidence and, where
-possible, a range. Missing data is never invented. Configure it in the UI;
-rooms are added per Home Assistant area. Dutch and English translations are
-included. See the `docs/` folder (Dutch) for details.
+**A smart coach for your heating in Home Assistant.** Heating Optimizer
+learns how your home heats up and cools down, heats each room only when
+needed, and tells you in plain language whether you heat smartly and what it
+costs. Fully local: no cloud, no subscription.
+
+It controls room thermostats from a weekly schedule, time entities or
+presence; preheats and coasts automatically; turns heating down when a
+window or door is open, when everybody is away and in summer; stops asking
+heat from a radiator that gives none; and shows low batteries and stuck
+sensors. The dashboard gives a heating score with reasons, the cost of heat
+right now, weather-corrected gas use and one list of improvements.
+Optionally it watches the boiler (burner hours, short cycling, hot water
+share, hot water schedule, flow temperature comparison). Every value is
+labelled measured, calculated or estimated; missing data is never invented.
+Dutch and English are included; details in `docs/` (Dutch).
 
 License: MIT.

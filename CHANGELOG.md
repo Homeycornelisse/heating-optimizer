@@ -2,6 +2,23 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.5] - 2026-11-29
+
+### Gewijzigd
+- Batterijen per ruimte: automatisch tellen alleen nog de thermostaat en
+  apparaten in het gebied van dezelfde integratie als die thermostaat mee
+  (zoals Tado-radiatorkranen). Weerstations, knoppen en andere apparaten in
+  dezelfde ruimte vallen weg. Zelf gekozen batterijen blijven meetellen.
+
+## [0.12.4] - 2026-11-29
+
+### Gewijzigd
+- Nieuwe README in gewone taal.
+- Ketelkaart: de eerste tegel heet nu "Ketel nu: draait / staat stil".
+- De tabel met maximale aanvoertemperaturen heeft per regel een kruisje om
+  een instelling te verwijderen, en zegt duidelijk dat het een logboek is:
+  de temperatuur zelf stel je in de Tado-app of op de ketel in.
+
 ## [0.12.3] - 2026-11-29
 
 ### Gewijzigd

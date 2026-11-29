@@ -591,24 +591,42 @@ async def test_window_or_door_delay(hass: HomeAssistant, freezer) -> None:
 
 
 async def test_room_batteries(hass: HomeAssistant) -> None:
-    """Batteries: picked by the user, or found in the room's area; low at <= 20 % (SYNTHETIC)."""
+    """Only heating batteries: the thermostat's integration in the room's area, plus picked ones (SYNTHETIC)."""
+    from homeassistant.helpers import area_registry as ar
+    from homeassistant.helpers import device_registry as dr
+
     from custom_components.heating_optimizer.websocket import entry_payload
 
+    area = ar.async_get(hass).async_create("Bedroom")
+    tado = MockConfigEntry(domain="tado_like")
+    tado.add_to_hass(hass)
+    weather = MockConfigEntry(domain="weather_like")
+    weather.add_to_hass(hass)
+    dev_reg, ent_reg = dr.async_get(hass), er.async_get(hass)
+
+    def device(entry, ident):
+        d = dev_reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(entry.domain, ident)})
+        dev_reg.async_update_device(d.id, area_id=area.id)
+        return d
+
+    zone, valve, station = device(tado, "zone"), device(tado, "valve"), device(weather, "station")
+    ent_reg.async_get_or_create("climate", "tado_like", "zone", suggested_object_id="bedroom",
+                                config_entry=tado, device_id=zone.id)
+    ent_reg.async_get_or_create("binary_sensor", "tado_like", "valve_bat", suggested_object_id="valve_battery",
+                                config_entry=tado, device_id=valve.id)
+    ent_reg.async_get_or_create("sensor", "weather_like", "station_bat", suggested_object_id="station_battery",
+                                config_entry=weather, device_id=station.id)
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(18.0))
     hass.states.async_set("binary_sensor.valve_battery", "on", {"device_class": "battery", "friendly_name": "Valve"})
-    ent_reg = er.async_get(hass)
-    for uid, eid in (("pir", "sensor.pir_battery"), ("door", "sensor.door_battery")):
-        e = ent_reg.async_get_or_create("sensor", "test", uid, suggested_object_id=eid.split(".")[1])
-        ent_reg.async_update_entity(e.entity_id, area_id="bedroom")
-    hass.states.async_set("sensor.pir_battery", "64", {"device_class": "battery", "unit_of_measurement": "%"})
-    hass.states.async_set("sensor.door_battery", "12", {"device_class": "battery", "unit_of_measurement": "%"})
+    hass.states.async_set("sensor.station_battery", "1", {"device_class": "battery", "unit_of_measurement": "%"})
+    hass.states.async_set("sensor.picked_battery", "64", {"device_class": "battery", "unit_of_measurement": "%"})
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={"heat_source": "gas_boiler"},
         subentries_data=[
             ConfigSubentryData(
-                data={"area_id": "bedroom", "climate_entity": "climate.bedroom",
-                      "battery_entities": ["binary_sensor.valve_battery"]},
+                data={"area_id": area.id, "climate_entity": "climate.bedroom",
+                      "battery_entities": ["sensor.picked_battery"]},
                 subentry_type=SUBENTRY_ROOM, title="Bedroom", unique_id="bedroom",
             )
         ],
@@ -618,10 +636,10 @@ async def test_room_batteries(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     bats = entry_payload(hass, entry)["rooms"][0]["batteries"]
     by_id = {b["entity_id"]: b for b in bats}
-    assert set(by_id) == {"binary_sensor.valve_battery", "sensor.pir_battery", "sensor.door_battery"}
-    assert by_id["binary_sensor.valve_battery"]["low"] and by_id["sensor.door_battery"]["low"]
-    assert not by_id["sensor.pir_battery"]["low"] and by_id["sensor.pir_battery"]["level"] == 64
-    assert bats[-1]["entity_id"] == "sensor.pir_battery"  # low ones first
+    # the weather station in the same room is not heating equipment
+    assert set(by_id) == {"binary_sensor.valve_battery", "sensor.picked_battery"}
+    assert by_id["binary_sensor.valve_battery"]["low"] and not by_id["sensor.picked_battery"]["low"]
+    assert bats[0]["entity_id"] == "binary_sensor.valve_battery"  # low ones first
 
 
 async def test_average_of_all_heads_and_sensors(hass: HomeAssistant, freezer) -> None:
