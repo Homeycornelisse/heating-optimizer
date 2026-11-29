@@ -119,7 +119,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             try:
                 written.extend(await hass.async_add_executor_job(_write_files, folder, files))
             except OSError as err:
-                raise HomeAssistantError(f"Could not write report: {err}") from err
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="export_failed",
+                    translation_placeholders={"folder": folder, "error": str(err)},
+                ) from err
         return {"files": written}
 
     hass.services.async_register(DOMAIN, SERVICE_REFRESH, _refresh, schema=vol.Schema({vol.Optional("config_entry_id"): cv.string}))

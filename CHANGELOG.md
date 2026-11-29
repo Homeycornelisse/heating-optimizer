@@ -2,6 +2,22 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.13.2] - 2026-11-29
+
+Kwaliteit: alle regels tot en met niveau zilver van de Home Assistant
+Integration Quality Scale (zie `quality_scale.yaml`).
+
+### Verbeterd
+- Elk veld in het instelscherm heeft een korte uitleg (Nederlands en Engels).
+  Bij de afwezig-schakelaar staat nu dat hij aan moet staan als iedereen weg
+  is (een "thuismodus"-schakelaar werkt precies andersom).
+- Lukt het opslaan van een rapport niet, dan is de foutmelding vertaald en
+  noemt hij de map.
+- Documentatie: alle instellingen met standaardwaarde en uitleg in
+  `docs/INSTALLATION.md`.
+- Tests: van 91 naar boven 95 % van de code; instelscherm 100 %, meldingen
+  en websocket inclusief foutpaden.
+
 ## [0.13.1] - 2026-11-29
 
 ### Opgelost

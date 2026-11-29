@@ -11,11 +11,11 @@ rules:
     status: done
     comment: coordinator.py and entity.py; the calculations live in heating_core.
   config-flow-test-coverage:
-    status: todo
-    comment: config_flow.py is at 77 %; error paths and the room reconfigure flow are not covered.
+    status: done
+    comment: 100 %.
   config-flow:
-    status: todo
-    comment: Works, but only a few fields have a data_description.
+    status: done
+    comment: Every field has a data_description (en, nl).
   dependency-transparency:
     status: done
     comment: No external requirements.
@@ -45,12 +45,12 @@ rules:
 
   # Silver
   action-exceptions:
-    status: todo
-    comment: export_report raises an untranslated HomeAssistantError on a write error.
+    status: done
+    comment: ServiceValidationError for wrong input, translated HomeAssistantError when writing fails.
   config-entry-unloading: done
   docs-configuration-parameters:
-    status: todo
-    comment: The options are explained in the UI, but not all of them in the docs.
+    status: done
+    comment: docs/INSTALLATION.md, section "Alle instellingen".
   docs-installation-parameters: done
   entity-unavailable: done
   integration-owner: done
@@ -62,8 +62,8 @@ rules:
     status: exempt
     comment: No authentication.
   test-coverage:
-    status: todo
-    comment: 91 % overall; notifier.py 68 %, config_flow.py 77 %, websocket.py 82 %. Target above 95 %.
+    status: done
+    comment: Above 95 % overall.
 
   # Gold
   devices: done

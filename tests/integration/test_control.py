@@ -825,3 +825,32 @@ async def test_thermostat_switched_off_while_away_resumes_when_home(hass: HomeAs
     await control.async_evaluate()
     assert room.paused_until is None
     assert calls[-1].data["temperature"] == 20.0
+
+
+async def test_hot_water_learning_from_recorder_statistics(hass: HomeAssistant) -> None:
+    """Hourly statistics (m³ and W) become a weekday/hour profile; failures never stop control (SYNTHETIC)."""
+    from datetime import datetime
+    from unittest.mock import patch
+
+    await hass.config.async_set_time_zone("UTC")
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("sensor.water", "12.0", {"unit_of_measurement": "m³"})
+    start = datetime(2026, 11, 2, 7, tzinfo=dt_util.UTC)  # a Monday 07:00
+    water_rows, power_rows = [], []
+    for day in range(14):
+        for hour in range(24):
+            t = (start + timedelta(days=day, hours=hour - 7)).timestamp()
+            shower = hour == 7
+            water_rows.append({"start": t, "change": 0.04 if shower else 0.0})
+            power_rows.append({"start": t, "mean": 60.0 if shower else 2.0})
+    stats = {"sensor.water": water_rows, "sensor.cv": power_rows}
+    cfg = {"water_entity": "sensor.water", "power_entity": "sensor.cv", "dhw_smart": True}
+    with patch("homeassistant.components.recorder.statistics.statistics_during_period", return_value=stats):
+        profile = await control._dhw_learn(cfg, dt_util.utcnow())
+    assert profile.days == 14 and profile.share[(0, 7)] == 1.0
+
+    await control.store.async_set_boiler(cfg)
+    with patch.object(type(control), "_dhw_learn", side_effect=RuntimeError("recorder busy")):
+        await control._dhw_refresh_profile(dt_util.utcnow())  # logged, not raised
+    assert control._dhw_profile is None
