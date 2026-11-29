@@ -10,7 +10,7 @@
 
 const I18N = {
   nl: {
-    testSent: "Verstuurd ✓", notifications: "Meldingen", notifyTo: "Meldingen gaan naar", testNotify: "Testmelding sturen",
+    hiddenWord: "verborgen", testSent: "Verstuurd ✓", notifications: "Meldingen", notifyTo: "Meldingen gaan naar", testNotify: "Testmelding sturen",
     notifyNoTarget: "Nog geen ontvanger ingesteld. Kies je telefoon via Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Meldingen.",
     nt_airing: "Luchten klaar", ntd_airing: "Raam of deur open en de kamer is afgekoeld tot het doel: je kunt weer dichtdoen.",
     nt_window: "Raam open tijdens verwarmen", ntd_window: "Een raam of deur staat langer dan 30 minuten open terwijl de radiator nog warm is.",
@@ -44,7 +44,7 @@ const I18N = {
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Er is niets gevonden dat energie verspilt.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
-    whyScore: "Waarom deze score?", scoreHelp: "De score begint op 100. Alles wat energie of comfort kost, gaat eraf. Sensorproblemen tellen niet mee: een kapotte sensor is geen slecht stookgedrag. Verborgen punten tellen ook niet mee.",
+    whyScore: "Waarom deze score?", scoreHelp: "De score begint op 100. Alles wat energie of comfort kost, gaat eraf. Sensorproblemen tellen niet mee: een kapotte sensor is geen slecht stookgedrag. Verborgen punten tellen wel mee: een melding wegklikken verandert niets aan hoe je stookt.",
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
@@ -180,7 +180,7 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
-    testSent: "Sent ✓", notifications: "Notifications", notifyTo: "Notifications go to", testNotify: "Send test notification",
+    hiddenWord: "hidden", testSent: "Sent ✓", notifications: "Notifications", notifyTo: "Notifications go to", testNotify: "Send test notification",
     notifyNoTarget: "No recipient yet. Pick your phone via Settings → Devices & services → Heating Optimizer → Configure → Notifications.",
     nt_airing: "Airing done", ntd_airing: "Window or door open and the room has cooled to its target: you can close it again.",
     nt_window: "Window open while heating", ntd_window: "A window or door has been open for more than 30 minutes while the radiator is still warm.",
@@ -214,7 +214,7 @@ const I18N = {
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Nothing found that wastes energy.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
-    whyScore: "Why this score?", scoreHelp: "The score starts at 100. Everything that costs energy or comfort is deducted. Sensor problems do not count: a broken sensor is not bad heating. Hidden items do not count either.",
+    whyScore: "Why this score?", scoreHelp: "The score starts at 100. Everything that costs energy or comfort is deducted. Sensor problems do not count: a broken sensor is not bad heating. Hidden items still count: hiding a message does not change how you heat.",
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
@@ -1712,7 +1712,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       ? `<div class="ring ${verdict}"><ha-icon icon="${verdict === "summer" ? "mdi:weather-sunny" : "mdi:help-circle-outline"}"></ha-icon></div>`
       : `<div class="ring ${verdict}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" class="trk"/><circle cx="18" cy="18" r="15.9" class="val" stroke-dasharray="${score} 100"/></svg><span>${score}</span></div>`;
     const list = reasons.filter((r) => r.code !== "summer" && r.code !== "no_rooms").slice(0, 5)
-      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}</span>${r.points ? `<em>−${r.points}</em>` : ""}</li>`).join("");
+      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}${r.hidden ? ` <span class="muted">(${esc(this._t("hiddenWord"))})</span>` : ""}</span>${r.points ? `<em>−${r.points}</em>` : ""}</li>`).join("");
     const out = entry.result?.values?.outdoor_now;
     const quality = entry.result?.data_quality;
     const chips = [

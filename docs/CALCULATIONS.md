@@ -333,7 +333,8 @@ zonder comforttijd 5 (maximaal 15); deze week ≥ 15 % meer gas per graaddag
 dan normaal 10; per open verbeterpunt: verwarmen met open raam 15,
 doorschieten 8, schimmelrisico door te laag stoken 8, doel niet gehaald 4,
 vochtige lucht 3, droge lucht 2. Sensor- en informatiepunten tellen niet
-mee, net als punten die de gebruiker heeft verborgen. 80 of hoger is
+mee. Punten die de gebruiker heeft verborgen of gesnoozed tellen wel mee: een
+melding wegklikken verandert niets aan hoe het huis wordt gestookt. 80 of hoger is
 "slim", 60 tot 80 "redelijk", daaronder "hier lekt geld weg".
 
 Het referentiegetal "gemiddeld Nederlands huishouden rond 1.100 m³ per jaar,

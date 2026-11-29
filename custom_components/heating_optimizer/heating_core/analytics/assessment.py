@@ -221,11 +221,15 @@ def assess(
 
     seen: set[str] = set()
     for f in findings:
-        if f.dismissed or f.weight == 0 or f.key in seen:
+        # Hidden or snoozed advice still counts: hiding a message does not
+        # change how the house is heated.
+        if f.weight == 0 or f.key in seen:
             continue
         seen.add(f.key)
         score -= f.weight
-        reasons.append({"code": "finding", "sign": -1, "points": f.weight, "finding": f.code, "room": f.room})
+        reasons.append(
+            {"code": "finding", "sign": -1, "points": f.weight, "finding": f.code, "room": f.room, "hidden": f.dismissed}
+        )
 
     score = max(0, min(100, score))
     verdict = "good" if score >= 80 else "fair" if score >= 60 else "poor"

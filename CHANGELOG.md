@@ -2,6 +2,14 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.7] - 2026-11-30
+
+### Opgelost
+- Een verbeterpunt verbergen of een week snoozen verhoogde de stookscore.
+  Verborgen punten tellen nu gewoon mee: een melding wegklikken verandert
+  niets aan hoe je stookt. Onder "Waarom deze score?" staan ze met
+  "(verborgen)" erachter.
+
 ## [0.9.6] - 2026-11-29
 
 ### Gewijzigd
