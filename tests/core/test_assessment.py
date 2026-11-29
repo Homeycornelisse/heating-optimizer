@@ -71,28 +71,43 @@ def known(v):
     return Value(v, "m³/DD", "calculated", "high")
 
 
-def test_verdict_good_fair_poor_and_summer():
-    base = dict(rooms_total=3, rooms_without_comfort=0, week=known(0.19), baseline=known(0.20), season="heating")
-    a = assess([], control_mode="active", **base)
+def test_score_from_measured_parts_only():
+    from heating_core.analytics.score import ScoreInputs
+
+    base = dict(rooms_total=3, rooms_without_comfort=0, season="heating")
+    good = ScoreInputs(use_ratio=0.98, use_reference="physics", use_week=0.29, use_expected=0.3,
+                       waste_share=0.0, waste_hours_per_day=0.0, heat_hours_per_day=8.0, comfort_deviation=0.15)
+    a = assess([], control_mode="active", inputs=good, **base)
     assert a.verdict == "good" and a.score == 100
-    assert a.reasons[0]["code"] in ("control_active", "use_same")
+    assert a.reasons[0]["code"] == "use_physics" and a.reasons[0]["sign"] == 1
 
+    # 20 % more gas than physics says, 10 % waste, rooms 0.7 °C off
+    bad = ScoreInputs(use_ratio=1.2, use_reference="physics", use_week=0.36, use_expected=0.3,
+                      waste_share=0.1, waste_hours_per_day=0.8, heat_hours_per_day=8.0, comfort_deviation=0.7)
     window = Finding("heating_window_open:r1", "heating_window_open", "Bedroom")
-    a = assess([window, Finding("overshoot:r2", "overshoot", "Living")], control_mode="off", **base)
-    assert a.score == 100 - 15 - 15 - 8 and a.verdict == "fair"
-    assert a.reasons[0]["points"] == 15  # biggest problem first
+    a = assess([window], control_mode="off", inputs=bad, **base)
+    # use 70/100 -> 15 lost, waste 70/100 -> 9 lost, comfort 80/100 -> 4 lost
+    assert a.score == 100 - 15 - 9 - 4 and a.verdict == "fair"
+    assert [r["points"] for r in a.reasons[:3]] == [15, 9, 4]
+    # advice and settings explain, but carry no points
+    assert all("points" not in r for r in a.reasons if r["code"] in ("finding", "control_off"))
+    # the same measurements with other advice give the same score
+    assert assess([], control_mode="active", inputs=bad, **base).score == a.score
 
-    # data findings do not count; duplicates count once; hidden advice still counts
-    a = assess(
-        [Finding("x:1", "sensor_flatline"), Finding("w:1", "heating_window_open", dismissed=True),
-         Finding("o:1", "overshoot"), Finding("o:1", "overshoot")],
-        control_mode="active", **base,
-    )
-    assert a.score == 100 - 15 - 8 and a.verdict == "fair"
-    assert any(r.get("hidden") for r in a.reasons)
 
-    a = assess([], control_mode="active", **{**base, "week": known(0.25)})
-    assert a.score == 90 and any(r["code"] == "use_up" for r in a.reasons)
+def test_score_with_missing_parts_and_special_cases():
+    from heating_core.analytics.score import ScoreInputs
 
+    base = dict(rooms_total=3, rooms_without_comfort=1, season="heating")
+    only_waste = ScoreInputs(waste_share=0.2, waste_hours_per_day=1.0, heat_hours_per_day=5.0)
+    a = assess([Finding("x:1", "sensor_flatline")], control_mode="shadow", inputs=only_waste, **base)
+    assert a.score == 40  # waste alone: 100 - 300·0.2
+    learning = next(r for r in a.reasons if r["code"] == "learning")
+    assert learning["parts"] == ["use", "comfort"]
+    assert not any(r["code"] == "finding" for r in a.reasons)  # data findings are not reasons
+    assert any(r["code"] == "rooms_without_comfort" for r in a.reasons)
+    none = assess([], control_mode="active", inputs=ScoreInputs(), **base)
+    assert none.score is None and none.verdict == "unknown"
+    assert assess([], control_mode="active", inputs=None, **base).verdict == "unknown"
     assert assess([], control_mode="active", **{**base, "season": "summer"}).verdict == "summer"
     assert assess([], control_mode="active", **{**base, "rooms_total": 0}).verdict == "unknown"

@@ -11,9 +11,11 @@ Three things, each simple enough to explain on screen:
   difference: ``P = UA × (T_in − T_out)``. With the house heat loss (W/K)
   and the price of useful heat this gives an honest "a warm house costs you
   € x per hour right now", and what one degree lower saves.
-* **Verdict.** A score from 100 down, with a short, explainable deduction
-  for each thing that wastes energy or comfort. Data problems lower the
-  certainty, not the score: a dead sensor is not bad heating.
+* **Verdict.** A score from measurements only: gas use against a stated
+  reference, measured waste hours and comfort (see ``score.py``). Advice
+  and settings explain the score but carry no points of their own. Data
+  problems lower the certainty, not the score: a dead sensor is not bad
+  heating.
 """
 
 from __future__ import annotations
@@ -32,8 +34,9 @@ SEASON_HOURS = 72
 #: and cooking), m³ per year. Only used as a rough frame of reference on screen.
 REFERENCE_HOUSEHOLD_GAS = 1100.0
 
-#: Points deducted per open finding, by recommendation code. Zero means the
-#: finding is about data or information, not about how the house is heated.
+#: Importance of an open finding, by recommendation code: used to order the
+#: advice. Zero means the finding is about data or information, not about how
+#: the house is heated, and it is not listed as a reason for the score.
 WEIGHTS: dict[str, int] = {
     "heating_window_open": 15,
     "heating_no_effect": 12,
@@ -190,56 +193,69 @@ def assess(
     control_mode: str | None,
     rooms_total: int,
     rooms_without_comfort: int,
-    week: Value,
-    baseline: Value,
     season: str,
+    inputs: Any = None,
 ) -> Assessment:
-    """Score 0-100 with the reasons behind it (each reason is a code + params)."""
+    """Score 0-100 from measurements, with the reasons behind it.
+
+    The points come only from the measured parts in ``inputs`` (use, waste,
+    comfort; see analytics/score.py), so the score can be checked. Control
+    mode, rooms without a comfort time and open advice are listed as
+    explanations, without points of their own: they matter only through
+    what they do to the measurements.
+    """
+    from .score import combine, part_scores
+
     if season == "summer":
         return Assessment(None, "summer", [{"code": "summer", "sign": 0}])
     if rooms_total == 0:
         return Assessment(None, "unknown", [{"code": "no_rooms", "sign": 0}])
-    score = 100
+    parts = part_scores(inputs) if inputs is not None else {}
+    score, lost = combine(parts)
     reasons: list[dict[str, Any]] = []
+
+    if "use" in parts:
+        pct = round((inputs.use_ratio - 1.0) * 100)
+        reasons.append({
+            "code": f"use_{inputs.use_reference}", "sign": -1 if lost["use"] else 1, "points": lost["use"],
+            "pct": pct, "week": inputs.use_week, "expected": inputs.use_expected,
+        })
+    if "waste" in parts:
+        reasons.append({
+            "code": "waste", "sign": -1 if lost["waste"] else 1, "points": lost["waste"],
+            "pct": round(inputs.waste_share * 100), "hours": inputs.waste_hours_per_day,
+            "heat_hours": inputs.heat_hours_per_day,
+        })
+    if "comfort" in parts:
+        reasons.append({
+            "code": "comfort", "sign": -1 if lost["comfort"] else 1, "points": lost["comfort"],
+            "dev": inputs.comfort_deviation,
+        })
+    missing = [k for k in ("use", "waste", "comfort") if k not in parts]
+    if missing:
+        reasons.append({"code": "learning", "sign": 0, "parts": missing})
 
     if control_mode == "active":
         reasons.append({"code": "control_active", "sign": 1})
     elif control_mode == "shadow":
-        score -= 8
-        reasons.append({"code": "control_shadow", "sign": -1, "points": 8})
+        reasons.append({"code": "control_shadow", "sign": -1})
     else:
-        score -= 15
-        reasons.append({"code": "control_off", "sign": -1, "points": 15})
-
+        reasons.append({"code": "control_off", "sign": -1})
     if rooms_without_comfort:
-        pts = min(15, 5 * rooms_without_comfort)
-        score -= pts
-        reasons.append({"code": "rooms_without_comfort", "sign": -1, "points": pts, "n": rooms_without_comfort})
-
-    if week.is_known and baseline.is_known and baseline.value:
-        change = (week.value - baseline.value) / baseline.value * 100
-        if change >= 15:
-            score -= 10
-            reasons.append({"code": "use_up", "sign": -1, "points": 10, "pct": round(change)})
-        elif change <= -5:
-            reasons.append({"code": "use_down", "sign": 1, "pct": round(-change)})
-        else:
-            reasons.append({"code": "use_same", "sign": 0})
+        reasons.append({"code": "rooms_without_comfort", "sign": -1, "n": rooms_without_comfort})
 
     seen: set[str] = set()
     for f in findings:
-        # Hidden or snoozed advice still counts: hiding a message does not
-        # change how the house is heated.
+        # Hidden advice is still listed: hiding a message does not change
+        # how the house is heated.
         if f.weight == 0 or f.key in seen:
             continue
         seen.add(f.key)
-        score -= f.weight
-        reasons.append(
-            {"code": "finding", "sign": -1, "points": f.weight, "finding": f.code, "room": f.room, "hidden": f.dismissed}
-        )
+        reasons.append({"code": "finding", "sign": -1, "finding": f.code, "room": f.room, "hidden": f.dismissed})
 
-    score = max(0, min(100, score))
+    if score is None:
+        return Assessment(None, "unknown", reasons)
     verdict = "good" if score >= 80 else "fair" if score >= 60 else "poor"
-    # Strongest negative reasons first, then the positive ones.
-    reasons.sort(key=lambda r: (r["sign"] >= 0, -r.get("points", 0)))
+    # Measured parts first (biggest loss first), then the explanations.
+    reasons.sort(key=lambda r: (r.get("points") is None, -(r.get("points") or 0), r["sign"] >= 0))
     return Assessment(score, verdict, reasons)

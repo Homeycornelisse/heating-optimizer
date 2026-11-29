@@ -80,12 +80,22 @@ const I18N = {
     why_control_active: "De automatische regeling is actief.", why_control_shadow: "De regeling staat op schaduw: hij laat zien wat hij zou doen, maar stuurt nog niet.",
     why_control_off: "De automatische regeling staat uit.", why_rooms_without_comfort: "{n} ruimte(s) zonder comforttijd: die verwarmen op de eigen thermostaat.",
     why_use_up: "Deze week {pct}% meer gas dan normaal voor hetzelfde weer.", why_use_down: "Deze week {pct}% minder gas dan normaal voor hetzelfde weer.",
-    why_use_same: "Je gasverbruik is normaal voor dit weer.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    why_use_same: "Je gasverbruik is normaal voor dit weer.",
+    why_use_physics_more: "Verbruik: {pct}% meer gas dan je huis volgens zijn warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag, zonder warm water).",
+    why_use_physics_less: "Verbruik: {pct}% minder gas dan je huis volgens zijn warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag).",
+    why_use_physics_same: "Verbruik: precies wat je huis volgens zijn warmteverlies nodig heeft ({week} m³ per graaddag).",
+    why_use_own_history_more: "Verbruik: deze week {pct}% meer gas per graaddag dan je huis eerder nodig had ({week} tegen {expected} m³, zonder warm water).",
+    why_use_own_history_less: "Verbruik: deze week {pct}% minder gas per graaddag dan je huis eerder nodig had ({week} tegen {expected} m³).",
+    why_use_own_history_same: "Verbruik: gelijk aan wat je huis eerder per graaddag nodig had ({week} m³).",
+    why_waste: "Verspilling: {pct}% van de verwarmingsuren was verspild ({hours} van {heat} uur per dag: raam open, radiator zonder effect of meestoken).",
+    why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur.",
+    why_learning: "Nog aan het leren: {parts}. Die tellen mee zodra er genoeg metingen zijn.",
+    part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
-    verdictSub_good: "Er is niets gevonden dat energie verspilt.", verdictSub_fair: "", verdictSub_poor: "",
+    verdictSub_good: "Verbruik, verspilling en comfort zitten goed.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
-    whyScore: "Waarom deze score?", scoreHelp: "De score begint op 100. Alles wat energie of comfort kost, gaat eraf. Sensorproblemen tellen niet mee: een kapotte sensor is geen slecht stookgedrag. Verborgen punten tellen wel mee: een melding wegklikken verandert niets aan hoe je stookt.",
+    whyScore: "Waarom deze score?", scoreHelp: "De score komt alleen uit metingen: verbruik (de helft), verspilling (30%) en comfort (20%). Bij elk onderdeel staat waarmee vergeleken wordt. Adviezen en instellingen verklaren de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze met de metingen doen. Sensorproblemen tellen niet mee.",
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
@@ -295,12 +305,22 @@ const I18N = {
     why_control_active: "Automatic control is active.", why_control_shadow: "Control is in shadow mode: it shows what it would do but does not steer yet.",
     why_control_off: "Automatic control is off.", why_rooms_without_comfort: "{n} room(s) without a comfort time: they heat on their own thermostat.",
     why_use_up: "This week {pct}% more gas than usual for the same weather.", why_use_down: "This week {pct}% less gas than usual for the same weather.",
-    why_use_same: "Your gas use is normal for this weather.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    why_use_same: "Your gas use is normal for this weather.",
+    why_use_physics_more: "Use: {pct}% more gas than your house needs for its heat loss ({week} vs {expected} m³ per degree day, without hot water).",
+    why_use_physics_less: "Use: {pct}% less gas than your house needs for its heat loss ({week} vs {expected} m³ per degree day).",
+    why_use_physics_same: "Use: exactly what your house needs for its heat loss ({week} m³ per degree day).",
+    why_use_own_history_more: "Use: this week {pct}% more gas per degree day than your house needed before ({week} vs {expected} m³, without hot water).",
+    why_use_own_history_less: "Use: this week {pct}% less gas per degree day than your house needed before ({week} vs {expected} m³).",
+    why_use_own_history_same: "Use: the same as your house needed per degree day before ({week} m³).",
+    why_waste: "Waste: {pct}% of the heating hours were wasted ({hours} of {heat} hours a day: window open, radiator without effect or a radiator without thermostat head).",
+    why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature.",
+    why_learning: "Still learning: {parts}. They count once there are enough measurements.",
+    part_use: "use", part_waste: "waste", part_comfort: "comfort", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
-    verdictSub_good: "Nothing found that wastes energy.", verdictSub_fair: "", verdictSub_poor: "",
+    verdictSub_good: "Use, waste and comfort are good.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
-    whyScore: "Why this score?", scoreHelp: "The score starts at 100. Everything that costs energy or comfort is deducted. Sensor problems do not count: a broken sensor is not bad heating. Hidden items still count: hiding a message does not change how you heat.",
+    whyScore: "Why this score?", scoreHelp: "The score comes only from measurements: use (half), waste (30%) and comfort (20%). Each part says what it is compared with. Advice and settings explain the score but carry no points themselves: they only count through what they do to the measurements. Sensor problems do not count.",
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
@@ -1914,7 +1934,14 @@ class HeatingOptimizerPanel extends HTMLElement {
       const rec = (entry.recommendations || []).find((x) => x.code === r.finding && (x.room || null) === (r.room || null));
       return `${r.room ? r.room + ": " : ""}${rec ? rec.title : r.finding}`;
     }
-    return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "");
+    const num = (v, d = 1) => (v == null ? "–" : this._fmtNumber(v, d));
+    if (r.code === "use_physics" || r.code === "use_own_history") {
+      const key = r.pct > 2 ? "_more" : r.pct < -2 ? "_less" : "_same";
+      return t(r.code + key).replace("{pct}", Math.abs(r.pct)).replace("{week}", num(r.week, 2)).replace("{expected}", num(r.expected, 2));
+    }
+    if (r.code === "learning") return t("learning").replace("{parts}", (r.parts || []).map((p) => this._t("part_" + p)).join(", "));
+    return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "")
+      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1));
   }
 
   _hero(entry, currency) {

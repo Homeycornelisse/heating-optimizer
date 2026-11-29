@@ -337,14 +337,11 @@ binnen-buiten: `P = UA × (20 − T_buiten)`. Met UA = 68,5 W/K en 5 °C buiten
 is dat ongeveer 1 kW; bij 0,144 € per kWh warmte ongeveer € 0,15 per uur.
 Eén graad lager scheelt `UA × 24 × 30 / 1000 × prijs` per maand.
 
-**Score.** Start op 100. Aftrek: regeling uit 15, schaduw 8; per ruimte
-zonder comforttijd 5 (maximaal 15); deze week ≥ 15 % meer gas per graaddag
-dan normaal 10; per open verbeterpunt: verwarmen met open raam 15,
-doorschieten 8, schimmelrisico door te laag stoken 8, doel niet gehaald 4,
-vochtige lucht 3, droge lucht 2. Sensor- en informatiepunten tellen niet
-mee. Punten die de gebruiker heeft verborgen of gesnoozed tellen wel mee: een
-melding wegklikken verandert niets aan hoe het huis wordt gestookt. 80 of hoger is
-"slim", 60 tot 80 "redelijk", daaronder "hier lekt geld weg".
+**Score.** Komt sinds 0.16.0 alleen uit metingen; zie sectie 15. 80 of
+hoger is "slim", 60 tot 80 "redelijk", daaronder "hier lekt geld weg".
+
+**Seizoen** gebruikt sinds 0.15.0 de geleerde stookgrens (sectie 14) als die
+bekend is.
 
 Het referentiegetal "gemiddeld Nederlands huishouden rond 1.100 m³ per jaar,
 inclusief warm water en koken" is alleen een indicatie op het scherm.
@@ -435,4 +432,31 @@ Gebruik:
 
 Let op: het model ziet gedrag als natuurkunde. Zet je de verwarming in het
 najaar pas laat aan, dan lijkt de grens lager dan hij fysiek is.
+
+## 15. Stookscore (`analytics/score.py`, `analytics/assessment.py`)
+
+De score komt alleen uit metingen, elk met een genoemde referentie:
+
+| Onderdeel | Gewicht | Meting | Punten van het onderdeel |
+|---|---|---|---|
+| Verbruik | 50 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1); niets af bij 1 of lager |
+| Verspilling | 30 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door alle verwarmingsuren | 100 − 300 × aandeel |
+| Comfort | 20 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel) | 100 − 40 × (afwijking − 0,2 °C) |
+
+**Referentie voor verbruik.** Met een bekend warmteverlies UA (W/K) is dat
+de natuurkunde: `UA × 24 / 1000 / (9,769 × rendement)` m³ per graaddag. Graaddagen
+tellen vanaf de stookgrens, en dat is precies waar UA × (stookgrens − T_buiten)
+het warmteverlies is dat de ketel moet leveren. Zonder UA is de referentie
+het eigen huis: de helling van de stookgrens-fit over de weken vóór de
+laatste 7 dagen. Dat meet of het slechter of beter gaat, niet of het huis
+altijd al zuinig was; de uitleg in het paneel noemt welke referentie is
+gebruikt.
+
+**Samenvoegen.** Onbekende onderdelen vallen weg en de rest wordt naar
+verhouding zwaarder; zonder enig onderdeel is er geen score. De verloren
+punten per onderdeel worden getoond en tellen op tot 100 − score.
+Regelstand, ruimtes zonder comforttijd en open adviezen staan als uitleg
+bij de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze
+met de metingen doen. Zo geeft hetzelfde huis met dezelfde metingen altijd
+dezelfde score.
 

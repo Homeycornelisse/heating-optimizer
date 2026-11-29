@@ -2,6 +2,19 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.16.0] - 2026-11-29
+
+### Gewijzigd
+- **De stookscore komt nu alleen uit metingen**, elk met een genoemde
+  referentie: verbruik (50 %): verwarmingsgas per graaddag tegen wat je huis
+  volgens zijn warmteverlies nodig heeft, of anders tegen je eigen eerdere
+  weken; verspilling (30 %): gemeten uren raam open, radiator zonder effect
+  en meestoken, als deel van alle verwarmingsuren; comfort (20 %): hoe ver
+  ruimtes van hun ingestelde temperatuur zitten. Adviezen, regelstand en
+  ruimtes zonder comforttijd staan erbij als uitleg, maar geven geen eigen
+  strafpunten meer. Onderdelen zonder genoeg metingen staan als "nog aan het
+  leren" vermeld.
+
 ## [0.15.0] - 2026-11-29
 
 ### Toegevoegd

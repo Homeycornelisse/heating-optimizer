@@ -81,6 +81,8 @@ class HomeResult:
     daily_rows: list[tuple[date, float, float]] = field(default_factory=list)
     #: Outdoor temperature above which this house needs no heating, learned.
     heating_limit: Value = field(default_factory=lambda: Value.unknown("°C", "Not calculated"))
+    #: Measurements behind the heating score (see analytics/score.py).
+    score_inputs: Any = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -112,6 +114,7 @@ class HomeResult:
                 )
             },
             "heat_cost_now": self.heat_cost_now,
+            "score_inputs": self.score_inputs.as_dict() if self.score_inputs is not None else None,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
             "recommendations": [r.as_dict() for r in self.recommendations],
@@ -381,6 +384,11 @@ def analyze_home(data: HomeData) -> HomeResult:
         else Value.unknown("m³", "Only for gas heating")
     )
     cost_now = heat_cost_now(loss.ua.value, out_now.value, hc)
+    score_inputs = _score_inputs(
+        data, profiles, recs, daily_rows, raw_days, limit_fit,
+        ua=loss.ua.value if gas_source and loss.ua.is_known else None,
+        efficiency=cfg.heat_source.effective_efficiency,
+    )
 
     return HomeResult(
         outdoor_mean_72h=out_mean,
@@ -388,6 +396,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         gas_per_dd_week=dd_week,
         gas_per_dd_baseline=dd_baseline,
         heating_limit=limit_fit.limit,
+        score_inputs=score_inputs,
         annual_heating_gas=annual,
         heat_cost_now=cost_now,
         daily_rows=daily_rows,
@@ -411,6 +420,48 @@ def analyze_home(data: HomeData) -> HomeResult:
         issues=issues,
         any_heat_demand=any_demand,
     )
+
+
+def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, efficiency):
+    """Measurements for the heating score: use, waste and comfort."""
+    from .analytics.score import ScoreInputs, use_ratio
+
+    out = ScoreInputs()
+    today = data.now.astimezone(data.tz).date()
+    ratio, ref, week, expected = use_ratio(
+        daily_rows, today, ua=ua, efficiency=efficiency, base_load=limit_fit.base_m3_per_day,
+        raw_days=[(d, g, sum(o) / len(o)) for d, g, o in raw_days],
+    )
+    if ratio is not None:
+        out.use_ratio, out.use_reference = round(ratio, 3), ref
+    out.use_week, out.use_expected = week, expected
+
+    heat = waste = 0.0
+    known_heat = False
+    by_name = {r.name: r for r in data.rooms}
+    for p in profiles:
+        room = by_name.get(p.name)
+        days = (
+            max(1.0, (room.window_end - room.window_start).total_seconds() / 86400.0) if room is not None else 1.0
+        )
+        if p.heating_hours_per_day.is_known:
+            heat += p.heating_hours_per_day.value
+            known_heat = True
+        if p.window_open_heating_minutes.value is not None:
+            waste += p.window_open_heating_minutes.value / 60.0 / days
+        waste += sum(float(i.get("hours") or 0.0) for i in p.ineffective_heating) / days
+    for rec in recs:
+        if rec.code == "uncontrolled_overheating":
+            waste += float(rec.evidence.get("hours_per_day") or 0.0)
+    if known_heat and heat >= 0.5:
+        out.heat_hours_per_day = round(heat, 1)
+        out.waste_hours_per_day = round(waste, 1)
+        out.waste_share = round(min(1.0, waste / heat), 3)
+
+    devs = [abs(p.setpoint_deviation.value) for p in profiles if p.setpoint_deviation.is_known]
+    if devs:
+        out.comfort_deviation = round(sum(devs) / len(devs), 2)
+    return out
 
 
 #: Base temperature of degree days when the house's own heating limit is not known yet.

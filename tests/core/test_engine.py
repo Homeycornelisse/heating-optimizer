@@ -164,6 +164,10 @@ def test_heating_limit_learned_and_used_for_degree_days():
     result = analyze_home(data)
     assert result.heating_limit.is_known and abs(result.heating_limit.value - 14.0) <= 0.5
     assert result.as_dict()["values"]["heating_limit"]["value"] == result.heating_limit.value
+    # no heat loss known: use is compared with the house's own earlier weeks
+    si = result.score_inputs
+    assert si.use_reference == "own_history" and abs(si.use_ratio - 1.0) < 0.1
+    assert result.as_dict()["score_inputs"]["use_reference"] == "own_history"
     # degree days now count from the learned limit: a 16 °C day has none,
     # while the fixed 18 °C base would count 2
     i = 15  # about 16 °C

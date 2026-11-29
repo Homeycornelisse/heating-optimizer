@@ -344,9 +344,8 @@ def _assessment(entry: HeatingOptimizerConfigEntry, result, findings: list[Findi
         control_mode=control.state.mode if control else None,
         rooms_total=len(rooms),
         rooms_without_comfort=without,
-        week=result.gas_per_dd_week,
-        baseline=result.gas_per_dd_baseline,
         season=season,
+        inputs=getattr(result, "score_inputs", None),
     )
     return {
         **a.as_dict(),
