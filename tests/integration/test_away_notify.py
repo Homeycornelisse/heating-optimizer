@@ -86,7 +86,7 @@ async def test_window_notification_once(hass: HomeAssistant, freezer) -> None:
     await control.async_evaluate()
     await hass.async_block_till_done()
     assert len(notes) == 1
-    assert "Raam open" in notes[0].data["title"]
+    assert "Raam of deur open" in notes[0].data["title"]
     freezer.tick(timedelta(minutes=10))
     await control.async_evaluate()
     await hass.async_block_till_done()
