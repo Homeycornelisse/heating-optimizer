@@ -64,11 +64,12 @@ def test_window_open_goes_to_floor():
     assert decide(base(schedule_on=True, window_open=True)).setpoint == 16.0
 
 
-def test_safe_floor_raises_eco_but_never_above_max():
+def test_safe_floor_raises_eco_but_never_above_comfort_or_max():
     d = decide(base(safe_floor=17.3))
     assert d.setpoint == 17.5 and d.floor == 17.5  # rounded to the 0.5 step
+    # a very high estimate never heats beyond the room's own comfort temperature
     d = decide(base(safe_floor=25.0, max_temperature=22.0, schedule_on=True))
-    assert d.setpoint == 22.0
+    assert d.setpoint == 19.0
 
 
 def test_comfort_never_above_max_or_below_floor():
@@ -151,3 +152,11 @@ def test_presence_not_sure_yet_changes_nothing():
 def test_window_and_away_beat_presence():
     assert decide(base(occupied=True, heat_on_presence=True, window_open=True)).reason == "window_open"
     assert decide(base(occupied=True, heat_on_presence=True, away=True)).reason == "away"
+
+
+def test_mould_floor_never_above_the_rooms_comfort():
+    """Bedroom comfort 18, eco 15, mould-safe estimate 20.9: stays at 18 (SYNTHETIC)."""
+    d = decide(base(schedule_on=True, comfort=18.0, eco=15.0, safe_floor=20.9, max_temperature=21.0))
+    assert d.reason == "comfort" and d.setpoint == 18.0 and d.floor == 18.0
+    d = decide(base(comfort=18.0, eco=15.0, safe_floor=16.5))
+    assert d.reason == "eco" and d.setpoint == 16.5  # still lifts eco below comfort

@@ -2,6 +2,16 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.9.2] - 2026-11-29
+
+### Opgelost
+- De "laagste veilige temperatuur" tegen schimmel kon de ecotemperatuur
+  optillen tot boven de comforttemperatuur van de ruimte. Een slaapkamer
+  met comfort 18 °C en vochtige lucht ging zo naar 21 °C (het maximum).
+  Nu is de comforttemperatuur van de ruimte altijd de bovengrens, en telt
+  de veilige temperatuur alleen mee als de schatting minstens middelmatig
+  betrouwbaar is. Te vochtige lucht blijft een advies (meer ventileren).
+
 ## [0.9.1] - 2026-11-29
 
 ### Opgelost

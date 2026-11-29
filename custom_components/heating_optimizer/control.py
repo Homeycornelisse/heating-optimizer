@@ -413,7 +413,13 @@ class ControlManager:
             comfort=room.comfort,
             eco=room.eco,
             max_temperature=self.state.max_temperature,
-            safe_floor=safe.value if safe is not None and safe.is_known and safe.value <= 21.0 else None,
+            # Only a reasonably certain estimate may lift the eco temperature.
+            safe_floor=safe.value
+            if safe is not None
+            and safe.is_known
+            and safe.value <= 21.0
+            and safe.confidence.value in ("medium", "high")
+            else None,
             window_open=window_open,
             away=self.away,
             occupied=occupied,

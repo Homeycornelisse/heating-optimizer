@@ -22,7 +22,7 @@ Rules (in order):
    the room reaches comfort temperature when the block starts.
 
 The floor is the highest of the eco temperature and the lowest safe
-temperature against mould. Every setpoint is clamped to [floor, max] and
+temperature against mould, but never above the room's comfort temperature. Every setpoint is clamped to [floor, max] and
 rounded to the thermostat's step.
 
 External-sensor compensation: many thermostats measure next to the radiator
@@ -186,8 +186,12 @@ def _decide_room(inp: ControlInput) -> Decision:
     if inp.schedule_on is None:
         return Decision(None, "no_schedule")
 
+    # The mould-safe temperature may lift eco, but never above the room's own
+    # comfort temperature: the user's comfort setting is the upper bound of
+    # what this room should get. Too humid air is then an advice (ventilate),
+    # not a reason to heat a bedroom to 21 °C.
     floor = max(inp.eco, inp.safe_floor) if inp.safe_floor is not None else inp.eco
-    floor = min(floor, inp.max_temperature)
+    floor = min(floor, max(inp.comfort, inp.eco), inp.max_temperature)
     comfort = min(max(inp.comfort, floor), inp.max_temperature)
 
     def make(target: float, reason: str, **kw: Any) -> Decision:
