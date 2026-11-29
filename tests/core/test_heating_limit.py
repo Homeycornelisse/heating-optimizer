@@ -50,3 +50,19 @@ def test_season_band_follows_the_learned_limit():
     assert season_from_outdoor(15.2, None) == "heating"  # default band 14.5-16.5: middle, below 15.5
     assert season_from_outdoor(12.4, "summer", limit=13.5) == "heating"
     assert season_from_outdoor(13.6, "summer", limit=13.5) == "summer"  # inside the band: keep
+
+
+def test_band_behaviour_and_validation():
+    temps = [20 - 0.25 * i for i in range(60)]
+    days = _days(13.5, temps)
+    fit = learn_heating_limit(days)
+    assert fit.limit.low <= fit.limit.value <= fit.limit.high and fit.limit.high - fit.limit.low <= 2
+    assert fit.validation_error_pct is not None and fit.validation_error_pct < 25
+    # heating switched on late: cold days at hot-water level are left out
+    late = [(d, (0.8 if t < 11 and i < 45 else g), t) for i, (d, g, t) in enumerate(days)]
+    fit_late = learn_heating_limit(late)
+    assert fit_late.excluded_days > 0 and abs(fit_late.limit.value - 13.5) <= 1.0
+    # use doubles in the last weeks: validation shows the model no longer predicts well
+    changed = [(d, g * (2 if i >= 45 else 1), t) for i, (d, g, t) in enumerate(days)]
+    fit_changed = learn_heating_limit(changed)
+    assert fit_changed.validation_error_pct is None or fit_changed.validation_error_pct > 25

@@ -430,8 +430,25 @@ Gebruik:
 - De seizoensschatting met `season_degree_days` blijft de standaard
   (18 °C-)graaddagen gebruiken, omdat dat getal uit tabellen komt.
 
-Let op: het model ziet gedrag als natuurkunde. Zet je de verwarming in het
-najaar pas laat aan, dan lijkt de grens lager dan hij fysiek is.
+**Gedrag apart van het huis.** Koude dagen (< 12 °C) met gas op het niveau
+van warme dagen (≥ 16 °C, de mediaan × 1,5 + 0,05 m³) betekenen dat de
+verwarming bewust uit stond, bijvoorbeeld omdat hij in het najaar nog niet
+aan was. Die dagen zeggen iets over gedrag, niet over het huis, en tellen
+niet mee. Het warme-dagenniveau komt niet uit het model zelf, zodat de
+controle niet in een rondje redeneert.
+
+**Bandbreedte.** Alle kandidaat-grenzen die bijna even goed passen
+(profiel-likelihood, ongeveer 95 %: `n · ln(SSE/SSEmin) ≤ 3,84`) vormen de
+band, bijvoorbeeld 13,0-14,5 °C. Een band breder dan 3 °C maakt de
+betrouwbaarheid "laag".
+
+**Validatie op onbekende dagen.** Een hoge R² zegt hoe goed het model past
+op de dagen waarop het geleerd is, niet hoe goed het nieuwe dagen
+voorspelt. Daarom: model leren op de eerste 75 % van de dagen
+(chronologisch) en de laatste 25 % voorspellen. De gemiddelde fout in m³
+per dag en als percentage van het verbruik wordt getoond. Meer dan 35 %
+fout maakt de betrouwbaarheid "laag": het verbruik is dan veranderd
+(meer ruimtes verwarmd, ander gedrag) of het model past niet bij dit huis.
 
 ## 15. Stookscore (`analytics/score.py`, `analytics/assessment.py`)
 
@@ -439,18 +456,30 @@ De score komt alleen uit metingen, elk met een genoemde referentie:
 
 | Onderdeel | Gewicht | Meting | Punten van het onderdeel |
 |---|---|---|---|
-| Verbruik | 50 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1); niets af bij 1 of lager |
-| Verspilling | 30 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door alle verwarmingsuren | 100 − 300 × aandeel |
-| Comfort | 20 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel) | 100 − 40 × (afwijking − 0,2 °C) |
+| Verbruik | 45 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1); niets af bij 1 of lager |
+| Verspilling | 25 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door alle verwarmingsuren | 100 − 300 × aandeel |
+| Comfort | 30 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
+
+Minder gas dan de referentie levert geen extra punten op (verbruik maximaal
+100), en te koude comforturen kosten punten. Zo wordt zuinig zijn door het
+koud te hebben niet beloond.
 
 **Referentie voor verbruik.** Met een bekend warmteverlies UA (W/K) is dat
 de natuurkunde: `UA × 24 / 1000 / (9,769 × rendement)` m³ per graaddag. Graaddagen
 tellen vanaf de stookgrens, en dat is precies waar UA × (stookgrens − T_buiten)
 het warmteverlies is dat de ketel moet leveren. Zonder UA is de referentie
-het eigen huis: de helling van de stookgrens-fit over de weken vóór de
-laatste 7 dagen. Dat meet of het slechter of beter gaat, niet of het huis
-altijd al zuinig was; de uitleg in het paneel noemt welke referentie is
-gebruikt.
+het eigen huis:
+
+1. **Vaste referentie**: het model (stookgrens, basis, helling) van de dagen
+   vóór de automatische regeling aan ging. Dit wordt één keer bewaard en
+   verandert daarna niet meer, zodat de referentie niet meeschuift met de
+   besparing die de regeling zelf oplevert. Alleen een model dat bij de
+   validatie onbekende dagen binnen 35 % voorspelt, wordt vastgelegd.
+2. Tot die er is: **de eerdere weken** (schuift mee, en staat zo vermeld).
+
+Week en referentie worden met hetzelfde model vergeleken: daggemiddelde
+buitentemperatuur, graaddagen vanaf de stookgrens van de referentie, en
+het eigen basisverbruik eraf.
 
 **Samenvoegen.** Onbekende onderdelen vallen weg en de rest wordt naar
 verhouding zwaarder; zonder enig onderdeel is er geen score. De verloren
@@ -459,4 +488,12 @@ Regelstand, ruimtes zonder comforttijd en open adviezen staan als uitleg
 bij de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze
 met de metingen doen. Zo geeft hetzelfde huis met dezelfde metingen altijd
 dezelfde score.
+
+## 16. Zomer en een te koude kamer (`control/controller.py`)
+
+Het seizoen is een inschatting op basis van de buitentemperatuur. In de
+zomerstand krijgt een ruimte tijdens zijn comforttijd toch zijn
+comforttemperatuur als hij meer dan 1,5 °C te koud is (reden
+"summer_cold"), behalve met een open raam of als iedereen weg is. Buiten
+comforttijd blijft de eco-temperatuur de ondergrens, ook in de zomer.
 

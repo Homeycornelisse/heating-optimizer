@@ -2,6 +2,29 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.17.0] - 2026-11-29
+
+### Verbeterd: stookgrens
+- Koude dagen waarop de verwarming duidelijk uit stond (gas op
+  warmwaterniveau) tellen niet mee: dat is gedrag, niet het huis.
+- Bandbreedte: het paneel toont waar de stookgrens waarschijnlijk ligt
+  (bijvoorbeeld 13,0-14,5 °C), niet alleen één getal.
+- Validatie op onbekende dagen: leren op de eerste 75 % van de dagen,
+  voorspellen op de laatste 25 %. Bij meer dan 35 % fout zegt het paneel dat
+  het verbruik recent veranderd is of het model niet past.
+
+### Verbeterd: stookscore
+- Vaste referentie: het gasmodel van vóór de automatische regeling wordt één
+  keer vastgelegd (alleen als het onbekende dagen goed voorspelt), zodat de
+  vergelijking niet meeschuift met de besparing die de regeling zelf maakt.
+- Comfort weegt zwaarder (verbruik 45 %, verspilling 25 %, comfort 30 %) en
+  telt ook comforturen waarin een ruimte meer dan 1 °C te koud was. Minder
+  gas door het koud te hebben levert geen betere score op.
+
+### Toegevoegd
+- Comfortbewaking in de zomerstand: een ruimte die tijdens zijn comforttijd
+  meer dan 1,5 °C te koud is, wordt toch verwarmd.
+
 ## [0.16.0] - 2026-11-29
 
 ### Gewijzigd

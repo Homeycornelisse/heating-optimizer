@@ -628,7 +628,7 @@ class ControlManager:
                 continue
             # Window opened/closed or everybody left/came home: act at once.
             urgent = room_id == urgent_room or bool(
-                {"window_open", "away", "presence", "absent", "summer", "no_effect"} & {decision.reason, previous}
+                {"window_open", "away", "presence", "absent", "summer", "summer_cold", "no_effect"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)
         self.state.dhw_rooms_need = need

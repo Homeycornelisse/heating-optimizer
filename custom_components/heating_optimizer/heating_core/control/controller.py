@@ -212,6 +212,11 @@ def compensate(inp: ControlInput, d: Decision) -> Decision:
     return d
 
 
+#: In summer, a room this far below its comfort temperature during comfort
+#: time is heated anyway.
+SUMMER_COLD_MARGIN = 1.5
+
+
 def _decide_room(inp: ControlInput) -> Decision:
     if not inp.thermostat_available:
         return Decision(None, "thermostat_unavailable")
@@ -233,6 +238,16 @@ def _decide_room(inp: ControlInput) -> Decision:
         return Decision(value, reason, floor=_round_step(floor, inp.step), **kw)
 
     if inp.summer:
+        # The season is a guess from the outdoor temperature; a room that is
+        # clearly too cold during its comfort time still gets heat.
+        if (
+            inp.schedule_on
+            and not inp.window_open
+            and not inp.away
+            and inp.current_temperature is not None
+            and inp.current_temperature < comfort - SUMMER_COLD_MARGIN
+        ):
+            return make(comfort, "summer_cold")
         return make(floor, "summer")
     if inp.window_open:
         return make(floor, "window_open")

@@ -230,6 +230,7 @@ def assess(
         reasons.append({
             "code": "comfort", "sign": -1 if lost["comfort"] else 1, "points": lost["comfort"],
             "dev": inputs.comfort_deviation,
+            "cold_pct": round(inputs.comfort_cold_share * 100) if inputs.comfort_cold_share is not None else None,
         })
     missing = [k for k in ("use", "waste", "comfort") if k not in parts]
     if missing:

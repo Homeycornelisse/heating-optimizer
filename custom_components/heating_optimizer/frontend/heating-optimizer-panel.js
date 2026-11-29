@@ -70,7 +70,10 @@ const I18N = {
     noEffectLine: "De radiator gaf 3 uur geen warmte. Om de ketel niet voor niets te laten draaien, vraagt de regeling geen warmte tot", seasonNowLabel: "Seizoen nu", settings: "Instellingen", holdingWarm: "houdt warm", season: "Seizoen",
     season_auto: "Automatisch", season_heating: "Stookseizoen", season_summer: "Zomer",
     seasonNow_heating: "stookseizoen", seasonNow_summer: "zomer",
-    limitLearned: "Stookgrens van jouw huis: {t} °C (geleerd uit {d} dagen). Is het 3 dagen gemiddeld een graad warmer, dan is het zomer.",
+    limitLearned: "Stookgrens van jouw huis: {t} °C, waarschijnlijk tussen {lo} en {hi} °C (geleerd uit {d} dagen). Is het 3 dagen gemiddeld een graad warmer, dan is het zomer.",
+    limitExcluded: "{n} koude dag(en) waarop de verwarming duidelijk uit stond, tellen niet mee.",
+    limitValOk: "Controle: op dagen die het model niet kende, zat de voorspelling gemiddeld {p}% ernaast.",
+    limitValBad: "Let op: op nieuwe dagen zit de voorspelling gemiddeld {p}% ernaast; je verbruik is recent veranderd of het model past (nog) niet goed.",
     limitDefault: "Stookgrens: nog niet geleerd, standaard 15,5 °C. Daarvoor zijn zowel koude dagen als warme dagen zonder stoken nodig.", outdoor72: "buiten gemiddeld (3 dagen)",
     mtab_temps: "Temperaturen", mtab_schedule: "Weekschema", mtab_presence: "Aanwezigheid", mtab_info: "Status",
     sourceOrder: "Heeft deze ruimte ook tijd-entiteiten (bijvoorbeeld van een slaapcoach), dan gaan die voor op het weekschema.",
@@ -87,15 +90,18 @@ const I18N = {
     why_use_own_history_more: "Verbruik: deze week {pct}% meer gas per graaddag dan je huis eerder nodig had ({week} tegen {expected} m³, zonder warm water).",
     why_use_own_history_less: "Verbruik: deze week {pct}% minder gas per graaddag dan je huis eerder nodig had ({week} tegen {expected} m³).",
     why_use_own_history_same: "Verbruik: gelijk aan wat je huis eerder per graaddag nodig had ({week} m³).",
+    why_use_reference_more: "Verbruik: {pct}% meer gas per graaddag dan je huis nodig had vóór de automatische regeling ({week} tegen {expected} m³, zonder warm water).",
+    why_use_reference_less: "Verbruik: {pct}% minder gas per graaddag dan je huis nodig had vóór de automatische regeling ({week} tegen {expected} m³).",
+    why_use_reference_same: "Verbruik: gelijk aan wat je huis vóór de automatische regeling per graaddag nodig had ({week} m³).",
     why_waste: "Verspilling: {pct}% van de verwarmingsuren was verspild ({hours} van {heat} uur per dag: raam open, radiator zonder effect of meestoken).",
-    why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur.",
+    why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur; {cold}% van de comforturen was een ruimte meer dan 1 °C te koud.",
     why_learning: "Nog aan het leren: {parts}. Die tellen mee zodra er genoeg metingen zijn.",
     part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Verbruik, verspilling en comfort zitten goed.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
-    whyScore: "Waarom deze score?", scoreHelp: "De score komt alleen uit metingen: verbruik (de helft), verspilling (30%) en comfort (20%). Bij elk onderdeel staat waarmee vergeleken wordt. Adviezen en instellingen verklaren de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze met de metingen doen. Sensorproblemen tellen niet mee.",
+    whyScore: "Waarom deze score?", scoreHelp: "De score komt alleen uit metingen: verbruik (45%), verspilling (25%) en comfort (30%). Bij elk onderdeel staat waarmee vergeleken wordt. Adviezen en instellingen verklaren de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze met de metingen doen. Sensorproblemen tellen niet mee.",
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
@@ -295,7 +301,10 @@ const I18N = {
     noEffectLine: "The radiator gave no heat for 3 hours. So the boiler does not run for nothing, control asks no heat until", seasonNowLabel: "Season now", settings: "Settings", holdingWarm: "keeping warm", season: "Season",
     season_auto: "Automatic", season_heating: "Heating season", season_summer: "Summer",
     seasonNow_heating: "heating season", seasonNow_summer: "summer",
-    limitLearned: "Heating limit of your house: {t} °C (learned from {d} days). One degree warmer on a 3-day average means summer.",
+    limitLearned: "Heating limit of your house: {t} °C, probably between {lo} and {hi} °C (learned from {d} days). One degree warmer on a 3-day average means summer.",
+    limitExcluded: "{n} cold day(s) with the heating evidently off are left out.",
+    limitValOk: "Check: on days the model had not seen, the prediction was off by {p}% on average.",
+    limitValBad: "Note: on new days the prediction is off by {p}% on average; your use changed recently or the model does not fit (yet).",
     limitDefault: "Heating limit: not learned yet, default 15.5 °C. It needs cold days as well as warm days without heating.", outdoor72: "outdoor mean (3 days)",
     mtab_temps: "Temperatures", mtab_schedule: "Weekly schedule", mtab_presence: "Presence", mtab_info: "Status",
     sourceOrder: "If this room also has time entities (e.g. from a sleep coach), they come before the weekly schedule.",
@@ -312,15 +321,18 @@ const I18N = {
     why_use_own_history_more: "Use: this week {pct}% more gas per degree day than your house needed before ({week} vs {expected} m³, without hot water).",
     why_use_own_history_less: "Use: this week {pct}% less gas per degree day than your house needed before ({week} vs {expected} m³).",
     why_use_own_history_same: "Use: the same as your house needed per degree day before ({week} m³).",
+    why_use_reference_more: "Use: {pct}% more gas per degree day than your house needed before automatic control ({week} vs {expected} m³, without hot water).",
+    why_use_reference_less: "Use: {pct}% less gas per degree day than your house needed before automatic control ({week} vs {expected} m³).",
+    why_use_reference_same: "Use: the same per degree day as your house needed before automatic control ({week} m³).",
     why_waste: "Waste: {pct}% of the heating hours were wasted ({hours} of {heat} hours a day: window open, radiator without effect or a radiator without thermostat head).",
-    why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature.",
+    why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature; {cold}% of the comfort hours a room was more than 1 °C too cold.",
     why_learning: "Still learning: {parts}. They count once there are enough measurements.",
     part_use: "use", part_waste: "waste", part_comfort: "comfort", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Use, waste and comfort are good.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
-    whyScore: "Why this score?", scoreHelp: "The score comes only from measurements: use (half), waste (30%) and comfort (20%). Each part says what it is compared with. Advice and settings explain the score but carry no points themselves: they only count through what they do to the measurements. Sensor problems do not count.",
+    whyScore: "Why this score?", scoreHelp: "The score comes only from measurements: use (45%), waste (25%) and comfort (30%). Each part says what it is compared with. Advice and settings explain the score but carry no points themselves: they only count through what they do to the measurements. Sensor problems do not count.",
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
@@ -530,8 +542,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam of deur open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", automation: "aangepast door een andere automatisering (zie Reparaties)", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window or door open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", automation: "changed by another automation (see Repairs)", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam of deur open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", automation: "aangepast door een andere automatisering (zie Reparaties)", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", summer_cold: "zomer, maar de kamer is te koud: toch verwarmen", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window or door open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", automation: "changed by another automation (see Repairs)", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", summer_cold: "summer, but the room is too cold: heating anyway", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again" },
 };
 
 const PROVENANCE = {
@@ -1177,9 +1189,13 @@ class HeatingOptimizerPanel extends HTMLElement {
       .map((m) => `<button class="seg ${a.season_mode === m ? "act active" : ""}" data-act="mode" data-val="${m}" data-entity="${esc(seasonEntity)}">${esc(this._t("season_" + m))}</button>`).join("");
     const out = entry.result?.values?.outdoor_mean_72h;
     const lim = entry.result?.values?.heating_limit;
-    const limitLine = lim?.value != null
+    const det = entry.result?.heating_limit_details || {};
+    let limitLine = lim?.value != null
       ? this._t("limitLearned").replace("{t}", this._fmtNumber(lim.value, 1)).replace("{d}", lim.samples)
+        .replace("{lo}", this._fmtNumber(lim.low ?? lim.value, 1)).replace("{hi}", this._fmtNumber(lim.high ?? lim.value, 1))
       : this._t("limitDefault");
+    if (lim?.value != null && det.excluded_days) limitLine += " " + this._t("limitExcluded").replace("{n}", det.excluded_days);
+    if (lim?.value != null && det.validation_error_pct != null) limitLine += " " + this._t(det.validation_error_pct > 35 ? "limitValBad" : "limitValOk").replace("{p}", Math.round(det.validation_error_pct));
     const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}<br>${esc(limitLine)}`;
     return `
       <div class="card ctl">
@@ -1935,13 +1951,13 @@ class HeatingOptimizerPanel extends HTMLElement {
       return `${r.room ? r.room + ": " : ""}${rec ? rec.title : r.finding}`;
     }
     const num = (v, d = 1) => (v == null ? "–" : this._fmtNumber(v, d));
-    if (r.code === "use_physics" || r.code === "use_own_history") {
+    if (r.code === "use_physics" || r.code === "use_own_history" || r.code === "use_reference") {
       const key = r.pct > 2 ? "_more" : r.pct < -2 ? "_less" : "_same";
       return t(r.code + key).replace("{pct}", Math.abs(r.pct)).replace("{week}", num(r.week, 2)).replace("{expected}", num(r.expected, 2));
     }
     if (r.code === "learning") return t("learning").replace("{parts}", (r.parts || []).map((p) => this._t("part_" + p)).join(", "));
     return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "")
-      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1));
+      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–");
   }
 
   _hero(entry, currency) {

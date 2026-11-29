@@ -38,6 +38,11 @@ def test_use_against_own_history_and_unknown():
         rows.append((start + timedelta(days=i), g, dd))
     ratio, ref, week, expected = use_ratio(rows, today, ua=None, efficiency=0.9, base_load=0.2, raw_days=raw)
     assert ref == "own_history" and abs(expected - 0.3) < 0.02 and ratio > 1.25
+    # a frozen reference wins over the moving one and does not change with new weeks
+    frozen = {"limit": 14.0, "base": 0.2, "slope": 0.4}
+    ratio2, ref2, week2, expected2 = use_ratio(rows, today, ua=None, efficiency=0.9, base_load=0.2, raw_days=raw,
+                                               reference=frozen)
+    assert ref2 == "reference" and expected2 == 0.4 and abs(ratio2 - 1.0) < 0.05
     # without history and without heat loss: no reference
     assert use_ratio(rows[-7:], today, ua=None, efficiency=0.9, base_load=0.2)[0] is None
     assert use_ratio([], today, ua=100, efficiency=0.9, base_load=0.2)[0] is None
@@ -47,5 +52,13 @@ def test_parts_and_combination():
     parts = part_scores(ScoreInputs(use_ratio=1.1, waste_share=0.05, comfort_deviation=0.2))
     assert parts == {"use": 85, "waste": 85, "comfort": 100}
     score, lost = combine(parts)
-    assert score == 100 - sum(lost.values()) and lost == {"use": 8, "waste": 4, "comfort": 0}
+    assert score == 100 - sum(lost.values()) and lost == {"use": 7, "waste": 4, "comfort": 0}
     assert combine({}) == (None, {})
+
+
+def test_comfort_counts_cold_hours_and_is_the_worse_of_two():
+    on_target_but_cold = ScoreInputs(comfort_deviation=0.1, comfort_cold_share=0.2)
+    assert part_scores(on_target_but_cold)["comfort"] == 50
+    assert part_scores(ScoreInputs(comfort_deviation=1.2))["comfort"] == 60
+    # using much less gas than the reference earns nothing extra
+    assert part_scores(ScoreInputs(use_ratio=0.6))["use"] == 100

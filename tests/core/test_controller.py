@@ -174,3 +174,12 @@ def test_max_setback_and_ramp():
     assert d.setpoint == 16.0
     d = decide(base(schedule_on=True, window_open=True, ramp_step=0.5))
     assert d.reason == "window_open"
+
+
+def test_summer_still_heats_a_room_that_is_too_cold():
+    d = decide(base(schedule_on=True, summer=True, current_temperature=17.0, comfort=20.0, eco=16.0))
+    assert d.reason == "summer_cold" and d.setpoint == 20.0
+    d = decide(base(schedule_on=True, summer=True, current_temperature=19.0, comfort=20.0, eco=16.0))
+    assert d.reason == "summer"
+    d = decide(base(schedule_on=False, summer=True, current_temperature=15.0, comfort=20.0, eco=16.0))
+    assert d.reason == "summer"  # outside comfort time: eco is enough

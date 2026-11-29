@@ -173,3 +173,23 @@ def test_heating_limit_learned_and_used_for_degree_days():
     i = 15  # about 16 °C
     assert result.daily_rows[i][2] == 0.0
     assert daily_gas_and_degree_days(data)[i][2] > 1.5
+
+
+def test_reference_is_frozen_only_from_a_model_that_predicts_well():
+    from datetime import date
+
+    from heating_core.engine import _reference_candidate
+
+    now = datetime(2026, 12, 30, 12, tzinfo=UTC)
+    raw = []
+    for i in range(60):
+        t = 20 - 15 * i / 60
+        raw.append((date(2026, 10, 1) + timedelta(days=i), 0.8 + 0.6 * max(0.0, 14.0 - t), [t] * 24))
+    data = HomeData(config=HomeConfig(), now=now, tz=UTC, rooms=[])
+    assert _reference_candidate(data, raw) is None  # control never activated
+    data.control_activated = date(2026, 12, 1)
+    ref = _reference_candidate(data, raw)
+    assert ref is not None and abs(ref["limit"] - 14.0) <= 0.5 and abs(ref["slope"] - 0.6) < 0.05
+    # use changed half way: the model does not predict the later days, so nothing is frozen
+    changed = [(d, g * (3 if i >= 40 else 1), o) for i, (d, g, o) in enumerate(raw)]
+    assert _reference_candidate(data, changed) is None

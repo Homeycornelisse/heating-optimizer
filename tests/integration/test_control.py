@@ -489,7 +489,8 @@ async def test_summer_season_keeps_heating_down(hass: HomeAssistant) -> None:
     assert control.state.room(sub).decision.reason == "comfort"
     assert control.season == "heating"  # no outdoor data: never assume summer
 
-    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[-1].context)
+    # warm enough (19.5 °C, comfort 20): summer keeps the heating down
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=19.5), context=calls[-1].context)
     await hass.async_block_till_done()
     ids = {e.unique_id: e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
     await hass.services.async_call(

@@ -39,6 +39,15 @@ class HeatingStore:
             self.data["activated"] = day.isoformat()
             self.save()
 
+    @property
+    def reference(self) -> dict[str, Any] | None:
+        """The gas model of the house before automatic control, frozen once learned."""
+        return self.data.get("reference")
+
+    def set_reference(self, ref: dict[str, Any] | None) -> None:
+        self.data["reference"] = ref
+        self.save()
+
     def last_alert(self, key: str) -> datetime | None:
         value = self.data["alerts"].get(key)
         return datetime.fromisoformat(value) if value else None

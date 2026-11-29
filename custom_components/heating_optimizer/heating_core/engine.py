@@ -46,6 +46,8 @@ class HomeData:
     issues: list[DataIssue] = field(default_factory=list)
     #: Local date on which automatic control was first switched to active.
     control_activated: date | None = None
+    #: Frozen gas model from before automatic control (limit, base, slope), if learned.
+    reference: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -83,6 +85,11 @@ class HomeResult:
     heating_limit: Value = field(default_factory=lambda: Value.unknown("°C", "Not calculated"))
     #: Measurements behind the heating score (see analytics/score.py).
     score_inputs: Any = None
+    #: Gas model learned from the days before automatic control, to be frozen
+    #: as the reference (None when it cannot be learned yet).
+    reference_candidate: dict[str, Any] | None = None
+    #: How the heating limit was learned: band, left-out days, validation.
+    heating_limit_details: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -115,6 +122,7 @@ class HomeResult:
             },
             "heat_cost_now": self.heat_cost_now,
             "score_inputs": self.score_inputs.as_dict() if self.score_inputs is not None else None,
+            "heating_limit_details": self.heating_limit_details,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
             "recommendations": [r.as_dict() for r in self.recommendations],
@@ -396,6 +404,8 @@ def analyze_home(data: HomeData) -> HomeResult:
         gas_per_dd_week=dd_week,
         gas_per_dd_baseline=dd_baseline,
         heating_limit=limit_fit.limit,
+        reference_candidate=_reference_candidate(data, raw_days),
+        heating_limit_details=limit_fit.as_dict(),
         score_inputs=score_inputs,
         annual_heating_gas=annual,
         heat_cost_now=cost_now,
@@ -422,6 +432,37 @@ def analyze_home(data: HomeData) -> HomeResult:
     )
 
 
+def _reference_candidate(data: HomeData, raw_days) -> dict[str, Any] | None:
+    """The house's gas model from before automatic control was switched on.
+
+    Frozen once learned, so the reference does not move along with the
+    savings the control itself makes.
+    """
+    from .analytics.heating_limit import learn_heating_limit
+
+    if data.control_activated is None:
+        return None
+    before = [(d, g, sum(o) / len(o)) for d, g, o in raw_days if d < data.control_activated]
+    fit = learn_heating_limit(before)
+    if not fit.limit.is_known or not fit.m3_per_degree_day:
+        return None
+    if fit.validation_error_pct is None or fit.validation_error_pct > 35:
+        # Only freeze a model that predicts days it has not seen: otherwise
+        # use was still changing (heating switched on late, rooms added) and
+        # a frozen reference would be wrong for good.
+        return None
+    return {
+        "limit": fit.limit.value,
+        "base": fit.base_m3_per_day,
+        "slope": fit.m3_per_degree_day,
+        "r_squared": fit.r_squared,
+        "days": fit.days,
+        "from": min(d for d, _, _ in before).isoformat(),
+        "until": max(d for d, _, _ in before).isoformat(),
+        "validation_error_pct": fit.validation_error_pct,
+    }
+
+
 def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, efficiency):
     """Measurements for the heating score: use, waste and comfort."""
     from .analytics.score import ScoreInputs, use_ratio
@@ -430,7 +471,7 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
     today = data.now.astimezone(data.tz).date()
     ratio, ref, week, expected = use_ratio(
         daily_rows, today, ua=ua, efficiency=efficiency, base_load=limit_fit.base_m3_per_day,
-        raw_days=[(d, g, sum(o) / len(o)) for d, g, o in raw_days],
+        raw_days=[(d, g, sum(o) / len(o)) for d, g, o in raw_days], reference=data.reference,
     )
     if ratio is not None:
         out.use_ratio, out.use_reference = round(ratio, 3), ref
@@ -461,6 +502,38 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
     devs = [abs(p.setpoint_deviation.value) for p in profiles if p.setpoint_deviation.is_known]
     if devs:
         out.comfort_deviation = round(sum(devs) / len(devs), 2)
+
+    # Comfort hours: the room was set to at least the minimum comfort
+    # temperature; too cold: more than 1 °C below what was set.
+    comfort_h = cold_h = 0
+    min_comfort = data.comfort.min_comfort_temperature
+    for room in data.rooms:
+        if room.setpoint is None or room.temperature is None:
+            continue
+        t = room.window_start
+        prev_sp: float | None = None
+        warmup_until = t
+        while t < room.window_end:
+            sp, temp = room.setpoint.value_at(t), room.temperature.value_at(t)
+            if isinstance(sp, (int, float)) and prev_sp is not None and sp > prev_sp + 0.5:
+                # the setpoint just went up (preheating starts): the first
+                # two hours are warming up, not "too cold"
+                warmup_until = t + timedelta(hours=2)
+            if isinstance(sp, (int, float)):
+                prev_sp = sp
+            if (
+                t >= warmup_until
+                and isinstance(sp, (int, float))
+                and isinstance(temp, (int, float))
+                and sp >= min_comfort
+            ):
+                comfort_h += 1
+                if temp < sp - 1.0:
+                    cold_h += 1
+            t += timedelta(hours=1)
+    if comfort_h >= 24:
+        out.comfort_hours = comfort_h
+        out.comfort_cold_share = round(cold_h / comfort_h, 3)
     return out
 
 

@@ -79,3 +79,24 @@ def test_heat_source_and_efficiency_settings() -> None:
     assert home.heat_source.type.value == "other"
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_HEAT_SOURCE: "gas_boiler", "efficiency": 92})
     assert build_home_config(entry).heat_source.efficiency == 0.92
+
+
+async def test_reference_is_stored_once_and_passed_back(hass: HomeAssistant) -> None:
+    from custom_components.heating_optimizer.heating_core.engine import analyze_home
+
+    entry = await _entry(hass)
+    coordinator = entry.runtime_data.coordinator
+    store = entry.runtime_data.store
+    seen = []
+
+    def fake(data):
+        seen.append(data.reference)
+        result = analyze_home(data)
+        result.reference_candidate = {"limit": 14.0, "base": 0.2, "slope": 0.3, "n": len(seen)}
+        return result
+
+    with patch("custom_components.heating_optimizer.coordinator.analyze_home", side_effect=fake):
+        await coordinator.async_refresh()
+        await coordinator.async_refresh()
+    assert seen[0] is None and seen[1]["slope"] == 0.3
+    assert store.reference["n"] == 1  # frozen: the second candidate did not replace it
