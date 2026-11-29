@@ -41,3 +41,21 @@ def test_ongoing_run_and_condensing():
     runs = running_periods(data, 20, end)
     assert runs[-1][1] == end
     assert condensing(48.0) is True and condensing(60.0) is False and condensing(None) is None
+
+
+def test_hot_water_from_water_meter_and_settings_comparison():
+    from datetime import date
+
+    from heating_core.analytics.boiler import compare_settings
+
+    data, end = series([(30, 2), (60, 75), (30, 2), (10, 75), (10, 2)])
+    runs = running_periods(data, 20, end)
+    demand = [(T0 + timedelta(minutes=30), T0 + timedelta(minutes=90))]  # first run: heating
+    water = [(T0 + timedelta(minutes=118), T0 + timedelta(minutes=132))]  # shower during 2nd run
+    r = analyze_boiler(runs, demand, water)
+    assert r.hot_water_minutes == 10
+
+    rows = [(date(2026, 11, d), 2.0 if d < 10 else 1.6, 10.0) for d in range(1, 20)]
+    res = compare_settings(rows, [(date(2026, 11, 10), 60.0), (date(2026, 11, 1), 70.0)])
+    assert [x["value"] for x in res] == [70.0, 60.0]
+    assert res[0]["gas_per_dd"] == 0.2 and res[1]["gas_per_dd"] == 0.16 and res[1]["until"] is None

@@ -676,3 +676,34 @@ async def test_average_of_all_heads_and_sensors(hass: HomeAssistant, freezer) ->
     # average off: only the room's own thermostat
     control.state.room(sub).compensate = False
     assert control.build_input(sub, rc, None).current_temperature == 18.1
+
+
+async def test_hot_water_schedule(hass: HomeAssistant, freezer) -> None:
+    """Hot water off from bedtime to wake-up, back to the previous mode after (SYNTHETIC)."""
+    freezer.move_to("2026-12-01 22:30:00+00:00")  # 23:30 in Amsterdam
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("water_heater.dhw", "auto", {"operation_list": ["auto", "heat", "off"]})
+    hass.states.async_set("input_datetime.bed", "23:00:00")
+    modes = async_mock_service(hass, "water_heater", "set_operation_mode")
+    await control.store.async_set_boiler(
+        {"dhw_entity": "water_heater.dhw", "dhw_off_start": "input_datetime.bed", "dhw_off_end": "07:00"}
+    )
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert modes[-1].data == {"entity_id": "water_heater.dhw", "operation_mode": "off"}
+    assert control.dhw_status()["want_off"] and control.store.data["dhw_prev"] == "auto"
+    hass.states.async_set("water_heater.dhw", "off")
+
+    # switched on by hand during the night: respected
+    hass.states.async_set("water_heater.dhw", "heat")
+    await control.async_evaluate()
+    assert len(modes) == 1 and control.dhw_status()["override"]
+
+    # morning: back to what it was before (auto), override cleared
+    hass.states.async_set("water_heater.dhw", "off")
+    freezer.move_to("2026-12-02 06:05:00+00:00")  # 07:05
+    await control.async_evaluate()
+    assert modes[-1].data["operation_mode"] == "auto"
+    assert control.store.data["dhw_prev"] is None and not control.dhw_status()["override"]

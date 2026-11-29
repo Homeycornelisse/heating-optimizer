@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 SHORT_RUN = timedelta(minutes=10)
@@ -69,6 +69,7 @@ class BoilerReport:
     starts_per_run_hour: float | None
     no_demand_minutes: float | None  # None when room demand is unknown
     short_cycling: bool
+    hot_water_minutes: float | None = None  # runs while water flows and no room asks heat
     findings: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
@@ -80,6 +81,7 @@ class BoilerReport:
             "starts_per_run_hour": self.starts_per_run_hour,
             "no_demand_minutes": self.no_demand_minutes,
             "short_cycling": self.short_cycling,
+            "hot_water_minutes": self.hot_water_minutes,
             "findings": self.findings,
         }
 
@@ -87,8 +89,14 @@ class BoilerReport:
 def analyze_boiler(
     runs: list[tuple[datetime, datetime]],
     demand: list[tuple[datetime, datetime]] | None = None,
+    water: list[tuple[datetime, datetime]] | None = None,
 ) -> BoilerReport:
-    """Summarise boiler runs; ``demand`` = periods in which any room asked for heat."""
+    """Summarise boiler runs.
+
+    ``demand``: periods in which any room asked for heat. ``water``: periods
+    in which a water meter saw water flowing. Boiler time with water flowing
+    and no room asking heat is hot water (shower, tap).
+    """
     durations = [(e - s) for s, e in runs]
     total = sum(durations, timedelta())
     hours = round(total.total_seconds() / 3600, 1)
@@ -111,7 +119,47 @@ def analyze_boiler(
         findings.append("short_cycling")
     if no_demand is not None and no_demand >= 60:
         findings.append("runs_without_demand")
-    return BoilerReport(hours, starts, short, median, per_hour, no_demand, cycling, findings)
+    hot_water = None
+    if water is not None:
+        dhw = timedelta()
+        for s, e in runs:
+            for ws, we in water:
+                lo, hi = max(s, ws), min(e, we)
+                if hi > lo:
+                    seg = hi - lo
+                    dhw += seg - (_overlap((lo, hi), demand) if demand else timedelta())
+        hot_water = round(dhw.total_seconds() / 60)
+    return BoilerReport(
+        hours, starts, short, median, per_hour, no_demand, cycling, hot_water_minutes=hot_water, findings=findings
+    )
+
+
+def compare_settings(
+    rows: list[tuple[date, float, float]], changes: list[tuple[date, float]], min_days: int = 3
+) -> list[dict[str, Any]]:
+    """Gas per degree day for each maximum flow temperature the user tried.
+
+    ``rows``: (day, gas m³, degree days) of complete days. ``changes``: (date
+    from which the setting applied, setting in °C), in any order. Days with
+    less than 1 degree day (hot water dominates) are left out. A setting with
+    fewer than ``min_days`` usable days has no value yet.
+    """
+    out: list[dict[str, Any]] = []
+    ordered = sorted(changes)
+    for i, (start, value) in enumerate(ordered):
+        end = ordered[i + 1][0] if i + 1 < len(ordered) else None
+        days = [(g, dd) for d, g, dd in rows if d >= start and (end is None or d < end) and dd >= 1.0]
+        dd_sum = sum(x[1] for x in days)
+        out.append(
+            {
+                "from": start.isoformat(),
+                "until": end.isoformat() if end else None,
+                "value": value,
+                "days": len(days),
+                "gas_per_dd": round(sum(x[0] for x in days) / dd_sum, 3) if len(days) >= min_days and dd_sum else None,
+            }
+        )
+    return out
 
 
 def condensing(return_temperature: float | None) -> bool | None:

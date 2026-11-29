@@ -10,6 +10,18 @@
 
 const I18N = {
   nl: {
+    dhwTitle: "Warm water", dhwNow: "Nu", dhwMode_auto: "aan (Tado-schema)", dhwMode_heat: "aan", dhwMode_off: "uit",
+    dhwOffWindow: "uit van {a} tot {b}", dhwNeedsActive: "Het warmwaterschema werkt alleen als de regeling op Actief staat.",
+    dhwOverride: "Handmatig aangezet: blijft aan tot het einde van dit venster.",
+    dhwMinutes: "Warm water vandaag: {m} minuten branden ({p}% van de branduren).",
+    dhwEntity: "Warmwater-entiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
+    dhwHelp: "Kies voor 'uit vanaf' en 'weer aan om' een tijd-entiteit (bijvoorbeeld bedtijd en opstaantijd) of typ een tijd zoals 23:00. In dat venster gaat het warme water uit; daarna terug naar de stand van daarvoor. Let op: in dat venster is er ook geen warm water uit de kraan.",
+    bWater: "Watermeter", bWaterHelp: "Draait de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als warm water.",
+    mfTitle: "Maximale aanvoertemperatuur", mfSetting: "Instelling", mfFrom: "Vanaf", mfGas: "m³ gas per graaddag",
+    mfHelp: "Verlaag de maximale aanvoertemperatuur in de Tado-app of op de ketel en noteer hier de nieuwe waarde. De integratie vergelijkt dan per instelling je gasverbruik, gecorrigeerd voor het weer.",
+    mfWait: "nog {n} dag(en), minstens 3 nodig", mfAdd: "Nieuwe instelling vanaf vandaag",
+    mfBetter: "Van {a} naar {b} °C: {p}% minder gas bij hetzelfde weer.", mfWorse: "Van {a} naar {b} °C: {p}% meer gas bij hetzelfde weer.",
+    log_set_dhw: "warm water",
     bTitle: "Ketel", bUnknown: "Ketel (nog geen gegevens)", bYear: "Bouwjaar", bService: "Laatste onderhoud", bDue: "volgend onderhoud", bDueSoon: "onderhoud nodig vóór",
     bNow: "Nu", bOn: "aan", bOff: "uit", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
     bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
@@ -196,6 +208,18 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
+    dhwTitle: "Hot water", dhwNow: "Now", dhwMode_auto: "on (Tado schedule)", dhwMode_heat: "on", dhwMode_off: "off",
+    dhwOffWindow: "off from {a} to {b}", dhwNeedsActive: "The hot water schedule only works when control is Active.",
+    dhwOverride: "Switched on by hand: stays on until the end of this window.",
+    dhwMinutes: "Hot water today: {m} minutes of burning ({p}% of burner hours).",
+    dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
+    dhwHelp: "For 'off from' and 'on again at' pick a time entity (e.g. bedtime and wake-up time) or type a time like 23:00. In that window hot water is off; afterwards back to the previous mode. Note: there is no hot tap water in that window either.",
+    bWater: "Water meter", bWaterHelp: "Boiler time while water flows and no room asks heat counts as hot water.",
+    mfTitle: "Maximum flow temperature", mfSetting: "Setting", mfFrom: "From", mfGas: "m³ gas per degree day",
+    mfHelp: "Lower the maximum flow temperature in the Tado app or on the boiler and note the new value here. The integration then compares your gas use per setting, corrected for the weather.",
+    mfWait: "{n} day(s) so far, at least 3 needed", mfAdd: "New setting from today",
+    mfBetter: "From {a} to {b} °C: {p}% less gas in the same weather.", mfWorse: "From {a} to {b} °C: {p}% more gas in the same weather.",
+    log_set_dhw: "hot water",
     bTitle: "Boiler", bUnknown: "Boiler (no details yet)", bYear: "Built", bService: "Last service", bDue: "next service", bDueSoon: "service due before",
     bNow: "Now", bOn: "on", bOff: "off", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
     bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
@@ -452,8 +476,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", no_effect: "radiator gives no heat: no heat requested for now" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again" },
 };
 
 const PROVENANCE = {
@@ -2171,7 +2195,46 @@ class HeatingOptimizerPanel extends HTMLElement {
           <button class="iconbtn" data-boiler-edit="1" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>
         ${stats.length ? `<div class="bstats">${stats.join("")}</div><p class="muted small">${esc(this._t("bLast24"))}</p>` : ""}
         ${notes.join("")}
+        ${this._dhwBlock(r)}
+        ${this._maxFlowBlock(r)}
       </div>`;
+  }
+
+  _dhwBlock(r) {
+    const d = r.dhw;
+    const day = r.burner || r.day;
+    const parts = [];
+    if (day?.hot_water_minutes != null) {
+      const share = day.hours ? Math.round((day.hot_water_minutes / 60 / day.hours) * 100) : null;
+      parts.push(`<p class="body14">${esc(this._t("dhwMinutes").replace("{m}", day.hot_water_minutes).replace("{p}", share ?? "–"))}</p>`);
+    }
+    if (d) {
+      const sch = d.schedule || {};
+      const mode = this._t("dhwMode_" + d.state) !== "dhwMode_" + d.state ? this._t("dhwMode_" + d.state) : d.state;
+      let line = `${this._t("dhwNow")}: <b>${esc(mode)}</b>${d.temperature != null ? ` · ${esc(this._fmtNumber(d.temperature, 0))} °C` : ""}`;
+      if (sch.off_window) line += ` · ${esc(this._t("dhwOffWindow").replace("{a}", sch.off_window[0]).replace("{b}", sch.off_window[1]))}`;
+      const warn = sch.off_window && !sch.active ? `<p class="muted">${esc(this._t("dhwNeedsActive"))}</p>` : "";
+      const ovr = sch.override ? `<p class="muted">${esc(this._t("dhwOverride"))}</p>` : "";
+      parts.push(`<p class="body14">${line}</p>${warn}${ovr}`);
+    }
+    return parts.length ? `<h4>${esc(this._t("dhwTitle"))}</h4>${parts.join("")}` : "";
+  }
+
+  _maxFlowBlock(r) {
+    const hist = r.max_flow || [];
+    const rows = hist.map((h) => `<tr><td>${esc(this._fmtNumber(h.value, 0))} °C</td><td>${esc(new Date(h.from).toLocaleDateString(this._lang))}</td><td>${h.gas_per_dd != null ? esc(this._fmtNumber(h.gas_per_dd, 3)) : `<span class="muted">${esc(this._t("mfWait").replace("{n}", h.days))}</span>`}</td></tr>`).join("");
+    const vals = hist.filter((h) => h.gas_per_dd != null);
+    let verdict = "";
+    if (vals.length >= 2) {
+      const a = vals[vals.length - 2], b = vals[vals.length - 1];
+      const pct = Math.round(((b.gas_per_dd - a.gas_per_dd) / a.gas_per_dd) * 100);
+      verdict = `<p class="body14">${esc(this._t(pct <= 0 ? "mfBetter" : "mfWorse").replace("{a}", this._fmtNumber(a.value, 0)).replace("{b}", this._fmtNumber(b.value, 0)).replace("{p}", Math.abs(pct)))}</p>`;
+    }
+    return `
+      <h4>${esc(this._t("mfTitle"))}</h4>
+      ${rows ? `<table class="mft"><tr><th>${esc(this._t("mfSetting"))}</th><th>${esc(this._t("mfFrom"))}</th><th>${esc(this._t("mfGas"))}</th></tr>${rows}</table>` : `<p class="muted">${esc(this._t("mfHelp"))}</p>`}
+      ${verdict}
+      <div class="sactions"><input class="num" type="number" min="25" max="90" step="1" data-mf-new="1" placeholder="°C"><button class="zbtn" data-mf-add="1">${esc(this._t("mfAdd"))}</button></div>`;
   }
 
   _boilerEditHtml() {
@@ -2199,6 +2262,14 @@ class HeatingOptimizerPanel extends HTMLElement {
         <p class="muted">${esc(this._t("bThreshHelp"))}</p>
         ${row(this._t("bFlowL"), ent("flow_entity", { domains: ["sensor"], dc: ["temperature"] }))}
         ${row(this._t("bReturnL"), ent("return_entity", { domains: ["sensor"], dc: ["temperature"] }))}
+        ${row(this._t("bWater"), ent("water_entity", { domains: ["sensor"] }))}
+        <p class="muted">${esc(this._t("bWaterHelp"))}</p>
+        <h4>${esc(this._t("dhwTitle"))}</h4>
+        ${row(this._t("dhwEntity"), ent("dhw_entity", { domains: ["water_heater"] }))}
+        ${row(this._t("dhwOffFrom"), ent("dhw_off_start", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
+        ${row(this._t("dhwOffTo"), ent("dhw_off_end", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
+        <label class="tgl frow"><input type="checkbox" data-be-bool="dhw_away_off" ${e.dhw_away_off ? "checked" : ""}><span>${esc(this._t("dhwAway"))}</span></label>
+        <p class="muted">${esc(this._t("dhwHelp"))}</p>
         <div class="sactions"><button class="zbtn act" data-be-save="1">${esc(this._rl("save"))}</button><button class="zbtn" data-close-modal="1">${esc(this._rl("cancel"))}</button></div>
       </div>`;
   }
@@ -2207,9 +2278,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     const e = this._bedit;
     if (!e) return;
     root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
+    root.querySelectorAll("[data-be-bool]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.beBool] = el.checked; }));
     root.querySelector("[data-be-save]")?.addEventListener("click", async () => {
       const boiler = {};
-      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "flow_entity", "return_entity"]) if (e[k]) boiler[k] = e[k];
+      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "flow_entity", "return_entity", "water_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
+      if (e.dhw_away_off) boiler.dhw_away_off = true;
+      if (Array.isArray(e.max_flow_history) && e.max_flow_history.length) boiler.max_flow_history = e.max_flow_history;
       for (const k of ["year", "run_threshold", "burner_threshold"]) if (e[k] !== "" && e[k] != null && !Number.isNaN(Number(e[k]))) boiler[k] = Number(e[k]);
       try {
         await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler });
@@ -2367,6 +2441,16 @@ class HeatingOptimizerPanel extends HTMLElement {
     root.querySelectorAll("[data-room-edit]").forEach((el) => el.addEventListener("click", () => this._openRoomEditor(el.dataset.roomEdit || null)));
     if (this._modal?.kind === "roomedit") this._bindRoomEditor(root);
     if (this._modal?.kind === "boiler") this._bindBoilerEditor(root);
+    root.querySelectorAll("[data-mf-add]").forEach((el) => el.addEventListener("click", async () => {
+      const v = Number(root.querySelector("[data-mf-new]")?.value);
+      if (!Number.isFinite(v) || v < 25 || v > 90) return;
+      const b = { ...(this._boiler?.boiler || {}) };
+      const today = new Date();
+      const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      b.max_flow_history = [...(b.max_flow_history || []).filter((h) => h.date !== iso), { date: iso, value: v }];
+      try { await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler: b }); } catch (err) { this._error = err?.message || String(err); }
+      await this._loadBoiler(true);
+    }));
     root.querySelectorAll("[data-boiler-edit]").forEach((el) => el.addEventListener("click", () => {
       this._bedit = { ...(this._boiler?.boiler || {}) };
       this._modal = { kind: "boiler" };
@@ -2737,6 +2821,10 @@ const STYLE = `
   .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
   .bstat span { color: var(--secondary-text-color); }
   .bstat b { font-size: 16px; }
+
+  .mft { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0; }
+  .mft th { text-align: left; color: var(--secondary-text-color); font-weight: normal; border-bottom: 1px solid var(--divider-color); padding: 4px 0; }
+  .mft td { padding: 4px 0; border-bottom: 1px solid var(--divider-color); }
 `;
 
 if (!customElements.get("heating-optimizer-panel")) {

@@ -567,7 +567,86 @@ class ControlManager:
                 {"window_open", "away", "presence", "absent", "summer", "no_effect"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)
+        await self._dhw_control()
         self._notify()
+
+    # ------------------------------------------------------------- hot water
+
+    def _dhw_time(self, value: str | None):
+        if not value:
+            return None
+        if "." in value:  # an entity holding a time (e.g. the sleep coach's bedtime)
+            return parse_time_of_day(getattr(self.hass.states.get(value), "state", None))
+        return parse_time_of_day(value)
+
+    def dhw_status(self) -> dict[str, Any]:
+        """Should hot water be off now, and why (for the panel)."""
+        cfg = self.store.boiler if self.store is not None else {}
+        start, end = self._dhw_time(cfg.get("dhw_off_start")), self._dhw_time(cfg.get("dhw_off_end"))
+        in_window = None
+        next_change = None
+        if start is not None and end is not None and start != end:
+            in_window, nxt = comfort_window(dt_util.now(), start, end)
+            next_change = dt_util.as_utc(nxt).isoformat()
+        away = bool(cfg.get("dhw_away_off")) and self.away
+        data = self.store.data if self.store is not None else {}
+        return {
+            "off_window": [start.strftime("%H:%M"), end.strftime("%H:%M")] if start and end else None,
+            "in_window": in_window,
+            "away": away,
+            "want_off": bool(in_window) or away,
+            "switched_off": data.get("dhw_prev") is not None,
+            "override": bool(data.get("dhw_override")),
+            "next_change": next_change,
+            "active": self.state.mode == "active",
+        }
+
+    async def _dhw_control(self) -> None:
+        """Switch hot water off in the chosen window (and when away), and back.
+
+        Only in "active" mode. The mode before switching off is remembered and
+        restored afterwards. If someone switches hot water on during the
+        window, that is respected until the window ends.
+        """
+        if self.store is None or self.state.mode != "active":
+            return
+        cfg = self.store.boiler
+        entity = cfg.get("dhw_entity")
+        st = self.hass.states.get(entity) if entity else None
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        status = self.dhw_status()
+        data = self.store.data
+        prev = data.get("dhw_prev")
+        if status["want_off"]:
+            if data.get("dhw_override"):
+                return
+            if prev is None and st.state != "off":
+                data["dhw_prev"] = st.state
+                await self._set_dhw(entity, "off", "dhw_off")
+            elif prev is not None and st.state != "off":
+                data["dhw_override"] = True  # switched on by hand during the window
+                self.store.save()
+            return
+        data["dhw_override"] = False
+        if prev is not None:
+            data["dhw_prev"] = None
+            if st.state == "off":
+                await self._set_dhw(entity, prev, "dhw_on")
+        self.store.save()
+
+    async def _set_dhw(self, entity: str, mode: str, reason: str) -> None:
+        try:
+            await self.hass.services.async_call(
+                "water_heater", "set_operation_mode", {"entity_id": entity, "operation_mode": mode}, blocking=True
+            )
+            self.store.save()
+            self.state.log.appendleft({
+                "time": dt_util.utcnow().isoformat(), "room_id": None, "room": "Warm water",
+                "action": "set_dhw", "setpoint": None, "reason": reason, "details": {"mode": mode},
+            })
+        except Exception as err:  # noqa: BLE001 - a failing water heater must not stop room control
+            _LOGGER.warning("Could not set hot water to %s: %s", mode, err)
 
     async def _apply(
         self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput, d: Decision, urgent: bool

@@ -550,6 +550,16 @@ BOILER_SCHEMA = vol.Schema(
         vol.Optional("burner_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
         vol.Optional("flow_entity"): _ENTITY,
         vol.Optional("return_entity"): _ENTITY,
+        vol.Optional("water_entity"): _ENTITY,
+        vol.Optional("dhw_entity"): _ENTITY,
+        # hot water off between these times: an entity holding a time, or "HH:MM"
+        vol.Optional("dhw_off_start"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
+        vol.Optional("dhw_off_end"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
+        vol.Optional("dhw_away_off"): bool,
+        vol.Optional("max_flow_history"): [
+            vol.Schema({vol.Required("date"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
+                        vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=25, max=90))})
+        ],
     },
     extra=vol.REMOVE_EXTRA,
 )
@@ -569,7 +579,7 @@ async def ws_boiler_save(hass: HomeAssistant, connection: websocket_api.ActiveCo
     except vol.Invalid as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
-    await store.async_set_boiler({k: v for k, v in boiler.items() if v not in (None, "")})
+    await store.async_set_boiler({k: v for k, v in boiler.items() if v not in (None, "", [])})
     connection.send_result(msg["id"], {"boiler": store.boiler})
 
 
@@ -611,7 +621,8 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         start = end - timedelta(hours=24)
         control = entry.runtime_data.control
         demand_ids = sorted({rc.heat_demand for rc in control.rooms.values() if rc.heat_demand}) if control else []
-        ids = [power, *demand_ids]
+        water_id = boiler.get("water_entity")
+        ids = [power, *demand_ids, *([water_id] if water_id else [])]
         states = await get_instance(hass).async_add_executor_job(
             lambda: history.get_significant_states(
                 hass, start, end, entity_ids=ids, significant_changes_only=False,
@@ -638,8 +649,37 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             demand = []
             for eid in demand_ids:
                 demand += running_periods(series(eid), 0.0, end)
-        out["day"] = analyze_boiler(runs, demand).as_dict()
+        water = None
+        if water_id:
+            pts = series(water_id)
+            wst = hass.states.get(water_id)
+            if wst is not None and wst.attributes.get("state_class") in ("total", "total_increasing"):
+                # a meter reading: water flowed between two rising readings
+                water = [(a[0], b[0]) for a, b in zip(pts, pts[1:], strict=False)
+                         if isinstance(a[1], float) and isinstance(b[1], float) and b[1] > a[1]]
+            else:
+                water = running_periods(pts, 0.0, end)
+        out["day"] = analyze_boiler(runs, demand, water).as_dict()
         if boiler.get("burner_threshold"):
             burn = running_periods(series(power), float(boiler["burner_threshold"]), end)
-            out["burner"] = analyze_boiler(burn, demand).as_dict()
+            out["burner"] = analyze_boiler(burn, demand, water).as_dict()
+    dhw = boiler.get("dhw_entity")
+    if dhw:
+        st = hass.states.get(dhw)
+        control = entry.runtime_data.control
+        out["dhw"] = {
+            "state": st.state if st else None,
+            "temperature": st.attributes.get("temperature") if st else None,
+            "schedule": control.dhw_status() if control else None,
+        }
+    history_ = boiler.get("max_flow_history") or []
+    if history_:
+        from datetime import date as _date
+
+        from .heating_core.analytics.boiler import compare_settings
+
+        rows = getattr(entry.runtime_data.coordinator.data, "daily_rows", []) or []
+        out["max_flow"] = compare_settings(
+            rows, [(_date.fromisoformat(h["date"]), float(h["value"])) for h in history_]
+        )
     connection.send_result(msg["id"], out)

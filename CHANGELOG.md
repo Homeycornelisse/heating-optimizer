@@ -2,6 +2,23 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.12.0] - 2026-11-30
+
+### Toegevoegd
+- **Warm water** in de ketelsectie: kies de warmwater-entiteit (bijvoorbeeld
+  Tado via OpenTherm) en een venster "uit vanaf / weer aan om" (een
+  tijd-entiteit zoals bedtijd en opstaantijd, of een vaste tijd), en
+  eventueel "ook uit als iedereen weg is". Werkt in de stand Actief. Daarna
+  gaat het warme water terug naar de stand van daarvoor; handmatig aanzetten
+  in het venster wordt gerespecteerd tot het venster voorbij is.
+- **Watermeter**: ketel-tijd terwijl er water stroomt en geen ruimte warmte
+  vraagt, telt als warm water ("Warm water vandaag: 28 minuten branden, 15%
+  van de branduren"). Werkt met een meterstand of een debietsensor.
+- **Maximale aanvoertemperatuur vergelijken**: noteer bij elke verandering
+  (in de Tado-app of op de ketel) de nieuwe waarde. Per instelling toont de
+  ketelkaart het gasverbruik per graaddag (minstens 3 stookdagen) en het
+  verschil met de vorige instelling.
+
 ## [0.11.0] - 2026-11-30
 
 ### Toegevoegd
