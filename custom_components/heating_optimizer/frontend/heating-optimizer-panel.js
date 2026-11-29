@@ -10,6 +10,18 @@
 
 const I18N = {
   nl: {
+    bTitle: "Ketel", bUnknown: "Ketel (nog geen gegevens)", bYear: "Bouwjaar", bService: "Laatste onderhoud", bDue: "volgend onderhoud", bDueSoon: "onderhoud nodig vóór",
+    bNow: "Nu", bOn: "aan", bOff: "uit", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
+    bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
+    bNoDemand: "{m} minuten draaide de ketel terwijl geen ruimte warmte vroeg: meestal warm water (douchen, kraan).",
+    bNotCondensing: "Het retourwater is warmer dan 55 °C: de ketel condenseert niet en haalt zijn hoge rendement niet. Een lagere aanvoertemperatuur (of OpenTherm) helpt.",
+    bCondensing: "Het retourwater is onder 55 °C: de ketel condenseert.",
+    bNoData: "Kies een stroommeting (slimme stekker) of aanvoer/retour, dan ziet de integratie wat de ketel doet.",
+    bDetails: "Gegevens", bBrand: "Merk", bModel: "Type", bYearL: "Bouwjaar", bServiceL: "Laatste onderhoud", bPhoto: "Foto",
+    bPhotoHelp: "Zet een foto in de map www van Home Assistant en vul in: /local/ketel.jpg.",
+    bMeasure: "Metingen", bPower: "Stroommeting of aan/uit", bRunT: "Draait boven (W)", bBurnT: "Brander aan boven (W)",
+    bThreshHelp: "Standaard telt alles boven 20 W als 'draait'. Is de pomp en de brander apart te zien (bijvoorbeeld pomp 60 W, brander 75 W), vul dan ook de brandergrens in.",
+    bFlowL: "Aanvoertemperatuur", bReturnL: "Retourtemperatuur",
     hiddenWord: "verborgen", testSent: "Verstuurd ✓", notifications: "Meldingen", notifyTo: "Meldingen gaan naar", testNotify: "Testmelding sturen",
     notifyNoTarget: "Nog geen ontvanger ingesteld. Kies je telefoon via Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Meldingen.",
     nt_airing: "Luchten klaar", ntd_airing: "Raam of deur open en de kamer is afgekoeld tot het doel: je kunt weer dichtdoen.",
@@ -184,6 +196,18 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
+    bTitle: "Boiler", bUnknown: "Boiler (no details yet)", bYear: "Built", bService: "Last service", bDue: "next service", bDueSoon: "service due before",
+    bNow: "Now", bOn: "on", bOff: "off", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
+    bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
+    bNoDemand: "For {m} minutes the boiler ran while no room asked for heat: usually hot water (shower, tap).",
+    bNotCondensing: "The return water is above 55 °C: the boiler does not condense and misses its high efficiency. A lower flow temperature (or OpenTherm) helps.",
+    bCondensing: "The return water is below 55 °C: the boiler condenses.",
+    bNoData: "Pick a power measurement (smart plug) or flow/return, so the integration sees what the boiler does.",
+    bDetails: "Details", bBrand: "Brand", bModel: "Model", bYearL: "Year built", bServiceL: "Last service", bPhoto: "Photo",
+    bPhotoHelp: "Put a photo in Home Assistant's www folder and enter: /local/boiler.jpg.",
+    bMeasure: "Measurements", bPower: "Power or on/off", bRunT: "Running above (W)", bBurnT: "Burner on above (W)",
+    bThreshHelp: "By default everything above 20 W counts as running. If pump and burner show separately (e.g. pump 60 W, burner 75 W), also fill in the burner limit.",
+    bFlowL: "Flow temperature", bReturnL: "Return temperature",
     hiddenWord: "hidden", testSent: "Sent ✓", notifications: "Notifications", notifyTo: "Notifications go to", testNotify: "Send test notification",
     notifyNoTarget: "No recipient yet. Pick your phone via Settings → Devices & services → Heating Optimizer → Configure → Notifications.",
     nt_airing: "Airing done", ntd_airing: "Window or door open and the room has cooled to its target: you can close it again.",
@@ -706,6 +730,7 @@ class HeatingOptimizerPanel extends HTMLElement {
   _closeModal() {
     this._modal = null;
     this._edit = null;
+    this._bedit = null;
     this._render();
   }
 
@@ -1091,12 +1116,15 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _modalHtml(entry) {
     const m = this._modal;
-    if (!m || (!entry?.control && m.kind !== "roomedit")) return "";
+    if (!m || (!entry?.control && m.kind !== "roomedit" && m.kind !== "boiler")) return "";
     const c = entry.control || {};
     let title;
     let body;
     let tabs = "";
-    if (m.kind === "roomedit") {
+    if (m.kind === "boiler") {
+      title = this._t("bTitle");
+      body = this._boilerEditHtml();
+    } else if (m.kind === "roomedit") {
       title = this._edit?.room_id ? (this._edit.name || "") : this._rl("newRoom");
       body = this._roomEditorHtml();
     } else if (m.kind === "home") {
@@ -2093,6 +2121,107 @@ class HeatingOptimizerPanel extends HTMLElement {
     });
   }
 
+
+  async _loadBoiler(force = false) {
+    if (this._boilerLoading || (!force && this._boilerAt && Date.now() - this._boilerAt < 60000)) return;
+    this._boilerLoading = true;
+    try {
+      this._boiler = await this._hass.callWS({ type: "heating_optimizer/boiler" });
+    } catch (err) {
+      this._boiler = { error: err?.message || String(err) };
+    }
+    this._boilerAt = Date.now();
+    this._boilerLoading = false;
+    if (this._tab === "settings" && !this._modal) this._render();
+  }
+
+  _boilerCard() {
+    const r = this._boiler;
+    this._loadBoiler(); // refreshes at most once a minute
+    if (!r) { return `<div class="card"><p class="muted">${esc(this._t("loading"))}</p></div>`; }
+    if (r.error) return `<div class="card"><p class="warnline">${esc(r.error)}</p></div>`;
+    const b = r.boiler || {};
+    const known = b.brand || b.model;
+    const svc = b.last_service ? new Date(b.last_service) : null;
+    const due = svc ? new Date(svc.getFullYear() + 1, svc.getMonth(), svc.getDate()) : null;
+    const dueSoon = due && due - Date.now() < 30 * 864e5;
+    const pic = b.photo ? `<img class="bpic" src="${esc(b.photo)}" alt="">` : `<div class="bpic icon"><ha-icon icon="mdi:water-boiler"></ha-icon></div>`;
+    const lines = [];
+    if (b.year) lines.push(`${this._t("bYear")} ${b.year}`);
+    if (svc) lines.push(`${this._t("bService")} ${svc.toLocaleDateString(this._lang)}${due ? ` · ${this._t(dueSoon ? "bDueSoon" : "bDue")} ${due.toLocaleDateString(this._lang, { month: "long", year: "numeric" })}` : ""}`);
+    const d = r.burner || r.day;
+    const stats = [];
+    if (r.now != null) stats.push(`<div class="bstat"><span>${esc(this._t("bNow"))}</span><b>${esc(r.now ? this._t("bOn") : this._t("bOff"))}</b></div>`);
+    if (d) {
+      stats.push(`<div class="bstat"><span>${esc(this._t("bHours"))}</span><b>${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}</b></div>`);
+      stats.push(`<div class="bstat"><span>${esc(this._t("bStarts"))}</span><b>${d.starts}</b></div>`);
+      if (d.median_run_minutes != null) stats.push(`<div class="bstat"><span>${esc(this._t("bMedian"))}</span><b>${esc(this._fmtNumber(d.median_run_minutes, 0))} min</b></div>`);
+    }
+    if (r.flow != null) stats.push(`<div class="bstat"><span>${esc(this._t("bFlow"))}</span><b>${esc(this._fmtNumber(r.flow, 1))} °C</b></div>`);
+    if (r.return != null) stats.push(`<div class="bstat"><span>${esc(this._t("bReturn"))}</span><b>${esc(this._fmtNumber(r.return, 1))} °C</b></div>`);
+    const notes = [];
+    if (d?.short_cycling) notes.push(`<p class="warnline">${esc(this._t("bCycling"))}</p>`);
+    if (r.day?.no_demand_minutes != null && r.day.no_demand_minutes >= 60) notes.push(`<p class="muted">${esc(this._t("bNoDemand").replace("{m}", r.day.no_demand_minutes))}</p>`);
+    if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
+    if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
+    if (!b.power_entity && !b.flow_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
+    return `
+      <div class="card boiler">
+        <div class="bhead">${pic}<div class="btext"><div class="bname">${esc(known ? [b.brand, b.model].filter(Boolean).join(" ") : this._t("bUnknown"))}</div>${lines.map((l) => `<div class="muted">${esc(l)}</div>`).join("")}</div>
+          <button class="iconbtn" data-boiler-edit="1" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>
+        ${stats.length ? `<div class="bstats">${stats.join("")}</div><p class="muted small">${esc(this._t("bLast24"))}</p>` : ""}
+        ${notes.join("")}
+      </div>`;
+  }
+
+  _boilerEditHtml() {
+    const e = this._bedit || {};
+    const ent = (key, f) => {
+      const opts = this._entityOptions(f);
+      return `<input class="ent" list="be-${key}-dl" data-be="${key}" value="${esc(e[key] || "")}" placeholder="${esc(this._rl("none"))}"><datalist id="be-${key}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
+    };
+    const row = (label, input) => `<label class="frow"><span class="flabel">${esc(label)}</span>${input}</label>`;
+    const txt = (key, type = "text") => `<input class="ent" type="${type}" data-be="${key}" value="${esc(e[key] ?? "")}">`;
+    return `
+      <div class="redit">
+        ${e.msg ? `<p class="${e.ok ? "okline" : "warnline"}">${esc(e.msg)}</p>` : ""}
+        <h4>${esc(this._t("bDetails"))}</h4>
+        ${row(this._t("bBrand"), txt("brand"))}
+        ${row(this._t("bModel"), txt("model"))}
+        ${row(this._t("bYearL"), txt("year", "number"))}
+        ${row(this._t("bServiceL"), txt("last_service", "date"))}
+        ${row(this._t("bPhoto"), txt("photo"))}
+        <p class="muted">${esc(this._t("bPhotoHelp"))}</p>
+        <h4>${esc(this._t("bMeasure"))}</h4>
+        ${row(this._t("bPower"), ent("power_entity", { domains: ["sensor", "binary_sensor", "switch"] }))}
+        ${row(this._t("bRunT"), txt("run_threshold", "number"))}
+        ${row(this._t("bBurnT"), txt("burner_threshold", "number"))}
+        <p class="muted">${esc(this._t("bThreshHelp"))}</p>
+        ${row(this._t("bFlowL"), ent("flow_entity", { domains: ["sensor"], dc: ["temperature"] }))}
+        ${row(this._t("bReturnL"), ent("return_entity", { domains: ["sensor"], dc: ["temperature"] }))}
+        <div class="sactions"><button class="zbtn act" data-be-save="1">${esc(this._rl("save"))}</button><button class="zbtn" data-close-modal="1">${esc(this._rl("cancel"))}</button></div>
+      </div>`;
+  }
+
+  _bindBoilerEditor(root) {
+    const e = this._bedit;
+    if (!e) return;
+    root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
+    root.querySelector("[data-be-save]")?.addEventListener("click", async () => {
+      const boiler = {};
+      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "flow_entity", "return_entity"]) if (e[k]) boiler[k] = e[k];
+      for (const k of ["year", "run_threshold", "burner_threshold"]) if (e[k] !== "" && e[k] != null && !Number.isNaN(Number(e[k]))) boiler[k] = Number(e[k]);
+      try {
+        await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler });
+        this._modal = null; this._bedit = null;
+        await this._loadBoiler(true);
+        this._render();
+      } catch (err) {
+        e.msg = err?.message || String(err); e.ok = false; this._render();
+      }
+    });
+  }
+
   _settingsTab(entry) {
     const n = entry.notify || { enabled: false, targets: [], types: [], all_types: [] };
     const types = n.all_types.map((t) => `
@@ -2102,6 +2231,8 @@ class HeatingOptimizerPanel extends HTMLElement {
     return `
       <h2>${esc(this._rl("rooms"))}</h2>
       <div class="card">${roomList}<div class="sactions"><button class="zbtn act" data-room-edit="">${esc(this._rl("addRoom"))}</button></div></div>
+      <h2>${esc(this._t("bTitle"))}</h2>
+      ${this._boilerCard()}
       <h2>${esc(this._t("notifications"))}</h2>
       <div class="card">
         ${n.enabled
@@ -2235,6 +2366,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     }));
     root.querySelectorAll("[data-room-edit]").forEach((el) => el.addEventListener("click", () => this._openRoomEditor(el.dataset.roomEdit || null)));
     if (this._modal?.kind === "roomedit") this._bindRoomEditor(root);
+    if (this._modal?.kind === "boiler") this._bindBoilerEditor(root);
+    root.querySelectorAll("[data-boiler-edit]").forEach((el) => el.addEventListener("click", () => {
+      this._bedit = { ...(this._boiler?.boiler || {}) };
+      this._modal = { kind: "boiler" };
+      this._render();
+    }));
     root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
       const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
       try { await this._hass.callWS({ type: "heating_optimizer/set_notify", types }); } catch (err) { this._error = err?.message || String(err); }
@@ -2589,6 +2726,17 @@ const STYLE = `
   .okline { color: var(--success-color, #2e7d32); font-size: 14px; }
   .rlrow { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--divider-color); font-size: 15px; }
   @media (max-width: 480px) { .frow { grid-template-columns: 1fr; gap: 2px; } }
+
+  .boiler .bhead { display: flex; gap: 12px; align-items: center; padding: 6px 0; }
+  .bpic { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; background: var(--secondary-background-color, #eee); }
+  .bpic.icon { display: grid; place-items: center; }
+  .bpic.icon ha-icon { --mdc-icon-size: 36px; color: var(--secondary-text-color); }
+  .btext { flex: 1; min-width: 0; }
+  .bname { font-weight: 600; font-size: 16px; }
+  .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 2px; }
+  .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
+  .bstat span { color: var(--secondary-text-color); }
+  .bstat b { font-size: 16px; }
 `;
 
 if (!customElements.get("heating-optimizer-panel")) {

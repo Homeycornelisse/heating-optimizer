@@ -131,3 +131,52 @@ async def test_rooms_managed_from_the_panel(hass: HomeAssistant, hass_ws_client)
     await hass.async_block_till_done()
     await client.send_json({"id": 7, "type": "heating_optimizer/rooms"})
     assert len((await client.receive_json())["result"]["rooms"]) == before
+
+
+async def test_boiler_section(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """Boiler details are stored; runs and short cycles come from the plug's power (SYNTHETIC)."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+    real_now = dt_util.utcnow()
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    # 3 hours ago: standby, then 6 short burner runs of 5 minutes
+    freezer.move_to(real_now - timedelta(hours=3))
+    hass.states.async_set("sensor.cv_power", "2", {"unit_of_measurement": "W"})
+    await hass.async_block_till_done()
+    for _ in range(6):
+        freezer.tick(timedelta(minutes=10))
+        hass.states.async_set("sensor.cv_power", "80", {"unit_of_measurement": "W"})
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=5))
+        hass.states.async_set("sensor.cv_power", "2", {"unit_of_measurement": "W"})
+        await hass.async_block_till_done()
+    freezer.move_to(real_now)
+    hass.states.async_set("sensor.cv_return", "61.0")
+    await async_wait_recording_done(hass)
+
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "heating_optimizer/boiler_save", "boiler": {
+        "brand": "Intergas", "model": "Kombi Kompact HRE 36/30", "year": 2016,
+        "photo": "/local/ketel.jpg", "power_entity": "sensor.cv_power", "return_entity": "sensor.cv_return"}})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    # a photo from the internet is refused (the integration stays local)
+    await client.send_json({"id": 2, "type": "heating_optimizer/boiler_save",
+                            "boiler": {"photo": "https://example.com/x.jpg"}})
+    assert not (await client.receive_json())["success"]
+
+    await client.send_json({"id": 3, "type": "heating_optimizer/boiler"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    res = msg["result"]
+    assert res["boiler"]["brand"] == "Intergas" and res["now"] is False
+    assert res["day"]["starts"] == 6 and res["day"]["short_runs"] == 6
+    assert res["day"]["short_cycling"] is True
+    assert res["condensing"] is False  # return 61 °C

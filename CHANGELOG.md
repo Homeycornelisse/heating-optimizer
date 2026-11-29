@@ -2,6 +2,21 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.11.0] - 2026-11-30
+
+### Toegevoegd
+- **Ketel** in het tabblad Instellingen. Gegevens: merk, type, bouwjaar,
+  laatste onderhoud (met datum voor het volgende onderhoud) en een eigen
+  foto uit de map `www` (`/local/...`; geen afbeeldingen van internet).
+- Uit een stroommeting (slimme stekker) of aan/uit-entiteit: of de ketel nu
+  draait, branduren, starts en gemiddelde brandduur van de laatste 24 uur.
+  Met een aparte "brander aan"-grens ziet hij pomp en brander apart.
+- **Pendelen**: veel korte branderbeurten (minstens 6 starts, meer dan de
+  helft korter dan 10 minuten, minstens 4 starts per branduur).
+- **Ketel zonder warmtevraag**: minuten dat de ketel draaide terwijl geen
+  ruimte warmte vroeg (meestal warm water).
+- Met een retourtemperatuur: **condenseert de ketel?** (retour onder 55 °C).
+
 ## [0.10.0] - 2026-11-30
 
 ### Toegevoegd

@@ -37,6 +37,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_room_suggest)
     websocket_api.async_register_command(hass, ws_room_save)
     websocket_api.async_register_command(hass, ws_room_delete)
+    websocket_api.async_register_command(hass, ws_boiler)
+    websocket_api.async_register_command(hass, ws_boiler_save)
 
 
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
@@ -530,3 +532,114 @@ def ws_room_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         return
     hass.config_entries.async_remove_subentry(entry, msg["room_id"])
     connection.send_result(msg["id"], {"removed": True})
+
+
+# ------------------------------------------------------------------ boiler
+
+_ENTITY = vol.Any(None, "", vol.Match(r"^[a-z_]+\.[a-z0-9_]+$"))
+BOILER_SCHEMA = vol.Schema(
+    {
+        vol.Optional("brand"): vol.All(str, vol.Length(max=60)),
+        vol.Optional("model"): vol.All(str, vol.Length(max=80)),
+        vol.Optional("year"): vol.Any(None, vol.All(int, vol.Range(min=1970, max=2100))),
+        vol.Optional("last_service"): vol.Any(None, "", vol.Match(r"^\d{4}-\d{2}-\d{2}$")),
+        # a picture the user put in Home Assistant's www folder: /local/...
+        vol.Optional("photo"): vol.Any(None, "", vol.Match(r"^/local/[^\s<>\"']+$")),
+        vol.Optional("power_entity"): _ENTITY,
+        vol.Optional("run_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        vol.Optional("burner_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        vol.Optional("flow_entity"): _ENTITY,
+        vol.Optional("return_entity"): _ENTITY,
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler_save", vol.Required("boiler"): dict})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_boiler_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    entry = _entry(hass)
+    store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
+    if store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    try:
+        boiler = BOILER_SCHEMA(msg["boiler"])
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    await store.async_set_boiler({k: v for k, v in boiler.items() if v not in (None, "")})
+    connection.send_result(msg["id"], {"boiler": store.boiler})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler"})
+@websocket_api.async_response
+async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Boiler details and what it did in the last 24 hours."""
+    from homeassistant.components.recorder import get_instance, history
+
+    from .heating_core.analytics.boiler import analyze_boiler, condensing, running_periods
+
+    entry = _entry(hass)
+    store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
+    if store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    boiler = store.boiler
+    out: dict[str, Any] = {"boiler": boiler, "now": None, "day": None, "burner": None,
+                           "flow": None, "return": None, "condensing": None}
+
+    def value(eid: str | None) -> float | None:
+        st = hass.states.get(eid) if eid else None
+        try:
+            return float(st.state) if st is not None else None
+        except ValueError:
+            return None
+
+    out["flow"], out["return"] = value(boiler.get("flow_entity")), value(boiler.get("return_entity"))
+    out["condensing"] = condensing(out["return"])
+    power = boiler.get("power_entity")
+    if power:
+        run_t = float(boiler.get("run_threshold") or 20.0)
+        p_now = value(power)
+        st_now = hass.states.get(power)
+        out["now"] = (st_now.state == "on") if st_now is not None and p_now is None else (
+            p_now is not None and p_now > run_t
+        )
+        end = dt_util.utcnow()
+        start = end - timedelta(hours=24)
+        control = entry.runtime_data.control
+        demand_ids = sorted({rc.heat_demand for rc in control.rooms.values() if rc.heat_demand}) if control else []
+        ids = [power, *demand_ids]
+        states = await get_instance(hass).async_add_executor_job(
+            lambda: history.get_significant_states(
+                hass, start, end, entity_ids=ids, significant_changes_only=False,
+                minimal_response=False, no_attributes=True, include_start_time_state=True,
+            )
+        )
+
+        def series(eid: str) -> list[tuple[Any, Any]]:
+            pts = []
+            for s in states.get(eid, []):
+                if s.state in ("on", "off"):
+                    v: Any = s.state == "on"
+                else:
+                    try:
+                        v = float(s.state)
+                    except ValueError:
+                        v = None
+                pts.append((max(s.last_changed, start), v))
+            return pts
+
+        runs = running_periods(series(power), run_t, end)
+        demand = None
+        if demand_ids:
+            demand = []
+            for eid in demand_ids:
+                demand += running_periods(series(eid), 0.0, end)
+        out["day"] = analyze_boiler(runs, demand).as_dict()
+        if boiler.get("burner_threshold"):
+            burn = running_periods(series(power), float(boiler["burner_threshold"]), end)
+            out["burner"] = analyze_boiler(burn, demand).as_dict()
+    connection.send_result(msg["id"], out)

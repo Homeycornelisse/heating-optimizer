@@ -363,7 +363,17 @@ kamertemperatuur.
 warmte vroeg en deze niet: is deze ruimte > 1 °C boven het eigen doel, dan
 is dat een uur "meegewarmd". Advies vanaf gemiddeld 1 uur per dag.
 
-## 12. Adviezen (`recommendations/rules.py`)
+## 12. Ketel (`analytics/boiler.py`)
+
+Uit een stroommeting: alles boven de grens (standaard 20 W) is "draait",
+een optionele tweede grens scheidt pomp en brander. Per periode: branduren,
+starts, korte beurten (< 10 min). Pendelen: ≥ 6 starts, meer dan de helft
+kort, en ≥ 4 starts per branduur. Draaien zonder warmtevraag: de looptijd
+die niet samenvalt met een periode waarin een ruimte warmte vroeg.
+Condenseren: retour < 55 °C; daarboven condenseert de waterdamp in het
+rookgas niet en mist een HR-ketel zijn extra rendement.
+
+## 13. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |
 |---|---|---|
