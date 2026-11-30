@@ -34,11 +34,12 @@ vaststellen wat de installatie doet, dan pas conclusies.
   of direct uploaden vanuit de editor. Een geplakt pad als
   `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
   adres waarop Home Assistant het serveert.
-- Ruimtetegels in kleur: stoplicht voor luchtvochtigheid (40-60 % groen,
-  30-40/60-70 % oranje, daarbuiten rood) en voor de temperatuur ten opzichte
-  van het doel (rood alleen bij te koud zonder te verwarmen); "verwarmt" in
-  rood, "warm houden" oranje; gekleurde rand per ruimte; ventilatie zonder
-  klasseletter (A-D).
+- Rustiger, moderner ontwerp van ruimte- en keteltegels: neutrale tegels,
+  kleur alleen op een statuslabel met één woord (groen goed, oranje let op,
+  rood fout; verwarmen in rood). Stoplicht voor luchtvochtigheid (40-60 %
+  gezond, 30-40/60-70 % let op, daarbuiten fout) en temperatuur ten opzichte
+  van het doel ("warmt op" in plaats van rood zolang er verwarmd wordt).
+  Ventilatie zonder klasseletter (A-D).
 
 ### Gewijzigd
 - Installatieonderdeel van de stookscore alleen bij betrouwbare detectie; de
