@@ -899,3 +899,35 @@ async def test_several_presence_sensors_any_one_keeps_the_room_occupied(hass: Ho
     control.occupied(rc, room, dt_util.utcnow())
     freezer.tick(timedelta(minutes=31))
     assert control.occupied(rc, room, dt_util.utcnow()) is False
+
+
+async def test_radiator_without_effect_never_below_the_safe_floor(hass: HomeAssistant, freezer) -> None:
+    """Audit HO-A-040: the no-effect pause respects the mould-safe temperature (SYNTHETIC)."""
+    from dataclasses import replace as _replace
+
+    hass.states.async_set("sensor.office_demand", "100", {"unit_of_measurement": "%"})
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.rooms[sub].heat_demand = "sensor.office_demand"
+    original = control.build_input
+    control.build_input = lambda *a, **k: _replace(original(*a, **k), safe_floor=15.0)
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=15.4))
+    control.set_mode("active")
+
+    async def tick(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set(
+            "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=8)).isoformat()}
+        )
+        await control.async_evaluate()
+
+    await tick(0)
+    for _ in range(18):
+        await tick(10)
+    room = control.state.room(sub)
+    assert room.decision.reason == "no_effect"
+    assert calls[-1].data["temperature"] == 15.0  # not 14.0: the safe floor wins
+    # colder than the safe floor: keep asking heat, the diagnosis may be wrong
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=14.8))
+    await tick(10)
+    assert room.decision.reason != "no_effect"

@@ -979,7 +979,14 @@ class ControlManager:
             if now >= room.no_effect_until:
                 room.no_effect_until = room.full_since = None
             elif d.setpoint is not None and t is not None and d.reason not in ("window_open", "away", "summer"):
-                target = max(inp.thermostat_min, math.floor((t - 1.0) / inp.step) * inp.step)
+                # Never below the lowest safe temperature against damp and
+                # mould (audit HO-A-040): the diagnosis "no effect" can be
+                # wrong (a radiator that is only slow in hard frost), and
+                # then the room must not be left to cool past that limit.
+                safe = inp.safe_floor if inp.safe_floor is not None else inp.thermostat_min
+                target = max(inp.thermostat_min, safe, math.floor((t - 1.0) / inp.step) * inp.step)
+                if target >= t:
+                    return d  # at or below the safe limit: keep asking heat
                 return Decision(
                     round(target, 2), "no_effect", floor=d.floor, command=round(target, 2),
                     compensation="off", details={"until": room.no_effect_until.isoformat()},
