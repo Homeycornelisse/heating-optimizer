@@ -2,6 +2,37 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0] - 2026-11-30
+
+Fase 1 van het verbeterplan richting 1.0 (`docs/IMPROVEMENT_PLAN.md`):
+betrouwbaarheid.
+
+### Toegevoegd
+- **Meetdekking en betrouwbaarheid** naast de stookscore. Meetdekking: welk
+  deel van de oorspronkelijke gewichten echt gemeten is. Betrouwbaarheid: hoe
+  goed die metingen zijn. Onder 40 % meetdekking geen totaalscore meer; het
+  paneel toont per onderdeel of het gemeten is, en anders waarom niet en wat
+  er nodig is. Nieuwe sensor "Meetdekking stookscore".
+- Stookgrens: elke dag krijgt een soort (geen verwarming nodig, bewust niet
+  verwarmd, andere warmtebron, onvoldoende gegevens, normale stookdag) op
+  basis van de gemeten warmtevraag; elke weggelaten dag met reden.
+- Pendelen per uur beoordeeld in context: normale korte cycli, vermoedelijk
+  pendelen, herhaald pendelen, warm water, pomp zonder brander, onvoldoende
+  gegevens. Optioneel een direct brandersignaal bij de ketel. Alleen voor
+  cv-ketels.
+
+### Gewijzigd
+- Stookgrens: robuuste regressie (Huber), basisverbruik ≥ 0 tijdens het
+  fitten, validatie zonder informatie uit de testperiode, hooguit 25 % van
+  de dagen weggelaten. Dagen worden niet meer weggelaten alleen omdat het
+  gasverbruik laag was.
+- Stookscore: comfort telt alleen nog te koud (te warm is al verspilling, en
+  werd dubbel bestraft). Is comfort onder 50, dan nooit "Je stookt slim".
+  Installatie gebruikt de uren met pendelen in plaats van "alles korter dan
+  10 minuten".
+- `docs/CALCULATIONS.md`: per onderdeel of het natuurkunde, statistiek, een
+  aanname of een ontwerpkeuze is, met bronnen.
+
 ## [0.17.5] - 2026-11-30
 
 ### Verbeterd

@@ -40,6 +40,7 @@ gebruiken. In het paneel zie je ze altijd.
 | Besparingspotentieel | Wat de adviezen samen naar schatting opleveren. |
 | Gemeten besparing (% en geld) | Weer-gecorrigeerd verbruik sinds de regeling aan staat, vergeleken met daarvoor. |
 | Datakwaliteit | Hoe compleet en betrouwbaar de metingen zijn (diagnose). |
+| Meetdekking stookscore | Welk deel van de stookscore echt gemeten is (%); de betrouwbaarheid en wat ontbreekt staan in de attributen (diagnose). |
 | Adviezen | Aantal open adviezen; de adviezen zelf staan in de attributen. |
 | Laatste analyse | Tijdstip (diagnose). |
 | Verwarming actief | Aan zodra een ruimte warmte vraagt. |

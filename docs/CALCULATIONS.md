@@ -416,8 +416,13 @@ mensen en apparaten. Die stookgrens verschilt per huis: tabellen gebruiken
 
 Model (change-point): `gas per dag = basis + helling × max(0, grens − T_buiten)`,
 met T_buiten het daggemiddelde. Voor elke kandidaat-grens van 10 tot 20 °C
-(stappen van 0,5) volgen basis en helling uit kleinste kwadraten; de grens
-met de kleinste fout wint. Voorwaarden: ≥ 14 complete dagen, ≥ 3 dagen
+(stappen van 0,5) volgen basis en helling uit een **robuuste** regressie:
+gewone kleinste kwadraten, gevolgd door vier rondes met Huber-gewichten
+(k = 1,345 × MAD / 0,6745). Een paar afwijkende dagen (logees, een feest, een
+storing) wegen dan minder zwaar. De basis blijft tijdens het fitten ≥ 0:
+komt hij negatief uit, dan wordt de lijn door nul gefit, in plaats van
+achteraf op nul gezet. De grens met het kleinste Huber-verlies wint; de R²
+wordt met dezelfde gewichten berekend (robuuste R²). Voorwaarden: ≥ 14 complete dagen, ≥ 3 dagen
 boven en ≥ 3 dagen ruim onder de grens (anders is de knik niet te zien),
 helling > 0, R² ≥ 0,6, en de grens niet op de rand van het bereik.
 Betrouwbaarheid "middel" vanaf 30 dagen, 5 dagen aan elke kant en R² ≥ 0,75.
@@ -431,12 +436,24 @@ Gebruik:
 - De seizoensschatting met `season_degree_days` blijft de standaard
   (18 °C-)graaddagen gebruiken, omdat dat getal uit tabellen komt.
 
-**Gedrag apart van het huis.** Koude dagen (< 12 °C) met gas op het niveau
-van warme dagen (≥ 16 °C, de mediaan × 1,5 + 0,05 m³) betekenen dat de
-verwarming bewust uit stond, bijvoorbeeld omdat hij in het najaar nog niet
-aan was. Die dagen zeggen iets over gedrag, niet over het huis, en tellen
-niet mee. Het warme-dagenniveau komt niet uit het model zelf, zodat de
-controle niet in een rondje redeneert.
+**Gedrag apart van het huis (sinds 0.18.0).** Elke dag krijgt een soort:
+
+| Soort | Wanneer | Telt mee? |
+|---|---|---|
+| A | warmer dan de eerste schatting van de stookgrens − 2 °C | ja (het vlakke deel) |
+| H | kouder, en er werd warmte gevraagd en gas gebruikt | ja (normale stookdag) |
+| B | kouder, maar geen enkele thermostaat vroeg warmte (warmtevraag bekend ≥ 20 uur van de dag) | nee: verwarming bewust uit |
+| C | kouder, er werd warmte gevraagd, maar gas bleef op warmwaterniveau | nee: andere warmtebron of meetfout |
+| D | kouder, warmtevraag die dag onbekend | ja: laag gas alleen is geen bewijs |
+
+"Warmwaterniveau" is de mediaan van de warme dagen (≥ 16 °C) × 1,5 + 0,05 m³.
+Alleen feiten over de dag zelf (de gemeten warmtevraag) bepalen B en C,
+nooit hoe goed een dag in het model past, zodat weglaten de passing niet
+kunstmatig verbetert. Hooguit 25 % van de dagen mag wegvallen; zijn het er
+meer, dan valt niets weg en wordt de betrouwbaarheid "laag" (gedrag
+onduidelijk). Elke weggelaten dag staat met datum, soort en reden in de
+details (`heating_limit_details.excluded`). Binnentemperaturen en schema's
+per dag worden (nog) niet gebruikt; dat staat in de roadmap.
 
 **Bandbreedte.** Alle kandidaat-grenzen die bijna even goed passen
 (profiel-likelihood, ongeveer 95 %: `n · ln(SSE/SSEmin) ≤ 3,84`) vormen de
@@ -446,7 +463,9 @@ betrouwbaarheid "laag".
 **Validatie op onbekende dagen.** Een hoge R² zegt hoe goed het model past
 op de dagen waarop het geleerd is, niet hoe goed het nieuwe dagen
 voorspelt. Daarom: model leren op de eerste 75 % van de dagen
-(chronologisch) en de laatste 25 % voorspellen. De gemiddelde fout in m³
+(chronologisch) en de laatste 25 % voorspellen. De indeling in soorten van
+de testdagen gebruikt alleen wat uit de trainingsdagen is geleerd (eerste
+stookgrens en warmwaterniveau): niets uit de testperiode lekt in het model. De gemiddelde fout in m³
 per dag en als percentage van het verbruik wordt getoond. Meer dan 35 %
 fout maakt de betrouwbaarheid "laag": het verbruik is dan veranderd
 (meer ruimtes verwarmd, ander gedrag) of het model past niet bij dit huis.
@@ -459,8 +478,8 @@ De score komt alleen uit metingen, elk met een genoemde referentie:
 |---|---|---|---|
 | Verbruik | 40 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1 − marge); de marge is de onzekerheid van de referentie: 15 % voor een opgegeven warmteverlies, 5 % voor het eigen huis |
 | Verspilling | 20 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door het aantal uren per dag dat er ergens warmte werd gevraagd (maximaal 100 %) | 100 − 300 × aandeel |
-| Installatie | 15 | Branderbeurten in de laatste 24 uur (uit de stroommeting van de ketel) en het deel korter dan 10 minuten; minder dan 6 starts telt altijd als goed | 100 − 100 × (deel kort − 0,25) |
-| Comfort | 25 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
+| Installatie | 15 | Alleen cv-ketels. Per uur met warmtevraag in de laatste 24 uur: pendelen als er ≥ 3 korte branderbeurten (< 10 min) in starten met een typische pauze < 15 min. Korte beurten voor warm water (water stroomt, geen warmtevraag) en een losse korte beurt aan het eind van een warmtevraag tellen niet. Direct gemeten (brandersignaal) of indirect (stroom van de ketel, minder zeker). Minder dan 12 uur gegevens: geen oordeel | 100 − 150 × (uren met pendelen / uren met warmtevraag) |
+| Comfort | 25 | Gemiddelde afwijking **onder** de ingestelde temperatuur (te warm telt hier niet: dat is verspilling, en wordt niet twee keer bestraft) (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
 
 Minder gas dan de referentie levert geen extra punten op (verbruik maximaal
 100), en te koude comforturen kosten punten. Zo wordt zuinig zijn door het
@@ -485,6 +504,24 @@ Week en referentie worden met hetzelfde model vergeleken: daggemiddelde
 buitentemperatuur, graaddagen vanaf de stookgrens van de referentie, en
 het eigen basisverbruik eraf.
 
+**Meetdekking en betrouwbaarheid (sinds 0.18.0).** Meetdekking = de som
+van de oorspronkelijke gewichten van de onderdelen die gemeten zijn (alles
+behalve installatie: 85 %). Betrouwbaarheid = dezelfde som, maar elk gewicht
+maal de gegevenskwaliteit van dat onderdeel (0-1):
+
+| Onderdeel | Kwaliteit |
+|---|---|
+| Verbruik | referentie: opgegeven warmteverlies 0,8, vaste referentie 0,9, eerdere weken 0,5; × dagen met stookweer / 7; × 0,6 als het eigen model nieuwe dagen > 35 % verkeerd voorspelt |
+| Verspilling | deel van de periode waarin de warmtevraag bekend was |
+| Comfort | comforturen / 168 (een week), maximaal 1 |
+| Installatie | 0,9 direct (brandersignaal), 0,6 indirect (stroom) |
+
+Klassen (ontwerpkeuze, geen norm): < 40 % meetdekking geen totaalscore,
+40-69 % voorlopig, 70-89 % grotendeels onderbouwd, ≥ 90 % hoog.
+Betrouwbaarheid: < 40 laag, 40-69 middel, ≥ 70 hoog. Is het comfortonderdeel
+lager dan 50, dan wordt het oordeel nooit "Je stookt slim", hoe hoog de
+rest ook is. De meetdekking is ook een sensor ("Meetdekking stookscore").
+
 **Samenvoegen.** Onbekende onderdelen vallen weg en de rest wordt naar
 verhouding zwaarder; zonder enig onderdeel is er geen score. De verloren
 punten per onderdeel worden getoond en tellen op tot 100 − score.
@@ -500,4 +537,36 @@ zomerstand krijgt een ruimte tijdens zijn comforttijd toch zijn
 comforttemperatuur als hij meer dan 1,5 °C te koud is (reden
 "summer_cold"), behalve met een open raam of als iedereen weg is. Buiten
 comforttijd blijft de eco-temperatuur de ondergrens, ook in de zomer.
+
+## 17. Soort onderbouwing per onderdeel
+
+De stookscore is een eigen beoordeling van Heating Optimizer, geen
+officieel energielabel en geen wetenschappelijk gevalideerde norm.
+Per onderdeel staat hier waar het op rust:
+
+| Onderdeel | Soort | Toelichting |
+|---|---|---|
+| Warmteverlies `P = UA × ΔT`, ventilatie `0,33 × n × V` | natuurkunde | 0,33 Wh/(m³·K) is de warmtecapaciteit van lucht (≈ 1,2 kg/m³ × 1005 J/(kg·K) / 3600) |
+| Gas → warmte: 9,769 kWh/m³ | gangbare omrekenfactor | calorische bovenwaarde van Gronings-kwaliteit aardgas zoals energieleveranciers die gebruiken; het werkelijke getal varieert iets |
+| Graaddagen | gangbare methode | in Nederland gebruikelijk met 18 °C als basis; hier met de geleerde stookgrens als basis |
+| Stookgrens als knik-regressie | statistiek | change-point-model voor energiegebruik tegen buitentemperatuur, zoals beschreven in ASHRAE Guideline 14 en de PRISM-methode (Fels, 1986) |
+| Huber-regressie | statistiek | robuuste schatter (Huber, 1964); k = 1,345 is de gangbare keuze voor ongeveer 95 % efficiëntie bij normaal verdeelde fouten |
+| Bandbreedte stookgrens | statistiek | profiel-likelihood met de χ²-grens 3,84 (1 vrijheidsgraad, 95 %), via de stelling van Wilks (1938) |
+| Validatie 75/25 chronologisch | statistiek | gangbare out-of-sample-toets; de keuze 75/25 is een ontwerpkeuze |
+| Rendement 90 % zonder opgave | aanname | typisch voor een HR-ketel; in de praktijk vaak lager |
+| Marge 15 % / 5 % bij verbruik | aanname | onzekerheid van een berekend warmteverlies resp. van het eigen model |
+| Korte branderbeurt < 10 min, ≥ 3 per uur, pauze < 15 min | ontwerpkeuze | geen norm; afgestemd op wat in de praktijk als pendelen wordt herkend |
+| Gewichten 40/20/25/15, puntformules, klassengrenzen 40/70/90 | ontwerpkeuze | gekozen zodat comfort niet ondergeschikt is aan zuinigheid |
+
+**Overlap.** Pendelen verlaagt het rendement en verhoogt zo ook het
+verbruik: het installatie-onderdeel meet de oorzaak, het verbruiksonderdeel
+het gevolg. Dat is bewust, maar betekent dat pendelen op twee plekken
+zichtbaar is. Te warm door meestoken telt alleen bij verspilling, niet bij
+comfort.
+
+**Bronnen**
+- ASHRAE Guideline 14-2014, *Measurement of Energy, Demand, and Water Savings*. ASHRAE, Atlanta.
+- M. F. Fels (1986), "PRISM: An Introduction", *Energy and Buildings* 9(1-2), 5-18.
+- P. J. Huber (1964), "Robust Estimation of a Location Parameter", *The Annals of Mathematical Statistics* 35(1), 73-101.
+- S. S. Wilks (1938), "The Large-Sample Distribution of the Likelihood Ratio for Testing Composite Hypotheses", *The Annals of Mathematical Statistics* 9(1), 60-62.
 
