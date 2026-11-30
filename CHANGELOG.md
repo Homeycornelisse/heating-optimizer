@@ -2,6 +2,26 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.17.3] - 2026-11-30
+
+### Opgelost
+- Een comforttemperatuur die je voor een ruimte instelde boven de algemene
+  maximumtemperatuur (bijvoorbeeld badkamer 23 °C, maximum 21 °C) werd
+  stilletjes afgekapt. De eigen comforttemperatuur van een ruimte gaat nu
+  voor; het maximum begrenst alleen wat de regeling zelf toevoegt
+  (veiligheidsgrens, voorverwarmen, aanwezigheid).
+- Verandert de reden van de regeling (bijvoorbeeld van eco naar comfort
+  omdat een comforttijd net is ingesteld), dan wordt meteen geschakeld in
+  plaats van te wachten op de minimale tijd tussen wijzigingen.
+- Slim warm water zette het warme water uit zodra er geen vast moment
+  geleerd was, bijvoorbeeld bij onregelmatig gebruik. "Geen patroon" is nu
+  "warm water blijft aan", niet "nooit nodig".
+
+### Toegevoegd
+- In het overzicht staat nu of er warm water beschikbaar is, en zo niet,
+  waarom (nachtstand, iedereen weg, rond deze tijd zelden gebruikt), of voor
+  welke ruimte het klaarstaat.
+
 ## [0.17.2] - 2026-11-29
 
 ### Opgelost

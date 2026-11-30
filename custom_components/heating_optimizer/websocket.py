@@ -41,6 +41,16 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_boiler_save)
 
 
+def _dhw_payload(hass: HomeAssistant, control) -> dict[str, Any] | None:
+    """Hot water now: on or off, and why (for the overview)."""
+    cfg = control.store.boiler if control.store is not None else {}
+    entity = cfg.get("dhw_entity")
+    if not entity:
+        return None
+    st = hass.states.get(entity)
+    return {"state": st.state if st is not None else None, **control.dhw_status()}
+
+
 def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> dict[str, Any] | None:
     control = entry.runtime_data.control
     if control is None:
@@ -115,6 +125,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
         "mode": st.mode,
         "away": control.away,
         "bypass_hot": list(st.bypass_hot),
+        "dhw": _dhw_payload(hass, control),
         "activated": control.store.activated.isoformat() if control.store and control.store.activated else None,
         "changes_today": st.changes_today,
         "max_changes_per_day": st.max_changes_per_day,

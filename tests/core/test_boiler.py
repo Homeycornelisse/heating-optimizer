@@ -109,3 +109,13 @@ def test_hot_water_profile_learns_weekday_hours():
     assert p.hours()[0] == [7]
     # too little data: unknown
     assert hot_water_profile(rows[:24 * 3]).needed(datetime(2026, 1, 19, 7)) is None
+
+
+def test_no_pattern_means_keep_hot_water_on():
+    """29 days of irregular, small use: no hour stands out, so never 'not needed' (SYNTHETIC)."""
+    from heating_core.analytics.boiler import HotWaterProfile
+
+    irregular = HotWaterProfile(days=29, share={(0, 7): 0.25, (3, 21): 0.2})
+    assert irregular.needed(datetime(2026, 11, 30, 14)) is None
+    regular = HotWaterProfile(days=29, share={(0, 7): 0.75})
+    assert regular.needed(datetime(2026, 11, 30, 14)) is False  # a Monday afternoon

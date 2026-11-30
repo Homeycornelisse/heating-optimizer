@@ -72,8 +72,9 @@ def test_safe_floor_raises_eco_but_never_above_comfort_or_max():
     assert d.setpoint == 19.0
 
 
-def test_comfort_never_above_max_or_below_floor():
-    assert decide(base(schedule_on=True, comfort=30.0)).setpoint == 22.0
+def test_comfort_never_above_thermostat_max_or_below_floor():
+    # the room's own comfort may exceed the house maximum, never the thermostat's own maximum
+    assert decide(base(schedule_on=True, comfort=30.0)).setpoint == 25.0
     assert decide(base(schedule_on=True, comfort=12.0)).setpoint == 16.0
 
 
@@ -183,3 +184,11 @@ def test_summer_still_heats_a_room_that_is_too_cold():
     assert d.reason == "summer"
     d = decide(base(schedule_on=False, summer=True, current_temperature=15.0, comfort=20.0, eco=16.0))
     assert d.reason == "summer"  # outside comfort time: eco is enough
+
+
+def test_room_comfort_above_house_maximum_wins():
+    d = decide(base(schedule_on=True, comfort=23.0, eco=16.0, max_temperature=21.0, current_temperature=18.0))
+    assert d.reason == "comfort" and d.setpoint == 23.0
+    # the house maximum still caps what the control adds by itself
+    d = decide(base(schedule_on=True, comfort=20.0, eco=16.0, max_temperature=21.0, safe_floor=22.5))
+    assert d.setpoint <= 21.0

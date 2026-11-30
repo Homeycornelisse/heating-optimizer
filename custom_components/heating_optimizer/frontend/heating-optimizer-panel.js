@@ -14,6 +14,9 @@ const I18N = {
     dhwOffWindow: "uit van {a} tot {b}", dhwNeedsActive: "Het warmwaterschema werkt alleen als de regeling op Actief staat.",
     dhwOverride: "Handmatig aangezet: blijft aan tot het einde van dit venster.",
     dhwMinutes: "Warm water vandaag: {m} minuten branden ({p}% van de branduren).",
+    dhwNoPattern: "Nog geen vast patroon in je warmwatergebruik gevonden: warm water blijft aan.",
+    dhwChipOn: "Warm water beschikbaar", dhwChipOff: "Warm water uit", dhwChipFor: "klaar voor {r}",
+    dhwChipNight: "nachtstand", dhwChipAway: "iedereen weg", dhwChipIdle: "rond deze tijd zelden gebruikt",
     dhwSmart: "Slim: leer wanneer we warm water gebruiken",
     dhwSmartHelp: "Hij kijkt naar je watermeter en ketel van de afgelopen 4 weken, per dag van de week. In uren waarin je zelden warm water gebruikt, houdt de ketel het water niet warm. De eerste week leert hij alleen en blijft warm water aan.",
     dhwRooms: "Warm water klaar als deze ruimte op comfort gaat",
@@ -246,6 +249,9 @@ const I18N = {
     dhwOffWindow: "off from {a} to {b}", dhwNeedsActive: "The hot water schedule only works when control is Active.",
     dhwOverride: "Switched on by hand: stays on until the end of this window.",
     dhwMinutes: "Hot water today: {m} minutes of burning ({p}% of burner hours).",
+    dhwNoPattern: "No regular pattern in your hot water use found yet: hot water stays on.",
+    dhwChipOn: "Hot water available", dhwChipOff: "Hot water off", dhwChipFor: "ready for {r}",
+    dhwChipNight: "night mode", dhwChipAway: "everybody away", dhwChipIdle: "rarely used around this time",
     dhwSmart: "Smart: learn when we use hot water",
     dhwSmartHelp: "It looks at your water meter and boiler over the last 4 weeks, per day of the week. In hours when you rarely use hot water, the boiler does not keep it warm. The first week it only learns and hot water stays on.",
     dhwRooms: "Hot water ready when this room goes to comfort",
@@ -1981,6 +1987,17 @@ class HeatingOptimizerPanel extends HTMLElement {
     const chips = [
       `<span class="hchip" data-tab="control"><ha-icon icon="${a.season === "summer" ? "mdi:weather-sunny" : "mdi:snowflake"}"></ha-icon>${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C` : ""}</span>`,
       entry.control ? `<span class="hchip" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: ${esc(this._t("mode_" + entry.control.mode))}${entry.control.away ? " · " + esc(this._t("awayNow")) : ""}</span>` : "",
+      (() => {
+        const w = entry.control?.dhw;
+        if (!w || !w.state || w.state === "unavailable") return "";
+        const on = w.state !== "off";
+        let why = "";
+        if (on && w.room_need?.length) why = " · " + this._t("dhwChipFor").replace("{r}", w.room_need.join(", "));
+        else if (!on && w.in_window) why = " · " + this._t("dhwChipNight");
+        else if (!on && w.away) why = " · " + this._t("dhwChipAway");
+        else if (!on && w.idle) why = " · " + this._t("dhwChipIdle");
+        return `<span class="hchip${on ? "" : " warn"}" data-tab="settings"><ha-icon icon="${on ? "mdi:water-boiler" : "mdi:water-boiler-off"}"></ha-icon>${esc(this._t(on ? "dhwChipOn" : "dhwChipOff"))}${esc(why)}</span>`;
+      })(),
       (() => { const n = entry.rooms.reduce((a, r) => a + (r.batteries || []).filter((b) => b.low).length, 0); return n ? `<span class="hchip warn" data-tab="control"><ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>${esc(this._t("batChip").replace("{n}", n))}</span>` : ""; })(),
       quality != null && quality < 70 ? `<span class="hchip warn" data-tab="details"><ha-icon icon="mdi:database-alert-outline"></ha-icon>${esc(this._t("dataShaky"))}</span>` : "",
     ].join("");
@@ -2331,6 +2348,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       if (sch.smart) {
         let why;
         if (sch.room_need?.length) why = this._t("dhwForRoom").replace("{r}", sch.room_need.join(", "));
+        else if (sch.learned_need == null && (sch.learned_days || 0) >= 7) why = this._t("dhwNoPattern");
         else if (sch.learned_need == null) why = this._t("dhwLearning").replace("{d}", sch.learned_days || 0);
         else why = sch.learned_need ? this._t("dhwLikely") : this._t("dhwIdle");
         const days = this._lang.startsWith("nl") ? ["ma", "di", "wo", "do", "vr", "za", "zo"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];

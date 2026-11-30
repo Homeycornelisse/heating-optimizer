@@ -627,7 +627,10 @@ class ControlManager:
             if room.paused_until:
                 continue
             # Window opened/closed or everybody left/came home: act at once.
-            urgent = room_id == urgent_room or bool(
+            # Also when the reason changes (e.g. eco -> comfort because a
+            # comfort time was just set): that is a new decision, not a
+            # small correction the minimum interval is meant to slow down.
+            urgent = room_id == urgent_room or (previous is not None and decision.reason != previous) or bool(
                 {"window_open", "away", "presence", "absent", "summer", "summer_cold", "no_effect"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)

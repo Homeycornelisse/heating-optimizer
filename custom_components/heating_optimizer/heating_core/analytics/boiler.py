@@ -237,6 +237,10 @@ class HotWaterProfile:
         """Hot water likely needed this hour or the next. None: too little data."""
         if self.days < HOT_WATER_MIN_DAYS:
             return None
+        if not any(v >= threshold for v in self.share.values()):
+            # No regular moment found at all (use is irregular or rare):
+            # that is "no pattern", not "never needed". Keep it warm.
+            return None
         nxt = now + timedelta(hours=1)
         return any(
             self.share.get((t.weekday(), t.hour), 0.0) >= threshold for t in (now, nxt)

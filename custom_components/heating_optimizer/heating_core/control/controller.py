@@ -230,11 +230,16 @@ def _decide_room(inp: ControlInput) -> Decision:
     floor = max(inp.eco, inp.safe_floor) if inp.safe_floor is not None else inp.eco
     if inp.max_setback is not None and inp.max_setback > 0:
         floor = max(floor, inp.comfort - inp.max_setback)
-    floor = min(floor, max(inp.comfort, inp.eco), inp.max_temperature)
-    comfort = min(max(inp.comfort, floor), inp.max_temperature)
+    # The house maximum caps what the control adds by itself (safety floor,
+    # preheating, presence). A comfort temperature the user set for this
+    # room is a deliberate choice and wins: a bathroom at 23 °C with a house
+    # maximum of 21 °C gets 23 °C.
+    cap = min(max(inp.max_temperature, inp.comfort), inp.thermostat_max)
+    floor = min(floor, max(inp.comfort, inp.eco), cap)
+    comfort = min(max(inp.comfort, floor), cap)
 
     def make(target: float, reason: str, **kw: Any) -> Decision:
-        value = _round_step(min(max(target, floor), inp.max_temperature), inp.step)
+        value = _round_step(min(max(target, floor), cap), inp.step)
         return Decision(value, reason, floor=_round_step(floor, inp.step), **kw)
 
     if inp.summer:
