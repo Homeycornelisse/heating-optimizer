@@ -918,3 +918,63 @@ async def test_summer_switch_uses_the_learned_limit_only_when_fit_for_control(ha
     coordinator.data.heating_limit_details = {"fitness": "informative"}
     control.state.season_active = None
     assert control.season == "heating"
+
+
+# ------------------------------------------------------------------ safety and fallback (SYNTHETIC)
+
+
+async def test_switching_control_off_gives_thermostats_back_to_their_schedule(hass: HomeAssistant) -> None:
+    entry, calls, ids, sub = await setup(hass)
+    modes = async_mock_service(hass, "climate", "set_hvac_mode")
+    control = entry.runtime_data.control
+    select = ids[f"{entry.entry_id}_control_mode"]
+    await hass.services.async_call("select", "select_option", {"entity_id": select, "option": "active"}, blocking=True)
+    assert calls  # it steered the thermostat
+    await hass.services.async_call("select", "select_option", {"entity_id": select, "option": "off"}, blocking=True)
+    assert modes[-1].data == {"entity_id": "climate.bedroom", "hvac_mode": "auto"}
+    assert control.state.log[0]["action"] == "hand_back" and control.state.log[0]["reason"] == "control_off"
+    # from shadow to off: it never steered, so it does not touch the thermostat
+    n = len(modes)
+    await hass.services.async_call("select", "select_option", {"entity_id": select, "option": "shadow"}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": select, "option": "off"}, blocking=True)
+    assert len(modes) == n
+
+
+async def test_removing_the_integration_hands_back_and_a_failing_thermostat_does_not_stop_it(hass: HomeAssistant) -> None:
+    from homeassistant.core import ServiceCall
+
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.set_mode("active")
+
+    def broken(call: ServiceCall) -> None:
+        raise RuntimeError("cloud unreachable")
+
+    hass.services.async_register("climate", "set_hvac_mode", broken)
+    assert await control.async_hand_back("removed") == []  # logged, not raised
+    assert await hass.config_entries.async_remove(entry.entry_id)
+
+
+async def test_failed_command_does_not_stop_the_loop_and_unavailable_thermostat_recovers(hass: HomeAssistant) -> None:
+    from homeassistant.core import ServiceCall
+
+    entry, _calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+
+    def broken(call: ServiceCall) -> None:
+        raise RuntimeError("API limit reached")
+
+    hass.services.async_register("climate", "set_temperature", broken)
+    await control.async_evaluate()  # must not raise
+    assert control.state.log[0]["action"] == "error"
+    # the thermostat drops out (cloud down): no command, no crash
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    hass.states.async_set("climate.bedroom", "unavailable", {})
+    control.state.room(sub).last_command_at = None
+    await control.async_evaluate()
+    assert control.state.room(sub).decision.reason == "thermostat_unavailable" and calls == []
+    # back online: control resumes on its own
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
+    await control.async_evaluate()
+    assert calls and control.state.room(sub).decision.reason == "comfort"

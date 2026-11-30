@@ -306,6 +306,36 @@ class ControlManager:
         if mode == "active" and self.store is not None:
             self.store.set_activated(dt_util.now().date())
 
+    async def async_hand_back(self, reason: str) -> list[str]:
+        """Give the thermostats back to their own program.
+
+        Called when automatic control is switched off or the integration is
+        removed. Without it a thermostat would keep the last temperature the
+        control set (with Tado: a manual overlay that never ends). A
+        thermostat that offers the mode "auto" (its own schedule) is set to
+        it; others are left as they are. Never raises: a failing thermostat
+        must not stop the others.
+        """
+        done: list[str] = []
+        for room_id, rc in self.rooms.items():
+            st = self.hass.states.get(rc.climate) if rc.climate else None
+            if st is None or "auto" not in (st.attributes.get("hvac_modes") or []) or st.state == "auto":
+                continue
+            context = Context()
+            self._contexts.append(context.id)
+            try:
+                await self.hass.services.async_call(
+                    "climate", "set_hvac_mode", {"entity_id": rc.climate, "hvac_mode": "auto"},
+                    blocking=True, context=context,
+                )
+                done.append(rc.climate)
+                room = self.state.room(room_id)
+                room.last_command = None
+                self._log(room_id, rc, "hand_back", None, reason, {"hvac_mode": "auto"})
+            except Exception as err:  # noqa: BLE001 - one failing thermostat must not stop the rest
+                _LOGGER.warning("Could not give %s back to its own schedule: %s", rc.climate, err)
+        return done
+
     # ------------------------------------------------------------- evaluation
 
     def comfort_state(self, rc: RoomConfig) -> tuple[bool | None, datetime | None, str | None]:

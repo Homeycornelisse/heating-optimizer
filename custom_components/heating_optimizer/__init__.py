@@ -294,6 +294,14 @@ async def _async_reload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry)
     await hass.config_entries.async_reload(entry.entry_id)
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> None:
+    """The integration is deleted: give the thermostats back to their own schedule
+    if automatic control was steering them."""
+    control = getattr(getattr(entry, "runtime_data", None), "control", None)
+    if control is not None and control.state.mode == "active":
+        await control.async_hand_back("removed")
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> bool:
     from .panel import async_remove_panel
 

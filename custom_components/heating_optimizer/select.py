@@ -45,8 +45,12 @@ class ControlModeSelect(HomeEntity, SelectEntity, RestoreEntity):
         self.async_on_remove(self._control.add_listener(self.async_write_ha_state))
 
     async def async_select_option(self, option: str) -> None:
+        previous = self._control.state.mode
         self._control.set_mode(option)
         self.async_write_ha_state()
+        if previous == "active" and option != "active":
+            # control stops: thermostats back to their own schedule
+            await self._control.async_hand_back("control_off")
         await self._control.async_evaluate()
 
 
