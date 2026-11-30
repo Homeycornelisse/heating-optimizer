@@ -2,6 +2,41 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [Unreleased]
+
+Engineering audit (zie `docs/ENGINEERING_AUDIT.md`). Niet uitgebracht.
+
+### Gewijzigd
+- Stookscore: zonder betrouwbaar (gevalideerd) verbruiksonderdeel geen
+  totaalscore meer, maar het oordeel "Nog in de leerfase"; de andere
+  onderdelen blijven zichtbaar met een deelscore.
+- Verbruik: de vergelijking heeft nu een band uit de onzekerheid van de
+  stookgrens en de referentie. Alleen het deel boven de ondergrens van die
+  band plus de marge kost punten. De marge van modellen van het eigen huis
+  volgt hun voorspelfout.
+- Mogelijke verspilling (was: verspilling): signalen per ruimte in
+  ruimte-uren, gedeeld door ruimte-uren met warmtevraag. Meestoken door een
+  radiator zonder thermostaatkop telt niet meer als verspilling, maar staat
+  er apart bij.
+- Installatie: alleen branderbeurten in uren dat een ruimte warmte vroeg;
+  tapbeurten voor warm water tellen niet meer als pendelen.
+- Teksten: "Hier lekken warmte en geld weg" vervangen; de uitleg van
+  graaddagen noemt de geleerde stookgrens; de KPI-tegel heet "Gas per
+  graaddag" (inclusief warm water).
+
+### Toegevoegd
+- Modelstatus (levenscyclus) voor de stookgrens: verzamelen, leren,
+  voorlopig, gevalideerd, ongeldig.
+- Validatie van de stookgrens met CV(RMSE), NMBE en een melding als de
+  controle doortrekken naar kouder weer test.
+- "Hoe is dit berekend?" bij de score.
+- Onafhankelijke referentietests (`tests/reference`).
+
+### Opgelost
+- Validatie van de stookgrens gebruikte informatie uit de testdagen.
+- "Radiator zonder effect" kon een ruimte onder de schimmelveilige
+  temperatuur zetten.
+
 ## [0.17.5] - 2026-11-30
 
 ### Verbeterd

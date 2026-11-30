@@ -15,7 +15,6 @@ import random
 from datetime import date, timedelta
 
 import pytest
-
 from heating_core.analytics.heating_limit import learn_heating_limit
 from heating_core.analytics.savings import degree_days
 from heating_core.analytics.score import GAS_KWH_PER_M3, heating_per_degree_day, use_comparison
@@ -33,7 +32,7 @@ def test_gas_energy_content_is_the_upper_heating_value_of_groningen_gas():
     (e.g. "107 %") with this energy content would overstate the heat by
     about 11 % (35.17 / 31.65).
     """
-    assert GAS_KWH_PER_M3 == pytest.approx(35.17 / 3.6, abs=0.001)
+    assert pytest.approx(35.17 / 3.6, abs=0.001) == GAS_KWH_PER_M3
     assert HomeConfig().gas_kwh_per_m3 == pytest.approx(GAS_KWH_PER_M3, abs=1e-9)
 
 
