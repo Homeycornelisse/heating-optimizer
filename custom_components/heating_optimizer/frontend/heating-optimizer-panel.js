@@ -89,6 +89,7 @@ const I18N = {
     kBoilerFlow: "aanvoer {f} · retour {r}",
     kBoilerStarts: "{n} starts in 24 uur",
     kBoilerOpen: "Ketel openen",
+    kBoilerNoFlow: "aanvoer/retour: niet gemeten",
     gasSummary: "{m} · {c}",
     bEstimated: "Geschat op basis van elektrisch vermogen.",
     bUncertain: "onzeker: zie betrouwbaarheid", bUncertainNote: "De detectie is onbetrouwbaar: de getallen hieronder zijn niet bruikbaar voor conclusies.",
@@ -546,6 +547,7 @@ const I18N = {
     kBoilerFlow: "flow {f} · return {r}",
     kBoilerStarts: "{n} starts in 24 h",
     kBoilerOpen: "Open boiler",
+    kBoilerNoFlow: "flow/return: not measured",
     gasSummary: "{m} · {c}",
     bEstimated: "Estimated from electrical power.",
     bUncertain: "uncertain: see reliability", bUncertainNote: "The detection is unreliable: the numbers below cannot support conclusions.",
@@ -2596,7 +2598,9 @@ class HeatingOptimizerPanel extends HTMLElement {
     const deg = (v) => `${this._fmtNumber(v, 0)} °C`;
     const subs = [];
     if (r.power_now != null) subs.push(`${this._fmtNumber(r.power_now, 0)} W`);
-    if (r.flow != null || r.return != null) subs.push(this._t("kBoilerFlow").replace("{f}", r.flow != null ? deg(r.flow) : "–").replace("{r}", r.return != null ? deg(r.return) : "–"));
+    const flowLine = r.flow != null || r.return != null
+      ? `<div class="ksub kflow">${esc(this._t("kBoilerFlow").replace("{f}", r.flow != null ? deg(r.flow) : "–").replace("{r}", r.return != null ? deg(r.return) : "–"))}</div>`
+      : `<div class="ksub kflow muted">${esc(this._t("kBoilerNoFlow"))}</div>`;
     const est = a?.starts?.confirmed ?? a?.starts?.estimated;
     if (est != null) subs.push(this._t("kBoilerStarts").replace("{n}", est));
     const cy = a?.cycling?.status;
@@ -2605,7 +2609,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     return `<div class="kpi kboiler" data-tab="settings" title="${esc(this._t("kBoilerOpen"))}">
       <div class="klabel"><ha-icon icon="mdi:water-boiler"></ha-icon>${esc(this._t("kBoiler"))}</div>
       <div class="kvalue"><i class="vdot tone-${state[0]}"></i>${esc(state[1])}</div>
-      ${subs.length ? `<div class="ksub">${esc(subs.join(" · "))}</div>` : ""}${pills}</div>`;
+      ${subs.length ? `<div class="ksub">${esc(subs.join(" · "))}</div>` : ""}${flowLine}${pills}</div>`;
   }
 
   _reassure(entry, currency) {

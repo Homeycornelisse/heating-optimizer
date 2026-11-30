@@ -362,6 +362,7 @@ async function shot(page, name) {
     ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable }));
     await page.waitForTimeout(500);
     const kb = await shadow(page, "return root.querySelector('.kpi.kboiler')?.textContent.replace(/\\s+/g, ' ') || ''");
+    check(`${vname}: boiler tile says flow/return are not measured instead of hiding them`, /aanvoer\/retour: niet gemeten/.test(kb), kb);
     check(`${vname}: overview shows a boiler tile with state and cycling`, /Ketel/.test(kb) && /(Pomp|Brander aan|Stand-by)/.test(kb) && /Pendelen: Herhaald/.test(kb), kb);
     const rs = await shadow(page, "const d = root.querySelector('details.reassure'); return d ? { open: d.open, border: getComputedStyle(d).borderLeftWidth } : null");
     check(`${vname}: saving question is folded and has no side border`, !!rs && !rs.open && rs.border !== "4px", JSON.stringify(rs));

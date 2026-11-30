@@ -7,7 +7,8 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
 ### Toegevoegd
 - Overzicht als dashboard: een keteltegel met wat de ketel nu doet (brander
   aan, pomp, stand-by), vermogen, aanvoer en retour (als die er zijn), starts
-  in 24 uur en het pendeloordeel. Klikken opent de ketel.
+  in 24 uur en het pendeloordeel. Klikken opent de ketel. Zonder aanvoer- en
+  retoursensor staat er "aanvoer/retour: niet gemeten".
 
 ### Gewijzigd
 - Minder tekst in beeld: uitleg staat achter "Uitleg" of in inklapbare
