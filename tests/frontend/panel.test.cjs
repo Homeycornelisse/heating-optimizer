@@ -110,13 +110,13 @@ function longTexts() {
   return d;
 }
 
-async function open(browser, viewport, data, { fail = false, boiler = null, lang = "nl" } = {}) {
+async function open(browser, viewport, data, { fail = false, boiler = null, lang = "nl", extraStates = {} } = {}) {
   const page = await browser.newPage({ viewport });
   const errors = [];
   page.on("pageerror", (err) => errors.push(String(err)));
   await page.setContent("<!doctype html><html><head><meta name=viewport content='width=device-width'></head><body style='margin:0'></body></html>");
   await page.addScriptTag({ content: PANEL });
-  await page.evaluate(({ data, fail, rooms, boiler, lang }) => {
+  await page.evaluate(({ data, fail, rooms, boiler, lang, extraStates }) => {
     const el = document.createElement("heating-optimizer-panel");
     document.body.appendChild(el);
     const states = {
@@ -125,6 +125,7 @@ async function open(browser, viewport, data, { fail = false, boiler = null, lang
       "binary_sensor.bedroom_motion": { attributes: { friendly_name: "Bewegingssensor slaapkamer", device_class: "motion" } },
       "binary_sensor.desk": { attributes: { friendly_name: "Bureau aanwezigheid", device_class: "occupancy" } },
       "climate.bedroom": { attributes: { friendly_name: "Thermostaat slaapkamer" } },
+      ...extraStates,
     };
     el.hass = {
       language: lang, states, themes: {}, user: { is_admin: true },
@@ -133,11 +134,12 @@ async function open(browser, viewport, data, { fail = false, boiler = null, lang
         if (msg.type === "heating_optimizer/result") return data;
         if (msg.type === "heating_optimizer/rooms") return rooms;
         if (msg.type === "heating_optimizer/boiler") return boiler || { boiler: {}, now: null, day: null };
+        if (msg.type === "image/list") return [{ id: "abc123def", name: "ketel.jpg" }];
         return {};
       },
       callService: async () => {},
     };
-  }, { data, fail, boiler, lang, rooms: { rooms: [{ room_id: data.entries[0].rooms[0].room_id, name: "Slaapkamer", data: { area_id: "slaapkamer", climate_entity: "climate.bedroom", presence_sensor: "binary_sensor.bedroom_motion" } }], areas: [{ area_id: "slaapkamer", name: "Slaapkamer" }] } });
+  }, { data, fail, boiler, lang, extraStates, rooms: { rooms: [{ room_id: data.entries[0].rooms[0].room_id, name: "Slaapkamer", data: { area_id: "slaapkamer", climate_entity: "climate.bedroom", presence_sensor: "binary_sensor.bedroom_motion" } }], areas: [{ area_id: "slaapkamer", name: "Slaapkamer" }] } });
   await page.waitForTimeout(400);
   return { page, errors };
 }
@@ -326,6 +328,54 @@ async function shot(page, name) {
     ov = await noOverflow(page);
     check(`${vname}: no horizontal overflow (boiler en)`, ov.ok, ov.wide.join(", "));
     await shot(page, `${vname}-boiler-reliable`);
+    await page.close();
+
+    // 8. rooms tab: traffic light for humidity, heating in red, ventilation without class letter
+    const roomy = scored();
+    const rr = roomy.entries[0].rooms[0];
+    rr.sources = { ...rr.sources, humidity: "sensor.bedroom_rh", heat_demand: "sensor.bedroom_demand" };
+    rr.ventilation_type = "natural";
+    const extraStates = {
+      "climate.bedroom": { state: "heat", attributes: { friendly_name: "Thermostaat slaapkamer", current_temperature: 17.0, temperature: 20.0 } },
+      "sensor.bedroom_rh": { state: "72", attributes: { unit_of_measurement: "%" } },
+      "sensor.bedroom_demand": { state: "80", attributes: { unit_of_measurement: "%" } },
+    };
+    ({ page, errors } = await open(browser, vp, roomy, { extraStates }));
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Ruimtes/.test(t.textContent))?.click()");
+    await page.waitForTimeout(300);
+    const tiles = await shadow(page, `return [...root.querySelectorAll('details.room .live .stat')].map((t) => ({ cls: t.className, text: t.textContent.replace(/\\s+/g, ' ').trim() }))`);
+    const find = (re) => tiles.find((t) => re.test(t.text)) || { cls: "", text: "" };
+    check(`${vname}: humidity 72 % is red (traffic light)`, /t-bad/.test(find(/Luchtvochtigheid/).cls), JSON.stringify(find(/Luchtvochtigheid/)));
+    check(`${vname}: heating status is red`, /t-heat/.test(find(/Status/).cls), JSON.stringify(find(/Status/)));
+    check(`${vname}: 3 degrees too cold while warming up is orange, not red`, /t-warn/.test(find(/Huidig|Nu/).cls), JSON.stringify(tiles.map((t) => t.cls)));
+    check(`${vname}: ventilation without class letter`, /Natuurlijk/.test(find(/Ventilatie/).text) && !/\(A\)/.test(find(/Ventilatie/).text), find(/Ventilatie/).text);
+    const card = await shadow(page, "return root.querySelector('details.room')?.className || ''");
+    check(`${vname}: heating room has a red accent`, /r-heat/.test(card), card);
+    check(`${vname}: no script errors (rooms)`, errors.length === 0, errors.join(" | "));
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (rooms)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-rooms`);
+    await page.close();
+
+    // 9. boiler photo: choose an image uploaded in Home Assistant
+    ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable }));
+    await toSettings(page);
+    await shadow(page, "root.querySelector('[data-boiler-edit]')?.click()");
+    await page.waitForTimeout(500);
+    const opts = await shadow(page, "return [...(root.querySelector('select[data-be-img]')?.options || [])].map((o) => o.value)");
+    check(`${vname}: uploaded images can be chosen`, opts.includes("/api/image/serve/abc123def/512x512"), JSON.stringify(opts));
+    await page.evaluate(() => {
+      const root = document.querySelector("heating-optimizer-panel").shadowRoot;
+      const sel = root.querySelector("select[data-be-img]");
+      sel.value = "/api/image/serve/abc123def/512x512";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    const prev = await shadow(page, "return root.querySelector('img.bprev')?.getAttribute('src') || ''");
+    check(`${vname}: chosen image is previewed`, prev === "/api/image/serve/abc123def/512x512", prev);
+    check(`${vname}: upload button present`, await shadow(page, "return !!root.querySelector('input[type=file][data-be-upload]')"), "");
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (photo editor)`, ov.ok, ov.wide.join(", "));
     await page.close();
   }
   await browser.close();

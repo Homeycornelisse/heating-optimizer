@@ -30,6 +30,15 @@ vaststellen wat de installatie doet, dan pas conclusies.
   kosten per categorie, "Hoe is dit berekend?"; NL en EN; mobiel getest.
 - Gas- en kostenoverzicht van de maand (`gas_breakdown`), volledig herleidbaar.
 - Verversen kort na lokale middernacht.
+- Ketelfoto: kiezen uit afbeeldingen die al in Home Assistant zijn geüpload,
+  of direct uploaden vanuit de editor. Een geplakt pad als
+  `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
+  adres waarop Home Assistant het serveert.
+- Ruimtetegels in kleur: stoplicht voor luchtvochtigheid (40-60 % groen,
+  30-40/60-70 % oranje, daarbuiten rood) en voor de temperatuur ten opzichte
+  van het doel (rood alleen bij te koud zonder te verwarmen); "verwarmt" in
+  rood, "warm houden" oranje; gekleurde rand per ruimte; ventilatie zonder
+  klasseletter (A-D).
 
 ### Gewijzigd
 - Installatieonderdeel van de stookscore alleen bij betrouwbare detectie; de
@@ -46,6 +55,8 @@ vaststellen wat de installatie doet, dan pas conclusies.
 - Douchen tijdens warmtevraag telde als 0 minuten warm water (HO-A-082).
 - Overlappende warmtevraag van meerdere ruimtes dubbel geteld (HO-A-083).
 - "Gemiddelde brandduur" toonde de mediaan (HO-A-086).
+- Lange teksten liepen buiten tegels (ketel, KPI, meetregels met zekerheid).
+- Een foto uit Home Assistant's image upload werd geweigerd (alleen `/local/` toegestaan).
 - Meterstijging in het uur van de vorige stand geplaatst; verwarmingsgas
   vandaag te laag tot de uurstatistiek bijliep (HO-A-087).
 - Totale gaskosten bij een prijsentiteit tegen de huidige in plaats van de

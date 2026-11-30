@@ -181,3 +181,22 @@ async def test_boiler_section(hass: HomeAssistant, hass_ws_client, freezer) -> N
     assert res["day"]["short_cycling"] is True
     assert res["condensing"] is False  # return 61 °C
     assert res["power_now"] == 2.0 and res["kwh_24h"] > 0
+
+
+def test_photo_paths_users_paste_are_normalised() -> None:
+    """Home Assistant's image upload keeps files in /config/image/<id>/ and serves them at /api/image/serve/."""
+    from custom_components.heating_optimizer.websocket import BOILER_SCHEMA, normalize_photo
+
+    assert normalize_photo("/config/image/abc123/original") == "/api/image/serve/abc123/512x512"
+    assert normalize_photo("image/abc123/512x512") == "/api/image/serve/abc123/512x512"
+    assert normalize_photo("http://ha.local:8123/api/image/serve/abc123/original") == "/api/image/serve/abc123/original"
+    assert normalize_photo("/config/www/ketel.jpg") == "/local/ketel.jpg"
+    assert normalize_photo("https://example.com/x.jpg") == "https://example.com/x.jpg"  # stays refused
+    assert BOILER_SCHEMA({"photo": "/api/image/serve/abc123/512x512"})["photo"] == "/api/image/serve/abc123/512x512"
+    for bad in ("https://example.com/x.jpg", "/api/image/serve/abc/1000x1000", "/api/image/serve/../x/original"):
+        try:
+            BOILER_SCHEMA({"photo": bad})
+        except Exception:  # noqa: BLE001 - vol.Invalid
+            continue
+        raise AssertionError(bad)
+

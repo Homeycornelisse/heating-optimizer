@@ -49,7 +49,8 @@ const I18N = {
     bCondensing: "Het retourwater is onder 55 °C: de ketel condenseert.",
     bNoData: "Kies een stroommeting (slimme stekker) of aanvoer/retour, dan ziet de integratie wat de ketel doet.",
     bDetails: "Gegevens", bBrand: "Merk", bModel: "Type", bYearL: "Bouwjaar", bServiceL: "Laatste onderhoud", bPhoto: "Foto",
-    bPhotoHelp: "Zet een foto in de map www van Home Assistant en vul in: /local/ketel.jpg.",
+    bPhotoHelp: "Upload hier een foto, kies er een die je al in Home Assistant hebt geüpload, of zet hem in de map www en vul in: /local/ketel.jpg.",
+    bPhotoPick: "Geüploade afbeelding kiezen", bPhotoUpload: "Foto uploaden", bPhotoNone: "Geen", bPhotoBusy: "Bezig met uploaden…", bPhotoFail: "Uploaden lukte niet: {e}",
     bMeasure: "Metingen", bPower: "Stroommeting of aan/uit", bRunT: "Draait boven (W)", bBurnT: "Brander aan boven (W)",
     bThreshHelp: "Alles vanaf 'draait boven' (standaard 20 W) is ketelactiviteit. Vul de brandergrens in boven het vermogen van de pomp, in het dal tussen pomp en brander (bijvoorbeeld pomp 54-60 W, brander 70-90 W: grens 66 W). Ligt de grens in het pompvermogen, dan telt elke schommeling als een start.",
     bFlowL: "Aanvoertemperatuur", bReturnL: "Retourtemperatuur",
@@ -469,7 +470,8 @@ const I18N = {
     bCondensing: "The return water is below 55 °C: the boiler condenses.",
     bNoData: "Pick a power measurement (smart plug) or flow/return, so the integration sees what the boiler does.",
     bDetails: "Details", bBrand: "Brand", bModel: "Model", bYearL: "Year built", bServiceL: "Last service", bPhoto: "Photo",
-    bPhotoHelp: "Put a photo in Home Assistant's www folder and enter: /local/boiler.jpg.",
+    bPhotoHelp: "Upload a photo here, choose one you already uploaded in Home Assistant, or put it in the www folder and enter: /local/boiler.jpg.",
+    bPhotoPick: "Choose an uploaded image", bPhotoUpload: "Upload photo", bPhotoNone: "None", bPhotoBusy: "Uploading…", bPhotoFail: "Upload failed: {e}",
     bMeasure: "Measurements", bPower: "Power or on/off", bRunT: "Running above (W)", bBurnT: "Burner on above (W)",
     bThreshHelp: "Everything from 'running above' (default 20 W) is boiler activity. Set the burner threshold above the pump's power, in the valley between pump and burner (e.g. pump 54-60 W, burner 70-90 W: threshold 66 W). A threshold inside the pump's power counts every wobble as a start.",
     bFlowL: "Flow temperature", bReturnL: "Return temperature",
@@ -1935,17 +1937,26 @@ class HeatingOptimizerPanel extends HTMLElement {
         <span class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</span>`;
     }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
-    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? (VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] : null;
+    // the letters A-D of the ventilation classes help in the editor, not on a tile
+    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? String((VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] || "").replace(/\s*\([A-D]\)$/, "") : null;
+    const st = this._statusWord(room, s);
+    const goal = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target;
+    const dev = s.now != null && goal != null && !s.off ? s.now - goal : null;
+    let tTone = dev == null ? "" : Math.abs(dev) <= 0.5 ? "t-good" : Math.abs(dev) <= 1.5 ? "t-warn" : "t-bad";
+    if (tTone === "t-bad" && dev < 0 && s.heating) tTone = "t-warn"; // still warming up: attention, not wrong
+    const hTone = s.rh == null ? "" : s.rh >= 40 && s.rh <= 60 ? "t-good" : s.rh >= 30 && s.rh <= 70 ? "t-warn" : "t-bad";
+    const sTone = { heat: "t-heat", hold: "t-hold", idle: "t-calm", off: "t-off" }[st.cls] || "";
+    const icon = (i) => `<ha-icon class="sicon" icon="${i}"></ha-icon>`;
     const ventState = s.vent && !["unavailable", "unknown"].includes(s.vent.state)
       ? (s.vent.attributes?.percentage != null && s.vent.state === "on" ? `${s.vent.attributes.percentage} %` : this._hass.formatEntityState ? this._hass.formatEntityState(s.vent) : s.vent.state)
       : null;
     return `
-      <div class="stat"><div class="slabel">${esc(this._t("current"))}</div><div class="svalue">${esc(deg(s.now))}</div></div>
-      <div class="stat"><div class="slabel">${esc(this._t("target"))}</div><div class="svalue">${s.off ? esc(this._t("off")) : esc(deg(s.target))}</div></div>
-      <div class="stat ${s.heating ? "heating" : ""}"><div class="slabel">${esc(this._t("status"))}</div>
-        <div class="svalue"><ha-icon icon="${this._statusWord(room, s).icon}"></ha-icon> ${esc(this._statusWord(room, s).text)}</div></div>
-      ${s.rh != null ? `<div class="stat ${s.rh < 40 || s.rh > 60 ? "hum-warn" : ""}"><div class="slabel">${esc(this._t("humidity"))}</div><div class="svalue">${esc(this._fmtNumber(s.rh, 0))} %</div><div class="slabel">${esc(s.rh < 40 ? this._t("dry") : s.rh > 60 ? this._t("humid") : this._t("healthy"))}${s.now != null ? ` · ${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C` : ""}</div></div>` : ""}
-      ${ventType || ventState ? `<div class="stat"><div class="slabel">${esc(this._t("ventilation"))}</div><div class="svalue small">${esc(ventType || "")}${ventState ? `<br>${esc(this._t("ventLevel"))}: ${esc(ventState)}` : ""}</div></div>` : ""}`;
+      <div class="stat ${tTone}"><div class="slabel">${icon("mdi:thermometer")}${esc(this._t("current"))}</div><div class="svalue">${esc(deg(s.now))}</div></div>
+      <div class="stat t-accent"><div class="slabel">${icon("mdi:target")}${esc(this._t("target"))}</div><div class="svalue">${s.off ? esc(this._t("off")) : esc(deg(s.target))}</div></div>
+      <div class="stat ${sTone}"><div class="slabel">${icon(st.icon)}${esc(this._t("status"))}</div>
+        <div class="svalue">${esc(st.text)}</div></div>
+      ${s.rh != null ? `<div class="stat ${hTone}"><div class="slabel">${icon("mdi:water-percent")}${esc(this._t("humidity"))}</div><div class="svalue">${esc(this._fmtNumber(s.rh, 0))} %</div><div class="ssub">${esc(s.rh < 40 ? this._t("dry") : s.rh > 60 ? this._t("humid") : this._t("healthy"))}${s.now != null ? ` · ${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C` : ""}</div></div>` : ""}
+      ${ventType || ventState ? `<div class="stat t-vent"><div class="slabel">${icon("mdi:fan")}${esc(this._t("ventilation"))}</div><div class="svalue small">${esc(ventType || "")}${ventState ? `<br>${esc(this._t("ventLevel"))}: ${esc(ventState)}` : ""}</div></div>` : ""}`;
   }
 
   _updateLive() {
@@ -1975,10 +1986,10 @@ class HeatingOptimizerPanel extends HTMLElement {
     const s = this._roomState(room);
     const issues = p ? p.issues.filter((i) => i.severity !== "info") : [];
     return `
-      <details class="room card" data-room="${esc(room.room_id)}" ${open ? "open" : ""}>
+      <details class="room card ${{ heat: "r-heat", hold: "r-hold", off: "r-off" }[this._statusWord(room, s).cls] || "r-calm"}" data-room="${esc(room.room_id)}" ${open ? "open" : ""}>
         <summary class="rhead">
           <div class="rtitle">
-            <ha-icon icon="mdi:door"></ha-icon>
+            <ha-icon class="ricon" icon="mdi:door"></ha-icon>
             <span class="rname">${esc(room.name)}</span>
             <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
             ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(room.recommendations.length === 1 ? this._t("adviceOne") : this._t("advice").toLowerCase())}</span>` : ""}
@@ -2958,7 +2969,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${row(this._t("bModel"), txt("model"))}
         ${row(this._t("bYearL"), txt("year", "number"))}
         ${row(this._t("bServiceL"), txt("last_service", "date"))}
-        ${row(this._t("bPhoto"), txt("photo"))}
+        ${row(this._t("bPhoto"), this._photoPicker(e))}
         <p class="muted">${esc(this._t("bPhotoHelp"))}</p>
         <h4>${esc(this._t("bMeasure"))}</h4>
         ${row(this._t("bPower"), ent("power_entity", { domains: ["sensor", "binary_sensor", "switch"] }))}
@@ -2994,9 +3005,53 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`;
   }
 
+  _photoPicker(e) {
+    const imgs = this._images || [];
+    const opts = imgs.map((i) => {
+      const url = `/api/image/serve/${i.id}/512x512`;
+      return `<option value="${esc(url)}" ${e.photo && e.photo.includes(`/${i.id}/`) ? "selected" : ""}>${esc(i.name || i.id)}</option>`;
+    }).join("");
+    return `<div class="photopick">
+      ${e.photo ? `<img class="bprev" src="${esc(e.photo)}" alt="">` : ""}
+      ${imgs.length ? `<select class="ent" data-be-img aria-label="${esc(this._t("bPhotoPick"))}"><option value="">${esc(this._t("bPhotoPick"))}</option>${opts}</select>` : ""}
+      <label class="zbtn upl"><ha-icon icon="mdi:upload"></ha-icon> ${esc(this._t(e.uploading ? "bPhotoBusy" : "bPhotoUpload"))}<input type="file" accept="image/png,image/jpeg,image/gif" data-be-upload hidden></label>
+      <input class="ent" type="text" data-be="photo" value="${esc(e.photo ?? "")}" placeholder="/local/ketel.jpg">
+    </div>`;
+  }
+
+  async _loadImages() {
+    try {
+      this._images = await this._hass.callWS({ type: "image/list" });
+    } catch (_err) {
+      this._images = []; // image upload not available: the text field still works
+    }
+    if (this._modal?.kind === "boiler") this._render();
+  }
+
   _bindBoilerEditor(root) {
     const e = this._bedit;
     if (!e) return;
+    root.querySelector("[data-be-img]")?.addEventListener("change", (ev) => {
+      if (ev.target.value) { e.photo = ev.target.value; this._render(); }
+    });
+    root.querySelector("[data-be-upload]")?.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      e.uploading = true; e.msg = ""; this._render();
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await this._hass.fetchWithAuth("/api/image/upload", { method: "POST", body: fd });
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText || ""}`.trim());
+        const item = await res.json();
+        e.photo = `/api/image/serve/${item.id}/512x512`;
+        await this._loadImages();
+      } catch (err) {
+        e.msg = this._t("bPhotoFail").replace("{e}", err?.message || String(err)); e.ok = false;
+      }
+      e.uploading = false;
+      this._render();
+    });
     root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
     root.querySelectorAll("[data-be-bool]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.beBool] = el.checked; }));
     root.querySelectorAll("[data-be-room]").forEach((el) => el.addEventListener("change", () => {
@@ -3237,6 +3292,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       this._bedit = { ...(this._boiler?.boiler || {}) };
       this._modal = { kind: "boiler" };
       this._render();
+      this._loadImages();
     }));
     root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
       const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
@@ -3296,13 +3352,13 @@ const STYLE = `
   .card { background: var(--card-background-color, #fff); border-radius: var(--ha-card-border-radius, 12px); box-shadow: var(--ha-card-box-shadow, none); border: 1px solid var(--divider-color); padding: 8px 16px; margin-bottom: 12px; }
   .notice { border-left: 4px solid var(--warning-color, #ff9800); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .tile { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; }
+  .tile { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
   .tlabel { font-size: 13px; color: var(--secondary-text-color); }
   .tvalue { font-size: 22px; margin: 4px 0; }
   .unknown { color: var(--secondary-text-color); font-style: italic; }
   .metric { border-bottom: 1px solid var(--divider-color); }
   .metric:last-child { border-bottom: none; }
-  .metric summary, .metric.static { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
+  .metric summary, .metric.static { display: flex; align-items: center; gap: 6px 10px; padding: 10px 0; cursor: pointer; list-style: none; flex-wrap: wrap; min-width: 0; }
   .metric summary::-webkit-details-marker { display: none; }
   .metric summary::before { content: "ⓘ"; color: var(--secondary-text-color); font-size: 13px; }
   .metric.static::before { content: ""; width: 13px; }
@@ -3367,7 +3423,7 @@ const STYLE = `
   .toprecs { margin: 6px 0; padding-left: 18px; line-height: 1.8; }
   .toprecs li, [data-tab].muted { cursor: pointer; }
   .tabtools { display: flex; justify-content: flex-end; margin: 4px 0 8px; font-size: 13px; }
-  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
   .prov { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); color: var(--primary-text-color); white-space: nowrap; }
   .cert { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--secondary-text-color); box-sizing: border-box; }
@@ -3393,12 +3449,26 @@ const STYLE = `
   .rtitle { display: flex; align-items: center; gap: 10px; }
   details.room[open] > .rhead .chev { transform: rotate(180deg); }
   .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
-  .stat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 8px 12px; }
-  .stat.heating { background: rgba(245,124,0,.14); }
-  .stat.heating ha-icon { color: #f57c00; }
-  .stat.hum-warn { background: rgba(3,169,244,.12); }
+  .stat { --tone: var(--secondary-text-color); background: var(--secondary-background-color, #f3f3f3); border-radius: 12px; padding: 8px 12px; min-width: 0; border-left: 4px solid transparent; }
+  /* traffic light and accents: good green, attention orange, wrong red; heating is red */
+  .stat.t-good { --tone: var(--success-color, #43a047); background: rgba(67,160,71,.14); border-left-color: var(--tone); }
+  .stat.t-warn, .stat.t-hold { --tone: var(--warning-color, #f57c00); background: rgba(245,124,0,.14); border-left-color: var(--tone); }
+  .stat.t-bad, .stat.t-heat { --tone: var(--error-color, #e53935); background: rgba(229,57,53,.14); border-left-color: var(--tone); }
+  .stat.t-calm { --tone: #1e88e5; background: rgba(30,136,229,.10); border-left-color: var(--tone); }
+  .stat.t-accent { --tone: var(--primary-color, #03a9f4); background: rgba(3,169,244,.10); border-left-color: var(--tone); }
+  .stat.t-vent { --tone: #00897b; background: rgba(0,137,123,.11); border-left-color: var(--tone); }
+  .stat.t-off { --tone: var(--secondary-text-color); }
+  .stat .sicon { --mdc-icon-size: 16px; color: var(--tone); margin-right: 4px; vertical-align: -3px; }
+  .stat.t-good .svalue, .stat.t-warn .svalue, .stat.t-bad .svalue, .stat.t-heat .svalue, .stat.t-hold .svalue { color: var(--tone); }
   .slabel { font-size: 12px; color: var(--secondary-text-color); }
-  .svalue { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .ssub { font-size: 12px; color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .svalue { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  details.room.card { border-left: 5px solid #1e88e5; }
+  details.room.card.r-heat { border-left-color: var(--error-color, #e53935); }
+  details.room.card.r-hold { border-left-color: var(--warning-color, #f57c00); }
+  details.room.card.r-off { border-left-color: var(--divider-color, #ccc); }
+  details.room.card .ricon { color: var(--primary-color, #03a9f4); }
+  details.room.card.r-heat .ricon { color: var(--error-color, #e53935); }
   .svalue.small { font-size: 14px; font-weight: 400; display: block; }
   .chartbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
   .zooms { display: inline-flex; gap: 4px; }
@@ -3489,7 +3559,7 @@ const STYLE = `
   .hwhy li.neg ha-icon { color: var(--warning-color, #ef6c00); }
   .hwhy li.pos ha-icon { color: var(--success-color, #2e7d32); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; }
+  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
   .klabel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); }
   .klabel ha-icon { --mdc-icon-size: 16px; }
   .kvalue { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
@@ -3611,11 +3681,15 @@ const STYLE = `
   .btext { flex: 1; min-width: 0; }
   .bname { font-weight: 600; font-size: 16px; }
   .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 2px; }
-  .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
-  .bstat span { color: var(--secondary-text-color); }
-  .bstat b { font-size: 16px; }
+  .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; min-width: 0; align-content: start; }
+  .bstat span { color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .bstat b { font-size: 16px; overflow-wrap: anywhere; hyphens: auto; line-height: 1.2; }
   .bstat.bon b { color: #e65100; }
   .bstat.bwarn b { color: var(--warning-color, #ef6c00); }
+  .photopick { display: grid; gap: 6px; min-width: 0; }
+  .bprev { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--secondary-background-color, #eee); }
+  .zbtn.upl { display: inline-flex; align-items: center; gap: 6px; justify-self: start; cursor: pointer; }
+  .zbtn.upl ha-icon { --mdc-icon-size: 18px; }
   .bstat.bunc b { color: var(--secondary-text-color); text-decoration: underline dotted; }
   .mft.weak td { color: var(--secondary-text-color); }
   .boiler h4 { margin: 14px 0 4px; }

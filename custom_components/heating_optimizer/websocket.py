@@ -571,8 +571,10 @@ BOILER_SCHEMA = vol.Schema(
         vol.Optional("model"): vol.All(str, vol.Length(max=80)),
         vol.Optional("year"): vol.Any(None, vol.All(int, vol.Range(min=1970, max=2100))),
         vol.Optional("last_service"): vol.Any(None, "", vol.Match(r"^\d{4}-\d{2}-\d{2}$")),
-        # a picture the user put in Home Assistant's www folder: /local/...
-        vol.Optional("photo"): vol.Any(None, "", vol.Match(r"^/local/[^\s<>\"']+$")),
+        # a picture in Home Assistant's www folder (/local/...) or one uploaded
+        # with Home Assistant's image upload (/api/image/serve/<id>/<size>)
+        vol.Optional("photo"): vol.Any(None, "", vol.Match(r"^/local/[^\s<>\"']+$"),
+                                       vol.Match(r"^/api/image/serve/[A-Za-z0-9]+/(original|256x256|512x512)$")),
         vol.Optional("power_entity"): _ENTITY,
         vol.Optional("run_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
         vol.Optional("burner_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
@@ -613,6 +615,28 @@ BOILER_SCHEMA = vol.Schema(
 )
 
 
+def normalize_photo(value: str) -> str:
+    """Turn what a user may paste for an uploaded image into the address Home Assistant serves it at.
+
+    Home Assistant keeps uploaded images in ``/config/image/<id>/`` and
+    serves them at ``/api/image/serve/<id>/<size>``; that folder is not
+    reachable as ``/local``. ``www/x.jpg`` becomes ``/local/x.jpg``.
+    """
+    import re
+
+    v = value.strip()
+    if v.startswith("http://") or v.startswith("https://"):
+        m = re.search(r"(/api/image/serve/[A-Za-z0-9]+/[A-Za-z0-9x]+)$", v) or re.search(r"(/local/\S+)$", v)
+        return m.group(1) if m else v
+    m = re.match(r"^/?(?:config/)?image/([A-Za-z0-9]+)(?:/.*)?$", v)
+    if m:
+        return f"/api/image/serve/{m.group(1)}/512x512"
+    m = re.match(r"^/?(?:config/)?www/(.+)$", v)
+    if m:
+        return f"/local/{m.group(1)}"
+    return v
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler_save", vol.Required("boiler"): dict})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -622,8 +646,11 @@ async def ws_boiler_save(hass: HomeAssistant, connection: websocket_api.ActiveCo
     if store is None:
         connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
         return
+    raw = dict(msg["boiler"])
+    if isinstance(raw.get("photo"), str):
+        raw["photo"] = normalize_photo(raw["photo"])
     try:
-        boiler = BOILER_SCHEMA(msg["boiler"])
+        boiler = BOILER_SCHEMA(raw)
     except vol.Invalid as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
