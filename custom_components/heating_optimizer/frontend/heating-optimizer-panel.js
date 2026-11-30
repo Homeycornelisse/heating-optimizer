@@ -49,10 +49,30 @@ const I18N = {
     bCondensing: "Het retourwater is onder 55 °C: de ketel condenseert.",
     bNoData: "Kies een stroommeting (slimme stekker) of aanvoer/retour, dan ziet de integratie wat de ketel doet.",
     bDetails: "Gegevens", bBrand: "Merk", bModel: "Type", bYearL: "Bouwjaar", bServiceL: "Laatste onderhoud", bPhoto: "Foto",
-    bPhotoHelp: "Zet een foto in de map www van Home Assistant en vul in: /local/ketel.jpg.",
+    bPhotoHelp: "Upload hier een foto, kies er een die je al in Home Assistant hebt geüpload, of zet hem in de map www en vul in: /local/ketel.jpg.",
+    bPhotoPick: "Geüploade afbeelding kiezen", bPhotoUpload: "Foto uploaden", bPhotoNone: "Geen", bPhotoBusy: "Bezig met uploaden…", bPhotoFail: "Uploaden lukte niet: {e}",
     bMeasure: "Metingen", bPower: "Stroommeting of aan/uit", bRunT: "Draait boven (W)", bBurnT: "Brander aan boven (W)",
     bThreshHelp: "Alles vanaf 'draait boven' (standaard 20 W) is ketelactiviteit. Vul de brandergrens in boven het vermogen van de pomp, in het dal tussen pomp en brander (bijvoorbeeld pomp 54-60 W, brander 70-90 W: grens 66 W). Ligt de grens in het pompvermogen, dan telt elke schommeling als een start.",
     bFlowL: "Aanvoertemperatuur", bReturnL: "Retourtemperatuur",
+    tOk: "Op temperatuur",
+    tBitCold: "Iets te koud",
+    tCold: "Te koud",
+    tBitWarm: "Iets te warm",
+    tWarm: "Te warm",
+    tWarming: "Warmt op",
+    hHealthy: "Gezond",
+    hDry: "Droog",
+    hTooDry: "Te droog",
+    hHumid: "Vochtig",
+    hTooHumid: "Te vochtig",
+    stHeat: "Verwarmt",
+    stHold: "Houdt warm",
+    stIdle: "Rust",
+    stOff: "Uit",
+    heatLabel: "Verwarming",
+    demandSub: "warmtevraag {p} %",
+    goalSub: "regeldoel {t}",
+    bUncertainPill: "Onzeker",
     bEstimated: "Geschat op basis van elektrisch vermogen.",
     bUncertain: "onzeker: zie betrouwbaarheid", bUncertainNote: "De detectie is onbetrouwbaar: de getallen hieronder zijn niet bruikbaar voor conclusies.",
     bConfirmed: "Gemeten met een direct brandersignaal.",
@@ -469,10 +489,30 @@ const I18N = {
     bCondensing: "The return water is below 55 °C: the boiler condenses.",
     bNoData: "Pick a power measurement (smart plug) or flow/return, so the integration sees what the boiler does.",
     bDetails: "Details", bBrand: "Brand", bModel: "Model", bYearL: "Year built", bServiceL: "Last service", bPhoto: "Photo",
-    bPhotoHelp: "Put a photo in Home Assistant's www folder and enter: /local/boiler.jpg.",
+    bPhotoHelp: "Upload a photo here, choose one you already uploaded in Home Assistant, or put it in the www folder and enter: /local/boiler.jpg.",
+    bPhotoPick: "Choose an uploaded image", bPhotoUpload: "Upload photo", bPhotoNone: "None", bPhotoBusy: "Uploading…", bPhotoFail: "Upload failed: {e}",
     bMeasure: "Measurements", bPower: "Power or on/off", bRunT: "Running above (W)", bBurnT: "Burner on above (W)",
     bThreshHelp: "Everything from 'running above' (default 20 W) is boiler activity. Set the burner threshold above the pump's power, in the valley between pump and burner (e.g. pump 54-60 W, burner 70-90 W: threshold 66 W). A threshold inside the pump's power counts every wobble as a start.",
     bFlowL: "Flow temperature", bReturnL: "Return temperature",
+    tOk: "On target",
+    tBitCold: "A bit cold",
+    tCold: "Too cold",
+    tBitWarm: "A bit warm",
+    tWarm: "Too warm",
+    tWarming: "Warming up",
+    hHealthy: "Healthy",
+    hDry: "Dry",
+    hTooDry: "Too dry",
+    hHumid: "Humid",
+    hTooHumid: "Too humid",
+    stHeat: "Heating",
+    stHold: "Keeping warm",
+    stIdle: "Idle",
+    stOff: "Off",
+    heatLabel: "Heating",
+    demandSub: "heat demand {p} %",
+    goalSub: "control target {t}",
+    bUncertainPill: "Uncertain",
     bEstimated: "Estimated from electrical power.",
     bUncertain: "uncertain: see reliability", bUncertainNote: "The detection is unreliable: the numbers below cannot support conclusions.",
     bConfirmed: "Measured with a direct burner signal.",
@@ -1935,17 +1975,54 @@ class HeatingOptimizerPanel extends HTMLElement {
         <span class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</span>`;
     }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
-    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? (VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] : null;
+    // the letters A-D of the ventilation classes help in the editor, not on a tile
+    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? String((VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] || "").replace(/\s*\([A-D]\)$/, "") : null;
     const ventState = s.vent && !["unavailable", "unknown"].includes(s.vent.state)
       ? (s.vent.attributes?.percentage != null && s.vent.state === "on" ? `${s.vent.attributes.percentage} %` : this._hass.formatEntityState ? this._hass.formatEntityState(s.vent) : s.vent.state)
       : null;
-    return `
-      <div class="stat"><div class="slabel">${esc(this._t("current"))}</div><div class="svalue">${esc(deg(s.now))}</div></div>
-      <div class="stat"><div class="slabel">${esc(this._t("target"))}</div><div class="svalue">${s.off ? esc(this._t("off")) : esc(deg(s.target))}</div></div>
-      <div class="stat ${s.heating ? "heating" : ""}"><div class="slabel">${esc(this._t("status"))}</div>
-        <div class="svalue"><ha-icon icon="${this._statusWord(room, s).icon}"></ha-icon> ${esc(this._statusWord(room, s).text)}</div></div>
-      ${s.rh != null ? `<div class="stat ${s.rh < 40 || s.rh > 60 ? "hum-warn" : ""}"><div class="slabel">${esc(this._t("humidity"))}</div><div class="svalue">${esc(this._fmtNumber(s.rh, 0))} %</div><div class="slabel">${esc(s.rh < 40 ? this._t("dry") : s.rh > 60 ? this._t("humid") : this._t("healthy"))}${s.now != null ? ` · ${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C` : ""}</div></div>` : ""}
-      ${ventType || ventState ? `<div class="stat"><div class="slabel">${esc(this._t("ventilation"))}</div><div class="svalue small">${esc(ventType || "")}${ventState ? `<br>${esc(this._t("ventLevel"))}: ${esc(ventState)}` : ""}</div></div>` : ""}`;
+    const t = this._roomTones(room, s);
+    const icon = (ic, tone) => `<span class="sicon tone-${tone}"><ha-icon icon="${ic}"></ha-icon></span>`;
+    const pill = (tone, text) => `<span class="pill tone-${tone}"><i></i>${esc(text)}</span>`;
+    const tile = (tone, ic, label, value, extra = "") => `<div class="stat tone-${tone}"><div class="slabel">${icon(ic, tone)}<span>${esc(label)}</span></div><div class="svalue">${value}</div>${extra}</div>`;
+    const goalSub = t.goal != null && s.target != null && Math.abs(t.goal - s.target) >= 0.05 ? `<div class="ssub">${esc(this._t("goalSub").replace("{t}", deg(t.goal)))}</div>` : "";
+    return [
+      tile(t.temp.tone, "mdi:thermometer", this._t("current"), esc(deg(s.now)), t.temp.text ? pill(t.temp.tone, t.temp.text) : ""),
+      tile("info", "mdi:target", this._t("target"), s.off ? esc(this._t("off")) : esc(deg(s.target)), goalSub),
+      tile(t.heat.tone, t.heat.icon, this._t("heatLabel"), s.pct != null ? `${esc(this._fmtNumber(s.pct, 0))} %` : esc(t.heat.text),
+        `${pill(t.heat.tone, t.heat.text)}`),
+      s.rh != null ? tile(t.hum.tone, "mdi:water-percent", this._t("humidity"), `${esc(this._fmtNumber(s.rh, 0))} %`,
+        `${pill(t.hum.tone, t.hum.text)}${s.now != null ? `<div class="ssub">${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C</div>` : ""}`) : "",
+      ventType || ventState ? tile("info", "mdi:fan", this._t("ventilation"), `<span class="svtext">${esc(ventType || ventState)}</span>`,
+        ventType && ventState ? `<div class="ssub">${esc(this._t("ventLevel"))}: ${esc(ventState)}</div>` : "") : "",
+    ].join("");
+  }
+
+  /** Calm status per tile: a tone (good / warn / bad / info / muted) and one word. */
+  _roomTones(room, s) {
+    const goal = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target;
+    const dev = s.now != null && goal != null && !s.off ? s.now - goal : null;
+    let temp = { tone: "muted", text: "" };
+    if (dev != null) {
+      if (Math.abs(dev) <= 0.5) temp = { tone: "good", text: this._t("tOk") };
+      else if (dev < 0 && s.heating) temp = { tone: "warn", text: this._t("tWarming") };
+      else if (dev < 0) temp = dev >= -1.5 ? { tone: "warn", text: this._t("tBitCold") } : { tone: "bad", text: this._t("tCold") };
+      else temp = dev <= 1.5 ? { tone: "warn", text: this._t("tBitWarm") } : { tone: "bad", text: this._t("tWarm") };
+    }
+    const w = this._statusWord(room, s);
+    const heat = {
+      heat: { tone: "bad", text: this._t("stHeat"), icon: "mdi:radiator" },
+      hold: { tone: "warn", text: this._t("stHold"), icon: "mdi:radiator" },
+      off: { tone: "muted", text: this._t("stOff"), icon: "mdi:radiator-off" },
+    }[w.cls] || { tone: s.heating === false ? "good" : "muted", text: s.heating === false ? this._t("stIdle") : "–", icon: "mdi:radiator-disabled" };
+    let hum = { tone: "muted", text: "" };
+    if (s.rh != null) {
+      if (s.rh < 30) hum = { tone: "bad", text: this._t("hTooDry") };
+      else if (s.rh < 40) hum = { tone: "warn", text: this._t("hDry") };
+      else if (s.rh <= 60) hum = { tone: "good", text: this._t("hHealthy") };
+      else if (s.rh <= 70) hum = { tone: "warn", text: this._t("hHumid") };
+      else hum = { tone: "bad", text: this._t("hTooHumid") };
+    }
+    return { goal, temp, heat, hum };
   }
 
   _updateLive() {
@@ -1978,8 +2055,9 @@ class HeatingOptimizerPanel extends HTMLElement {
       <details class="room card" data-room="${esc(room.room_id)}" ${open ? "open" : ""}>
         <summary class="rhead">
           <div class="rtitle">
-            <ha-icon icon="mdi:door"></ha-icon>
+            <ha-icon class="ricon" icon="mdi:door"></ha-icon>
             <span class="rname">${esc(room.name)}</span>
+            ${(() => { const h = this._roomTones(room, s).heat; return h.text && h.text !== "–" ? `<span class="pill tone-${h.tone}"><i></i>${esc(h.text)}</span>` : ""; })()}
             <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
             ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(room.recommendations.length === 1 ? this._t("adviceOne") : this._t("advice").toLowerCase())}</span>` : ""}
             <span class="chev">▾</span>
@@ -2716,11 +2794,18 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (b.year) lines.push(`${this._t("bYear")} ${b.year}`);
     if (svc) lines.push(`${this._t("bService")} ${svc.toLocaleDateString(this._lang)}${due ? ` · ${this._t(dueSoon ? "bDueSoon" : "bDue")} ${due.toLocaleDateString(this._lang, { month: "long", year: "numeric" })}` : ""}`);
     const unk = esc(this._t("bUnknownVal"));
-    const tile = (label, value, sub, cls = "") => `<div class="bstat ${cls}"><span>${esc(label)}</span><b>${value}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
+    const toneOf = { bunc: "unc", good: "good", bad: "bad", warn: "warn", muted: "muted", info: "info" };
+    const tile = (label, value, sub, cls = "") => {
+      const tone = toneOf[cls] || "";
+      const dot = tone && tone !== "unc" ? `<i class="vdot tone-${tone}"></i>` : "";
+      const subHtml = tone === "unc" ? `<span class="pill tone-warn"><i></i>${esc(this._t("bUncertainPill"))}</span>${sub && sub !== this._t("bUncertain") ? `<span>${esc(sub.replace(` · ${this._t("bUncertain")}`, ""))}</span>` : ""}<span class="sr">${esc(this._t("bUncertain"))}</span>`
+        : sub ? `<span>${esc(sub)}</span>` : "";
+      return `<div class="bstat${tone ? ` tone-${tone === "unc" ? "warn" : tone}` : ""}"><span class="blabel">${esc(label)}</span><b>${dot}${value}</b>${subHtml}</div>`;
+    };
     const stats = [];
     if (r.now != null) {
       const state = r.burner_now === true ? this._t("bStateBurner") : r.now ? (r.burner_now === false ? this._t("bStatePump") : this._t("bOn")) : this._t("bStateIdle");
-      stats.push(tile(this._t("bNow"), esc(state), "", r.now ? "bon" : ""));
+      stats.push(tile(this._t("bNow"), esc(state), "", r.burner_now === true ? "bad" : r.now ? "info" : "muted"));
     }
     if (r.power_now != null) stats.push(tile(this._t("bPowerNow"), `${esc(this._fmtNumber(r.power_now, 0))} W`));
     if (r.kwh_24h != null) stats.push(tile(this._t("bCost"), `${esc(this._fmtNumber(r.kwh_24h, 2))} kWh`, r.cost_24h != null ? this._money(r.cost_24h, this._data?.entries?.[0]?.currency) : ""));
@@ -2739,8 +2824,8 @@ class HeatingOptimizerPanel extends HTMLElement {
       const dh = a.dhw || {};
       stats.push(tile(this._t("bDhw"), dh.status === "unknown" || dh.minutes == null ? unk : `${esc(this._fmtNumber(dh.minutes, 0))} min`, u(dh.possible_minutes ? `+ ${this._fmtNumber(dh.possible_minutes, 0)} min ?` : ""), dh.status === "unknown" ? "" : wc));
       const cy = a.cycling || {};
-      stats.push(tile(this._t("bCycle"), esc(this._t("cyc_" + cy.status) + (cy.confirmed && ["suspected", "repeated"].includes(cy.status) ? this._t("cycConfirmed") : "")), "", ["suspected", "repeated"].includes(cy.status) ? "bwarn" : ""));
-      stats.push(tile(this._t("bReliab"), esc(this._t("rel_" + a.reliability.level))));
+      stats.push(tile(this._t("bCycle"), esc(this._t("cyc_" + cy.status) + (cy.confirmed && ["suspected", "repeated"].includes(cy.status) ? this._t("cycConfirmed") : "")), "", { ok: "good", suspected: "warn", repeated: "bad" }[cy.status] || "muted"));
+      stats.push(tile(this._t("bReliab"), esc(this._t("rel_" + a.reliability.level)), "", { high: "good", medium: "warn", low: "bad", insufficient: "bad" }[a.reliability.level]));
     } else if (r.day) {
       const d = r.burner || r.day;
       stats.push(tile(this._t("bHours"), `${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}`));
@@ -2807,7 +2892,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         .replace("{b}", this._fmtNumber(p.bridge_s, 0)).replace("{raw}", det.raw_crossings ?? "–").replace("{rej}", det.rejected_blips ?? 0)
         .replace("{br}", det.bridged_dips ?? 0).replace("{pon}", this._fmtNumber(p.pump_on, 0)).replace("{m}", this._fmtNumber(m, 1)).replace("{h}", this._fmtNumber(h, 0)) : "";
     const warn = ["low", "insufficient"].includes(rel.level);
-    return `<h4>${esc(this._t("bReliab"))}: ${esc(this._t("rel_" + rel.level))}</h4>
+    const rtone = { high: "good", medium: "warn", low: "bad", insufficient: "bad" }[rel.level] || "muted";
+    return `<h4 class="hpill">${esc(this._t("bReliab"))} <span class="pill tone-${rtone}"><i></i>${esc(this._t("rel_" + rel.level))}</span></h4>
       ${reasons.map((x) => `<p class="${warn ? "warnline" : "muted"}">${esc(x)}</p>`).join("")}
       ${levels ? `<p class="muted">${esc(levels)}</p>` : ""}${sug}${this._how([how])}`;
   }
@@ -2875,7 +2961,8 @@ class HeatingOptimizerPanel extends HTMLElement {
     const c = cy.counts || {};
     const parts = [];
     const bad = ["suspected", "repeated"].includes(cy.status);
-    parts.push(`<p class="${bad ? "warnline" : "body14"}">${esc(this._t("cyc_" + cy.status) + (cy.confirmed && bad ? this._t("cycConfirmed") : ""))}</p>`);
+    const ctone = { ok: "good", suspected: "warn", repeated: "bad" }[cy.status] || "muted";
+    parts.push(`<p><span class="pill tone-${ctone}"><i></i>${esc(this._t("cyc_" + cy.status) + (cy.confirmed && bad ? this._t("cycConfirmed") : ""))}</span></p>`);
     if (c.normal != null) {
       parts.push(`<p class="muted">${esc(this._t("cycCounts").replace("{n}", cy.runs).replace("{normal}", c.normal).replace("{short}", c.short_normal)
         .replace("{end}", c.end_of_demand).replace("{cyc}", c.short_cycling).replace("{hw}", c.hot_water).replace("{ch}", cy.cycling_hours).replace("{dh}", cy.demand_hours))}</p>`);
@@ -2958,7 +3045,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${row(this._t("bModel"), txt("model"))}
         ${row(this._t("bYearL"), txt("year", "number"))}
         ${row(this._t("bServiceL"), txt("last_service", "date"))}
-        ${row(this._t("bPhoto"), txt("photo"))}
+        ${row(this._t("bPhoto"), this._photoPicker(e))}
         <p class="muted">${esc(this._t("bPhotoHelp"))}</p>
         <h4>${esc(this._t("bMeasure"))}</h4>
         ${row(this._t("bPower"), ent("power_entity", { domains: ["sensor", "binary_sensor", "switch"] }))}
@@ -2994,9 +3081,53 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`;
   }
 
+  _photoPicker(e) {
+    const imgs = this._images || [];
+    const opts = imgs.map((i) => {
+      const url = `/api/image/serve/${i.id}/512x512`;
+      return `<option value="${esc(url)}" ${e.photo && e.photo.includes(`/${i.id}/`) ? "selected" : ""}>${esc(i.name || i.id)}</option>`;
+    }).join("");
+    return `<div class="photopick">
+      ${e.photo ? `<img class="bprev" src="${esc(e.photo)}" alt="">` : ""}
+      ${imgs.length ? `<select class="ent" data-be-img aria-label="${esc(this._t("bPhotoPick"))}"><option value="">${esc(this._t("bPhotoPick"))}</option>${opts}</select>` : ""}
+      <label class="zbtn upl"><ha-icon icon="mdi:upload"></ha-icon> ${esc(this._t(e.uploading ? "bPhotoBusy" : "bPhotoUpload"))}<input type="file" accept="image/png,image/jpeg,image/gif" data-be-upload hidden></label>
+      <input class="ent" type="text" data-be="photo" value="${esc(e.photo ?? "")}" placeholder="/local/ketel.jpg">
+    </div>`;
+  }
+
+  async _loadImages() {
+    try {
+      this._images = await this._hass.callWS({ type: "image/list" });
+    } catch (_err) {
+      this._images = []; // image upload not available: the text field still works
+    }
+    if (this._modal?.kind === "boiler") this._render();
+  }
+
   _bindBoilerEditor(root) {
     const e = this._bedit;
     if (!e) return;
+    root.querySelector("[data-be-img]")?.addEventListener("change", (ev) => {
+      if (ev.target.value) { e.photo = ev.target.value; this._render(); }
+    });
+    root.querySelector("[data-be-upload]")?.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      e.uploading = true; e.msg = ""; this._render();
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await this._hass.fetchWithAuth("/api/image/upload", { method: "POST", body: fd });
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText || ""}`.trim());
+        const item = await res.json();
+        e.photo = `/api/image/serve/${item.id}/512x512`;
+        await this._loadImages();
+      } catch (err) {
+        e.msg = this._t("bPhotoFail").replace("{e}", err?.message || String(err)); e.ok = false;
+      }
+      e.uploading = false;
+      this._render();
+    });
     root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
     root.querySelectorAll("[data-be-bool]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.beBool] = el.checked; }));
     root.querySelectorAll("[data-be-room]").forEach((el) => el.addEventListener("change", () => {
@@ -3237,6 +3368,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       this._bedit = { ...(this._boiler?.boiler || {}) };
       this._modal = { kind: "boiler" };
       this._render();
+      this._loadImages();
     }));
     root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
       const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
@@ -3296,13 +3428,13 @@ const STYLE = `
   .card { background: var(--card-background-color, #fff); border-radius: var(--ha-card-border-radius, 12px); box-shadow: var(--ha-card-box-shadow, none); border: 1px solid var(--divider-color); padding: 8px 16px; margin-bottom: 12px; }
   .notice { border-left: 4px solid var(--warning-color, #ff9800); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .tile { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; }
+  .tile { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
   .tlabel { font-size: 13px; color: var(--secondary-text-color); }
   .tvalue { font-size: 22px; margin: 4px 0; }
   .unknown { color: var(--secondary-text-color); font-style: italic; }
   .metric { border-bottom: 1px solid var(--divider-color); }
   .metric:last-child { border-bottom: none; }
-  .metric summary, .metric.static { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
+  .metric summary, .metric.static { display: flex; align-items: center; gap: 6px 10px; padding: 10px 0; cursor: pointer; list-style: none; flex-wrap: wrap; min-width: 0; }
   .metric summary::-webkit-details-marker { display: none; }
   .metric summary::before { content: "ⓘ"; color: var(--secondary-text-color); font-size: 13px; }
   .metric.static::before { content: ""; width: 13px; }
@@ -3367,7 +3499,7 @@ const STYLE = `
   .toprecs { margin: 6px 0; padding-left: 18px; line-height: 1.8; }
   .toprecs li, [data-tab].muted { cursor: pointer; }
   .tabtools { display: flex; justify-content: flex-end; margin: 4px 0 8px; font-size: 13px; }
-  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
   .prov { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); color: var(--primary-text-color); white-space: nowrap; }
   .cert { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--secondary-text-color); box-sizing: border-box; }
@@ -3392,13 +3524,24 @@ const STYLE = `
   .rhead { display: block; padding: 14px 16px; cursor: pointer; list-style: none; }
   .rtitle { display: flex; align-items: center; gap: 10px; }
   details.room[open] > .rhead .chev { transform: rotate(180deg); }
-  .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
-  .stat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 8px 12px; }
-  .stat.heating { background: rgba(245,124,0,.14); }
-  .stat.heating ha-icon { color: #f57c00; }
-  .stat.hum-warn { background: rgba(3,169,244,.12); }
-  .slabel { font-size: 12px; color: var(--secondary-text-color); }
-  .svalue { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .live { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  /* Status tones: calm neutral tiles, colour only on the status itself. */
+  .tone-good { --tone: var(--success-color, #2e7d32); --tone-bg: rgba(46,125,50,.12); }
+  .tone-warn { --tone: var(--warning-color, #e65100); --tone-bg: rgba(230,81,0,.12); }
+  .tone-bad { --tone: var(--error-color, #c62828); --tone-bg: rgba(198,40,40,.12); }
+  .tone-info { --tone: var(--primary-color, #1976d2); --tone-bg: rgba(25,118,210,.10); }
+  .tone-muted { --tone: var(--secondary-text-color, #757575); --tone-bg: rgba(127,127,127,.12); }
+  .stat { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .slabel { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--secondary-text-color); min-width: 0; }
+  .slabel > span:last-child { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  .sicon { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--tone-bg); color: var(--tone); }
+  .sicon ha-icon { --mdc-icon-size: 16px; display: block; }
+  .svalue { font-size: 22px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--primary-text-color); min-width: 0; overflow-wrap: anywhere; }
+  .svalue.small, .svtext { font-size: 16px; font-weight: 500; }
+  .ssub { font-size: 12px; color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; padding: 2px 9px 2px 8px; border-radius: 999px; background: var(--tone-bg); color: var(--tone); font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .rtitle .pill { margin-left: 4px; }
   .svalue.small { font-size: 14px; font-weight: 400; display: block; }
   .chartbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
   .zooms { display: inline-flex; gap: 4px; }
@@ -3489,7 +3632,7 @@ const STYLE = `
   .hwhy li.neg ha-icon { color: var(--warning-color, #ef6c00); }
   .hwhy li.pos ha-icon { color: var(--success-color, #2e7d32); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; }
+  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
   .klabel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); }
   .klabel ha-icon { --mdc-icon-size: 16px; }
   .kvalue { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
@@ -3610,13 +3753,19 @@ const STYLE = `
   .bpic.icon ha-icon { --mdc-icon-size: 36px; color: var(--secondary-text-color); }
   .btext { flex: 1; min-width: 0; }
   .bname { font-weight: 600; font-size: 16px; }
-  .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 2px; }
-  .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
-  .bstat span { color: var(--secondary-text-color); }
-  .bstat b { font-size: 16px; }
-  .bstat.bon b { color: #e65100; }
-  .bstat.bwarn b { color: var(--warning-color, #ef6c00); }
-  .bstat.bunc b { color: var(--secondary-text-color); text-decoration: underline dotted; }
+  .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 2px; }
+  .bstat { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); border-radius: 12px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .bstat span { color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .bstat .blabel { font-size: 13px; font-weight: 500; }
+  h4.hpill { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bstat b { font-size: 17px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; hyphens: auto; display: flex; align-items: baseline; gap: 7px; }
+  .bstat .pill { color: var(--tone); }
+  .vdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); transform: translateY(-1px); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .photopick { display: grid; gap: 6px; min-width: 0; }
+  .bprev { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--secondary-background-color, #eee); }
+  .zbtn.upl { display: inline-flex; align-items: center; gap: 6px; justify-self: start; cursor: pointer; }
+  .zbtn.upl ha-icon { --mdc-icon-size: 18px; }
   .mft.weak td { color: var(--secondary-text-color); }
   .boiler h4 { margin: 14px 0 4px; }
   .boiler .mft { table-layout: fixed; }

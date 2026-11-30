@@ -198,7 +198,11 @@ warm water nodig hebben als ze op comfort gaan.
    controleert de integratie dan of de branderuren fysiek kunnen.
 5. Watersensor: meterstand (m³ of liter) of debiet (l/min, l/u, m³/u). Heeft de
    sensor geen eenheid, kies dan het type.
-6. Heb je een direct brandersignaal (OpenTherm-vlam) of warmwatersignaal, kies
+6. Foto: kies *Foto uploaden* of een afbeelding die je al in Home Assistant
+   hebt geüpload. Een pad uit de map `www` mag ook (`/local/ketel.jpg`).
+   Afbeeldingen uit image upload staan in `/config/image/` en zijn niet via
+   `/local/` bereikbaar; het paneel gebruikt daarom `/api/image/serve/…`.
+7. Heb je een direct brandersignaal (OpenTherm-vlam) of warmwatersignaal, kies
    dat: dat is altijd beter dan het vermogen.
 
 Hysterese, bevestigingstijd en korte onderbreking hoef je normaal niet aan te

@@ -2,6 +2,26 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.3] - 2026-11-30
+
+### Toegevoegd
+- Ketelfoto: kiezen uit afbeeldingen die al in Home Assistant zijn geüpload,
+  of direct uploaden vanuit de editor. Een geplakt pad als
+  `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
+  adres waarop Home Assistant het serveert.
+
+### Gewijzigd
+- Rustiger, moderner ontwerp van ruimte- en keteltegels: neutrale tegels,
+  kleur alleen op een statuslabel met één woord (groen goed, oranje let op,
+  rood fout; verwarmen in rood). Stoplicht voor luchtvochtigheid (40-60 %
+  gezond, 30-40/60-70 % let op, daarbuiten fout) en temperatuur ten opzichte
+  van het doel ("warmt op" in plaats van rood zolang er verwarmd wordt).
+  Ventilatie zonder klasseletter (A-D).
+
+### Opgelost
+- Lange teksten liepen buiten tegels (ketel, KPI, meetregels met zekerheid).
+- Een foto uit Home Assistant's image upload werd geweigerd (alleen `/local/` toegestaan).
+
 ## [0.18.0-beta.2] - 2026-11-30
 
 Ketelanalyse, warmwaterdetectie en pendelbeoordeling. Eerst betrouwbaar
