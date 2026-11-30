@@ -138,6 +138,38 @@ entities:
 De entiteitnamen hangen af van je taal en ruimtenamen; kijk ze na bij het
 apparaat.
 
+## Ketelpagina (0.18.0-beta.2)
+
+Paneel → Instellingen → Ketel. Over de laatste 24 uur, dezelfde analyse als
+het installatieonderdeel van de stookscore (`docs/CALCULATIONS.md` §12a-12d).
+
+| Onderdeel | Betekenis |
+|---|---|
+| Ketel nu | brander aan (geschat), pomp met brander uit, of stand-by |
+| Branderstarts (geschat) | gefilterde starts; daaronder het ruwe aantal drempelovergangen. Met een brandersignaal: *Branderstarts* (bevestigd) |
+| Brandduur, mediane brandduur | totaal en mediaan; het gemiddelde staat er apart bij |
+| Pomp actief | ketel actief en de tijd zonder brander |
+| Warm water | waarschijnlijk + mogelijk (tijdens warmtevraag); *onbekend* zonder bruikbare watergegevens |
+| Pendelen | geen / vermoedelijk / herhaald / te weinig gegevens / **geen oordeel: detectie onbetrouwbaar** |
+| Betrouwbaarheid detectie | hoog / redelijk / laag / onvoldoende, met redenen; onzekere getallen zijn gemarkeerd |
+| Mogelijke oorzaken | advies + schaduwschatting; verandert niets |
+| Gas en kosten deze maand | totaal, verwarming (band), rest, tarief, methode |
+
+Elke sectie heeft "Hoe is dit berekend?".
+
+Instellingen van de ketel (websocket `heating_optimizer/boiler_save`):
+`power_entity`, `burner_entity`, `run_threshold`, `run_off_threshold`,
+`burner_threshold`, `burner_off_threshold`, `confirm_seconds`,
+`bridge_seconds`, `water_entity`, `water_kind` (`auto`, `meter_m3`,
+`meter_l`, `flow_l_min`, `flow_l_h`, `flow_m3_h`), `dhw_signal_entity`,
+`min_input_kw`, `max_input_kw`, plus de bestaande velden. Opslaan rekent de
+score opnieuw uit. `heating_optimizer/boiler` geeft naast de oude velden
+`analysis`, `causes` en `gas`.
+
+`heating_optimizer.refresh` vraagt een nieuwe analyse aan (incl. ketel) en laat
+de warmwatergewoontes opnieuw leren. De dagwaarden ("vandaag") worden
+daarnaast om 00:00:45 lokale tijd ververst.
+
 ## Bekende beperkingen
 
 - **Eén baas per thermostaat.** Stuurt een andere automatisering dezelfde

@@ -104,6 +104,31 @@ Volledig uitgewerkt in `MODEL_VALIDATION.md` §4. Samengevat:
   gevalideerd model en dezelfde metingen zou een aftrek blijven staan voor het
   deel van het meerverbruik dat buiten de band valt.
 
+## 3b. Praktijkvoorbeeld ketel (0.18.0-beta.2)
+
+Intergas Kombi Kompakt HRE 36/30 (2012, G25), slimme stekker, Tado per ruimte,
+grenzen 20 W / 55 W. Gemeld: 96 starts, 2,6 branduur, ~1 min, warm water 0 min.
+Alleen-lezen bekeken (29 november, 10 000 vermogensmetingen, 166 gasstanden):
+
+- Standby ~2 W, **pomp 54-60 W** (in stapjes), **ventilator + pomp 68-90 W**.
+  Tijdens de lange 55-60 W-blokken loopt vrijwel geen gas (16:29→16:34: 0,005
+  m³); tijdens > 65 W 1,2-1,5 m³/u. Het lage niveau is pomp, niet brander.
+- **Bevestigd: de 55 W-grens ligt in de pompband.** Gefilterd 37 "starts", 14,6
+  "branderuur" ⇒ 0,43 m³/u, onder het minimum van deze brander (8,0 kW
+  bovenwaarde ≈ 0,82 m³/u). Het getal 96 is geen betrouwbare telling.
+- Met de voorgestelde grens 66 W (dal in het histogram): **120 starts, mediaan
+  2,1 min, 4,1 branderuur**, uur-voor-uur in lijn met het gas (fout 8 %, 1,52
+  m³/u ≈ 15 kW). Het huis vroeg gemiddeld ~2,5 kW, het minimum van de brander is
+  8 kW: de ketel *moet* aan/uit. **Echt pendelen is dus aannemelijk**, door
+  ketelminimum versus warmtevraag, niet door de ruimteregeling. Te beoordelen
+  door een erkend installateur; Heating Optimizer wijzigt geen ketelinstellingen.
+- **Bevestigd: warm water 0 min** kwam door de aftrek van warmtevraag (HO-A-082)
+  en, in de score, door de debietsensor als meterstand (HO-A-080).
+- **Vermoed, niet bewezen**: dat de vele regelwijzigingen (max. 40 per dag)
+  bijdragen; het oorzakenmodel toont dit pas met een betrouwbare detectie.
+- **Kosten**: € 78,71 stookkosten past bij 70,3 m³ / € 89,00 totaal (≈ 88 %
+  verwarming); geen rekenfout aangetoond. Tado (€ 33,37) is een andere schatting.
+
 ## 4. Auditregister
 
 Ernst: K = kritiek, H = hoog, G = gemiddeld, L = laag, I = informatief.
@@ -134,11 +159,21 @@ Status: **opgelost**, **deels** (verbeterd, restrisico), **open**.
 | HO-A-025 | Score, afronding | `combine` | Afronding per onderdeel; som kan ±1 afwijken | L | Cosmetisch | Code | Gedocumenteerd | bestaand | klein | open |
 | HO-A-026 | Score, kalibratie | `part_scores` | Hellingen (150, 300, 40, 250, 100) en gewichten zijn ontwerpkeuzes zonder empirische kalibratie | G | Score niet vergelijkbaar tussen woningen | Opdracht §11 | Benoemd als eigen methodiek in UI en docs | n.v.t. | ja | open |
 | HO-A-030 | Score, installatie | `coordinator._add_boiler` | Warmwater-tapbeurten telden als korte branderbeurten (pendelen) | H | Onterechte aftrek | Code | Alleen beurten in uren met warmtevraag; zonder warmtevraag niet gescoord | integratietests | Vervangen door de per-uurbeoordeling van fase 1c (warm water apart); auditwijziging niet overgenomen | opgelost |
-| HO-A-031 | Ketelanalyse | `boiler.running_periods` | Brander afgeleid uit één vermogensdrempel; pomp-alleen vs brander niet te onderscheiden | G | Onjuiste beurtentelling | Code | Voorstel: OpenTherm/modulatie als bron | nee | ja | open |
+| HO-A-031 | Ketelanalyse | `boiler.running_periods` | Brander afgeleid uit één vermogensdrempel; pomp-alleen vs brander niet te onderscheiden | G | Onjuiste beurtentelling | Code | Voorstel: OpenTherm/modulatie als bron | 0.18.0-beta.2: zie HO-A-081 | ja, praktijkvalidatie | deels |
 | HO-A-040 | Regeling | `control._no_effect_guard` | "Radiator zonder effect" kon een ruimte voor 6 uur onder de schimmelveilige temperatuur zetten | H | Comfort/vochtrisico bij verkeerde diagnose (trage radiator bij vorst) | Code | Nooit onder `safe_floor`; eronder blijft warmte gevraagd | `test_radiator_without_effect_never_below_the_safe_floor` | geen | opgelost |
 | HO-A-041 | Warm water | `control._dhw_control` | Warm water kan door de regeling onbeperkt lang uit (afwezigheid); geen maximale duur, geen onderscheid combiketel / voorraadvat | H | Bij voorraadvat: legionellarisico na lange stilstand | Algemene installatiepraktijk; normtekst niet geraadpleegd | 0.18.0-beta.1: automatisch schakelen uitgeschakeld, eerder uitgezet warm water hersteld | `test_hot_water_is_never_switched_while_disabled_and_is_restored` | Functie tijdelijk niet beschikbaar | gemitigeerd, open |
 | HO-A-042 | Regeling | `controller.SAFETY` | Voorverwarmen/uitlopen gebruiken geleerde waarden met veiligheidsmarge per betrouwbaarheid | I | n.v.t. | Code | Geen | bestaand | | geen actie |
 | HO-A-043 | Regeling | `control._apply` | Mislukte commando's worden gelogd, niet herhaald en niet geëscaleerd na herhaald falen | G | Ruimte blijft op oud setpoint zonder duidelijke melding | Code | Fase 2e: lus stopt niet, onbereikbare thermostaat herstelt; melding ontbreekt | fase-2-tests | ja | deels |
+| HO-A-080 | Water | `coordinator._add_boiler`, `control._dhw_learn` | Debietsensor (l/min) als meterstand gelezen: 0 → 8,5 l/min werd 8 500 l; gewoontes leerden niets van een debietsensor (geen uurverschil) | H | Stookscore en ketelpagina oneens; warm water onbetrouwbaar | Code, praktijk | Eén waterverwerking (`water.py`), type uit eenheid of keuze gebruiker | `test_10_*`, `test_15_*` | Sensor zonder eenheid vraagt keuze | opgelost |
+| HO-A-081 | Ketelanalyse | `boiler.running_periods` | Brandergrens 55 W lag in de pompband (54-60 W): elke wiebel een "start" (praktijk: 76 ruwe overgangen, 13,7 "branderuur", gas 0,43 m³/u, onder het minimum van de brander) | H | 96 starts van ~1 min gerapporteerd; onterecht pendeloordeel mogelijk | Praktijkdata (alleen-lezen), gasmeter, typeplaatje | Hysterese, bevestiging, overbrugging, niveau-analyse, gascheck, typeplaatje, betrouwbaarheid; voorstel 66 W (niet toegepast) | `test_1_*`, `test_practice_case_*`, `test_rating_plate_*` | Detectie blijft indirect; drempel per installatie | deels |
+| HO-A-082 | Warm water | `boiler.analyze_boiler` | Overlappende warmtevraag afgetrokken van warmwatertijd: douchen tijdens warmtevraag = 0 min | H | "0 minuten warm water" terwijl gedoucht is | Code, praktijk | Klassen: waarschijnlijk / mogelijk / ... ; onbekend ≠ 0 | `test_7_*` | Mogelijk ≠ zeker | opgelost |
+| HO-A-083 | Tijd | `coordinator`, `websocket` | Warmtevraag van ruimtes aan elkaar geplakt; `_overlap` telde overlap dubbel (−60 min "zonder vraag" mogelijk) | G | Negatieve duur, dubbele tijd | Code | `intervals.py`; overlap één keer | `test_12_*` | geen | opgelost |
+| HO-A-084 | Ketelanalyse | `websocket.ws_boiler`, `coordinator._add_boiler` | Twee rekenpaden (andere drempel, andere waterverwerking) voor pagina en score | G | Twee antwoorden voor één dag | Code | Eén analyse (`boiler_analysis.py`, `boiler_data.py`) | `test_17_*` | geen | opgelost |
+| HO-A-085 | Score | `coordinator._add_boiler` | Pendelen gescoord met vaste kwaliteit 0,6, ook bij onbetrouwbare detectie | H | Stellige aftrek zonder bewijs | Code | Alleen bij betrouwbaarheid hoog/redelijk; kwaliteit = betrouwbaarheid | `test_18_*` | geen | opgelost |
+| HO-A-086 | Weergave | panel `bMedian` | "Gemiddelde brandduur" toonde de mediaan | L | Verkeerde uitleg | Code | Mediaan en gemiddelde apart benoemd | browsertest | geen | opgelost |
+| HO-A-087 | Gas vandaag | `engine.analyze_home` | Meterstijging in het uur van de vorige stand geplaatst (soms gisteren); dagwaarde na middernacht tot 30 min oud | G | Verwarmingsgas vandaag te laag tot de uurstatistiek bijliep | Code | Toekenning aan uur van binnenkomst; refresh 00:00:45 lokaal | `test_16_*` | geen | opgelost |
+| HO-A-088 | Herberekening | `control._dhw_refresh_profile`, `ws_boiler_save` | Wissel van watersensor pas na een uur gebruikt; score pas na volgende update | L | Verouderde resultaten | Code | Herleren bij wissel; refresh na opslaan | `test_15b_*`, `test_boiler_save_*` | geen | opgelost |
+| HO-A-089 | Kosten | `engine.gas_cost_month` | Bij een prijsentiteit: stookkosten per uur geprijsd, totaal tegen de huidige prijs | G | Rest (totaal − stookkosten) klopte niet | Code | Totaal ook per uur | `test_dynamic_tariff_*` | geen | opgelost |
 | HO-A-050 | Gemeten besparing | `savings.measured_savings` | Band 1,96·s·√n negeert parameteronzekerheid en autocorrelatie | G | Te smalle band | ASHRAE G14 kent een formule voor besparingsonzekerheid met deze termen (secundaire bron) | Fase 2d: besparing tegen bevroren referentie met marge; marge niet opnieuw beoordeeld | fase-2-tests | ja | deels |
 | HO-A-051 | Gemeten besparing | `engine._measured_savings` | Baseline wordt elke analyse opnieuw berekend met de actuele stookgrens als graaddagbasis | G | Historische besparing niet reproduceerbaar | Code | Fase 2c/2d: geversioneerde, bevroren referentie | fase-2-tests | | opgelost |
 | HO-A-052 | Kosten nu | `assessment.heat_cost_now` | UA·(20 − T_buiten) zonder vrije warmte | L | Overschatting, als bovengrens bedoeld | Code | Gedocumenteerd | bestaand | | open |
