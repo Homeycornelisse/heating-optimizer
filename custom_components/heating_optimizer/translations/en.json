@@ -438,6 +438,9 @@
       },
       "heating_limit": {
         "name": "Heating limit"
+      },
+      "score_coverage": {
+        "name": "Heating score coverage"
       }
     },
     "binary_sensor": {

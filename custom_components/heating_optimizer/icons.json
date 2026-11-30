@@ -102,6 +102,9 @@
       },
       "heating_limit": {
         "default": "mdi:thermometer-chevron-up"
+      },
+      "score_coverage": {
+        "default": "mdi:chart-donut"
       }
     },
     "binary_sensor": {

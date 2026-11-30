@@ -128,3 +128,15 @@ async def test_boiler_starts_reach_the_score(hass: HomeAssistant, freezer) -> No
     await coordinator.async_refresh()
     si = coordinator.data.score_inputs
     assert si.boiler_starts == 8 and si.boiler_short_share == 1.0 and si.boiler_median_minutes == 2.0
+
+
+async def test_coverage_sensor(hass: HomeAssistant) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    entry = await _entry(hass)
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    eid = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_score_coverage")
+    st = hass.states.get(eid)
+    # an empty home: nothing measured yet, and the note says what is missing
+    assert st.state == "0" and "missing: use, waste, comfort, installation" in st.attributes["note"]

@@ -438,6 +438,9 @@
       },
       "heating_limit": {
         "name": "Stookgrens"
+      },
+      "score_coverage": {
+        "name": "Meetdekking stookscore"
       }
     },
     "binary_sensor": {

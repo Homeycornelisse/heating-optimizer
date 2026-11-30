@@ -182,9 +182,11 @@ class Assessment:
     score: int | None
     verdict: str  # good / fair / poor / summer / unknown
     reasons: list[dict[str, Any]] = field(default_factory=list)
+    #: coverage and reliability (see analytics/score.py ``coverage``)
+    coverage: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
-        return {"score": self.score, "verdict": self.verdict, "reasons": self.reasons}
+        return {"score": self.score, "verdict": self.verdict, "reasons": self.reasons, "coverage": self.coverage}
 
 
 def assess(
@@ -204,12 +206,13 @@ def assess(
     explanations, without points of their own: they matter only through
     what they do to the measurements.
     """
-    from .score import combine, part_scores
+    from .score import COMFORT_GATE, COVERAGE_MIN, combine, coverage, part_scores
 
+    cov = coverage(inputs)
     if season == "summer":
-        return Assessment(None, "summer", [{"code": "summer", "sign": 0}])
+        return Assessment(None, "summer", [{"code": "summer", "sign": 0}], cov)
     if rooms_total == 0:
-        return Assessment(None, "unknown", [{"code": "no_rooms", "sign": 0}])
+        return Assessment(None, "unknown", [{"code": "no_rooms", "sign": 0}], cov)
     parts = part_scores(inputs) if inputs is not None else {}
     score, lost = combine(parts)
     reasons: list[dict[str, Any]] = []
@@ -261,8 +264,16 @@ def assess(
         reasons.append({"code": "finding", "sign": -1, "finding": f.code, "room": f.room, "hidden": f.dismissed})
 
     if score is None:
-        return Assessment(None, "unknown", reasons)
+        return Assessment(None, "unknown", reasons, cov)
+    if cov["coverage"] < COVERAGE_MIN:
+        # Too little measured: a total score would suggest more than is known.
+        reasons.insert(0, {"code": "insufficient_coverage", "sign": 0, "pct": cov["coverage"]})
+        return Assessment(None, "insufficient", reasons, cov)
     verdict = "good" if score >= 80 else "fair" if score >= 60 else "poor"
+    if verdict == "good" and parts.get("comfort", 100) < COMFORT_GATE:
+        # Saving energy by being cold is not heating smartly.
+        verdict = "fair"
+        reasons.append({"code": "comfort_gate", "sign": -1})
     # Measured parts first (biggest loss first), then the explanations.
     reasons.sort(key=lambda r: (r.get("points") is None, -(r.get("points") or 0), r["sign"] >= 0))
-    return Assessment(score, verdict, reasons)
+    return Assessment(score, verdict, reasons, cov)

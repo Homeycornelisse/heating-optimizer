@@ -478,6 +478,13 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
     )
     if ratio is not None:
         out.use_ratio, out.use_reference = round(ratio, 3), ref
+        out.set_quality("use", _use_quality(ref, limit_fit, daily_rows, today))
+    elif not daily_rows:
+        out.set_missing("use", "no_gas_or_outdoor")
+    elif week is None:
+        out.set_missing("use", "too_few_heating_days")
+    else:
+        out.set_missing("use", "no_reference")
     out.use_week, out.use_expected = week, expected
 
     # Waste is measured in boiler hours: hours in which at least one room
@@ -496,12 +503,21 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
         for rec in recs:
             if rec.code == "uncontrolled_overheating":
                 waste += float(rec.evidence.get("hours_per_day") or 0.0)
+        known = sum(1 for h in data.demand_known_hours if ws <= h < we)
         if boiler_hours >= 0.5:
             out.heat_hours_per_day = round(boiler_hours, 1)
             out.waste_hours_per_day = round(min(waste, boiler_hours), 1)
             out.waste_share = round(min(1.0, waste / boiler_hours), 3)
+            # quality: share of the window in which heat demand was known
+            out.set_quality("waste", known / max(1.0, (we - ws).total_seconds() / 3600.0))
+        else:
+            out.set_missing("waste", "no_heat_demand" if not known else "no_heating_hours")
+    else:
+        out.set_missing("waste", "no_rooms")
 
-    devs = [abs(p.setpoint_deviation.value) for p in profiles if p.setpoint_deviation.is_known]
+    # Only too cold counts here: too warm because of another radiator is
+    # already counted as waste, and must not be punished twice.
+    devs = [max(0.0, -p.setpoint_deviation.value) for p in profiles if p.setpoint_deviation.is_known]
     if devs:
         out.comfort_deviation = round(sum(devs) / len(devs), 2)
 
@@ -536,7 +552,26 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
     if comfort_h >= 24:
         out.comfort_hours = comfort_h
         out.comfort_cold_share = round(cold_h / comfort_h, 3)
+    if out.comfort_deviation is not None or out.comfort_cold_share is not None:
+        # a week of comfort hours (all rooms together) is full quality
+        out.set_quality("comfort", (out.comfort_hours or 24) / 168.0)
+    else:
+        out.set_missing("comfort", "too_few_comfort_hours")
+    out.set_missing("installation", "no_boiler_power")  # replaced when boiler data is added
     return out
+
+
+def _use_quality(ref, limit_fit, daily_rows, today) -> float:
+    """Data quality of the use part: kind of reference, days, validation."""
+    from .analytics.score import USE_REFERENCE_QUALITY
+
+    q = USE_REFERENCE_QUALITY.get(ref or "", 0.5)
+    week = [r for r in daily_rows if r[0] >= today - timedelta(days=7) and r[2] >= 1.0]
+    q *= min(1.0, len(week) / 7.0)
+    err = getattr(limit_fit, "validation_error_pct", None)
+    if ref != "physics" and err is not None and err > 35:
+        q *= 0.6  # the house's own model does not predict new days well
+    return q
 
 
 #: Base temperature of degree days when the house's own heating limit is not known yet.

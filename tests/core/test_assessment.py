@@ -102,7 +102,9 @@ def test_score_with_missing_parts_and_special_cases():
     base = dict(rooms_total=3, rooms_without_comfort=1, season="heating")
     only_waste = ScoreInputs(waste_share=0.2, waste_hours_per_day=1.0, heat_hours_per_day=5.0)
     a = assess([Finding("x:1", "sensor_flatline")], control_mode="shadow", inputs=only_waste, **base)
-    assert a.score == 40  # waste alone: 100 - 300·0.2
+    # waste alone is 20 % coverage: no total score, the part itself is still shown
+    assert a.score is None and a.verdict == "insufficient" and a.coverage["coverage"] == 20
+    assert a.reasons[0]["code"] == "insufficient_coverage"
     learning = next(r for r in a.reasons if r["code"] == "learning")
     assert learning["parts"] == ["use", "comfort", "installation"]
     assert not any(r["code"] == "finding" for r in a.reasons)  # data findings are not reasons
@@ -112,3 +114,93 @@ def test_score_with_missing_parts_and_special_cases():
     assert assess([], control_mode="active", inputs=None, **base).verdict == "unknown"
     assert assess([], control_mode="active", **{**base, "season": "summer"}).verdict == "summer"
     assert assess([], control_mode="active", **{**base, "rooms_total": 0}).verdict == "unknown"
+
+
+
+# ------------------------------------------------------------------ scenarios
+
+
+def _scenario(**kw):
+    from heating_core.analytics.score import ScoreInputs
+
+    si = ScoreInputs(**kw)
+    for part in ("use", "waste", "comfort", "installation"):
+        si.set_quality(part, 1.0)
+    return assess([], control_mode="active", rooms_total=3, rooms_without_comfort=0, season="heating", inputs=si)
+
+
+FULL = dict(use_reference="physics", waste_hours_per_day=0.0, heat_hours_per_day=8.0, comfort_hours=150,
+            boiler_starts=20)
+
+
+def test_scenario_efficient_and_comfortable():
+    a = _scenario(**FULL, use_ratio=1.0, waste_share=0.0, comfort_deviation=0.1, comfort_cold_share=0.0,
+                  boiler_short_share=0.2)
+    assert a.score == 100 and a.verdict == "good" and a.coverage["coverage"] == 100
+    assert a.coverage["cls"] == "high" and a.coverage["reliability_cls"] == "high"
+
+
+def test_scenario_low_use_but_cold_is_not_heating_smartly():
+    # using little gas because rooms are cold half of the comfort hours
+    a = _scenario(**FULL, use_ratio=0.7, waste_share=0.0, comfort_deviation=1.5, comfort_cold_share=0.4,
+                  boiler_short_share=0.2)
+    assert a.verdict != "good"
+    assert any(r["code"] == "comfort" and r["points"] >= 15 for r in a.reasons)
+
+
+def test_scenario_high_use_good_comfort():
+    a = _scenario(**FULL, use_ratio=1.6, waste_share=0.0, comfort_deviation=0.1, comfort_cold_share=0.0,
+                  boiler_short_share=0.2)
+    assert a.verdict in ("fair", "poor") and a.reasons[0]["code"] == "use_physics"
+
+
+def test_scenario_high_use_and_bad_comfort_is_poor():
+    a = _scenario(**FULL, use_ratio=1.6, waste_share=0.3, comfort_deviation=1.5, comfort_cold_share=0.4,
+                  boiler_short_share=1.0)
+    assert a.verdict == "poor"
+
+
+def test_scenario_good_installation_but_little_else_gives_no_total():
+    from heating_core.analytics.score import ScoreInputs
+
+    si = ScoreInputs(boiler_starts=20, boiler_short_share=0.1)
+    si.set_quality("installation", 1.0)
+    a = assess([], control_mode="active", rooms_total=3, rooms_without_comfort=0, season="heating", inputs=si)
+    assert a.score is None and a.verdict == "insufficient" and a.coverage["coverage"] == 15
+
+
+def test_scenario_bad_installation_rest_good():
+    a = _scenario(**FULL, use_ratio=1.0, waste_share=0.0, comfort_deviation=0.1, comfort_cold_share=0.0,
+                  boiler_short_share=1.0)
+    assert a.score == 100 - 11 and a.verdict == "good"
+    assert a.reasons[0]["code"] == "installation"
+
+
+def test_scenario_incomplete_or_contradictory_data():
+    from heating_core.analytics.score import ScoreInputs, coverage
+
+    # use and comfort known, but use comes from a moving own-history reference with poor quality
+    si = ScoreInputs(use_ratio=0.9, use_reference="own_history", comfort_deviation=0.0, comfort_hours=30)
+    si.set_quality("use", 0.3)
+    si.set_quality("comfort", 30 / 168)
+    si.set_missing("waste", "no_heat_demand")
+    si.set_missing("installation", "no_boiler_power")
+    cov = coverage(si)
+    assert cov["coverage"] == 65 and cov["cls"] == "provisional"
+    assert cov["reliability"] < 40 and cov["reliability_cls"] == "low"
+    missing = {p["part"]: p["reason"] for p in cov["parts"] if not p["available"]}
+    assert missing == {"waste": "no_heat_demand", "installation": "no_boiler_power"}
+    a = assess([], control_mode="active", rooms_total=3, rooms_without_comfort=0, season="heating", inputs=si)
+    assert a.score == 100 and a.coverage["cls"] == "provisional"  # a high score, clearly marked as provisional
+
+
+def test_coverage_class_limits():
+    from heating_core.analytics.score import ScoreInputs, coverage
+
+    assert coverage(ScoreInputs(comfort_deviation=0))["cls"] == "insufficient"  # 25 %
+    assert coverage(ScoreInputs(use_ratio=1.0))["cls"] == "provisional"  # exactly 40 %
+    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0))["cls"] == "provisional"  # 65
+    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, boiler_starts=1, boiler_short_share=0))["cls"] \
+        == "mostly"  # 80
+    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, waste_share=0, boiler_starts=1,
+                                boiler_short_share=0))["cls"] == "high"

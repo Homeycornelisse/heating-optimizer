@@ -33,8 +33,17 @@ a stated reference, so anyone can check it:
   cycling) cost efficiency and wear; usually the boiler's maximum heating
   power is set too high for the house. Up to a quarter short is normal.
 
-A part without enough data is left out and the others are weighed up; with
-no part known there is no score.
+A part without enough data is left out and the others are weighed up. Two
+numbers next to the score say how much that matters:
+
+* **Coverage**: the share of the original weights that was measured. Use,
+  waste and comfort known, installation not: 40 + 20 + 25 = 85 %.
+* **Reliability**: coverage times the data quality of each measured part
+  (0-1: how many days, how well the reference predicts, direct or indirect
+  measurement). A part can be present and still be weak.
+
+Below 40 % coverage there is no total score at all. The class limits
+(40/70/90 %) are design choices of Heating Optimizer, not a standard.
 """
 
 from __future__ import annotations
@@ -49,6 +58,13 @@ from .heating_limit import learn_heating_limit
 GAS_KWH_PER_M3 = 9.769
 #: Comfort weighs more than waste: saving gas by being cold is not smart heating.
 WEIGHTS = {"use": 40, "waste": 20, "comfort": 25, "installation": 15}
+#: Coverage classes (design choice, not a norm): below the first no score.
+COVERAGE_MIN = 40
+COVERAGE_CLASSES = ((90, "high"), (70, "mostly"), (40, "provisional"))
+#: Data quality of the use part by kind of reference.
+USE_REFERENCE_QUALITY = {"physics": 0.8, "reference": 0.9, "own_history": 0.5}
+#: Comfort below this part score never gives the verdict "heating smartly".
+COMFORT_GATE = 50
 #: Uncertainty of each kind of reference for gas use (share of the reference).
 USE_TOLERANCE = {"physics": 0.15, "reference": 0.05, "own_history": 0.05}
 #: Fewer burner starts than this a day is never "short cycling".
@@ -78,6 +94,15 @@ class ScoreInputs:
     boiler_starts: int | None = None
     boiler_short_share: float | None = None
     boiler_median_minutes: float | None = None
+    #: data quality per part (0-1) and, for a part that is missing, why
+    quality: dict[str, float] | None = None
+    missing: dict[str, str] | None = None
+
+    def set_quality(self, part: str, value: float) -> None:
+        self.quality = {**(self.quality or {}), part: round(max(0.0, min(1.0, value)), 2)}
+
+    def set_missing(self, part: str, reason: str) -> None:
+        self.missing = {**(self.missing or {}), part: reason}
 
     def as_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in self.__slots__}
@@ -161,6 +186,39 @@ def part_scores(inputs: ScoreInputs) -> dict[str, int]:
             # up to a quarter of the runs short is normal; all short costs 75 points
             out["installation"] = _clamp(100 - 100 * max(0.0, inputs.boiler_short_share - 0.25))
     return out
+
+
+def coverage(inputs: ScoreInputs | None) -> dict[str, Any]:
+    """Coverage and reliability of the score, from the original weights.
+
+    ``coverage``: % of the weights measured. ``reliability``: % after
+    weighing each measured part by its data quality. ``cls``: high /
+    mostly / provisional / insufficient.
+    """
+    parts = part_scores(inputs) if inputs is not None else {}
+    quality = (inputs.quality or {}) if inputs is not None else {}
+    cov = sum(WEIGHTS[k] for k in parts)
+    rel = sum(WEIGHTS[k] * quality.get(k, 0.5) for k in parts)
+    cls = next((name for limit, name in COVERAGE_CLASSES if cov >= limit), "insufficient")
+    rel_cls = "high" if rel >= 70 else "medium" if rel >= 40 else "low"
+    missing = (inputs.missing or {}) if inputs is not None else {}
+    return {
+        "coverage": int(round(cov)),
+        "reliability": int(round(rel)),
+        "cls": cls,
+        "reliability_cls": rel_cls,
+        "parts": [
+            {
+                "part": k,
+                "weight": WEIGHTS[k],
+                "available": k in parts,
+                "score": parts.get(k),
+                "quality": quality.get(k) if k in parts else None,
+                "reason": None if k in parts else missing.get(k, "no_data"),
+            }
+            for k in WEIGHTS
+        ],
+    }
 
 
 def _clamp(v: float) -> int:

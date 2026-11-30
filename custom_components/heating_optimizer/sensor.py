@@ -25,7 +25,7 @@ from .const import SUBENTRY_ROOM
 from .coordinator import HeatingOptimizerConfigEntry, HeatingOptimizerCoordinator
 from .entity import HomeEntity, RoomEntity
 from .heating_core.engine import HomeResult
-from .heating_core.models.results import Value
+from .heating_core.models.results import Confidence, Provenance, Value
 from .heating_core.thermal.profile import RoomThermalProfile
 from .recommendation_texts import localize
 
@@ -119,6 +119,13 @@ HOME_SENSORS: tuple[HomeSensorDescription, ...] = (
         value_fn=lambda r: r.heating_limit,
     ),
     HomeSensorDescription(
+        key="score_coverage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda r: _coverage_value(r),
+    ),
+    HomeSensorDescription(
         key="season_cost",
         device_class=SensorDeviceClass.MONETARY,
         suggested_display_precision=0,
@@ -163,6 +170,19 @@ HOME_SENSORS: tuple[HomeSensorDescription, ...] = (
         value_fn=lambda r: None,  # handled in entity
     ),
 )
+
+def _coverage_value(result) -> Value:
+    """How much of the heating score is measured (see analytics/score.py)."""
+    from .heating_core.analytics.score import coverage
+
+    cov = coverage(getattr(result, "score_inputs", None))
+    conf = {"high": Confidence.HIGH, "medium": Confidence.MEDIUM}.get(cov["reliability_cls"], Confidence.LOW)
+    missing = ", ".join(p["part"] for p in cov["parts"] if not p["available"]) or "none"
+    return Value(
+        cov["coverage"], "%", Provenance.CALCULATED, conf,
+        note=f"Reliability {cov['reliability']} % ({cov['reliability_cls']}); class {cov['cls']}; missing: {missing}",
+    )
+
 
 ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
     RoomSensorDescription(

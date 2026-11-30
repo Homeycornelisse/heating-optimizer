@@ -103,6 +103,20 @@ const I18N = {
     part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", part_installation: "installatie",
     why_installation: "Installatie: de brander ging {starts} keer aan in 24 uur, {pct}% daarvan korter dan 10 minuten (meestal {median} min). Veel korte branderbeurten (pendelen) kosten rendement; vaak staat het cv-vermogen van de ketel te hoog voor het huis.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
+    verdict_insufficient: "Te weinig gemeten voor een oordeel", verdictSub_insufficient: "Minder dan 40% van de stookscore is gemeten. Hieronder staat wat er al bekend is en wat nog ontbreekt.",
+    why_insufficient_coverage: "Pas {pct}% van de score is gemeten: te weinig voor een eerlijk totaalcijfer.",
+    why_comfort_gate: "Comfort te laag: zuinig zijn door het koud te hebben telt niet als slim stoken.",
+    covLine: "Meetdekking {c}% · betrouwbaarheid {r}",
+    cov_high: "hoge meetdekking", cov_mostly: "grotendeels onderbouwd", cov_provisional: "voorlopige beoordeling", cov_insufficient: "onvoldoende gegevens",
+    rel_high: "hoog", rel_medium: "middel", rel_low: "laag",
+    covTitle: "Wat is gemeten", covHelp: "Meetdekking: welk deel van de score echt gemeten is (de gewichten van de beschikbare onderdelen opgeteld). Betrouwbaarheid: hoe goed die metingen zijn (aantal dagen, direct of indirect gemeten, hoe goed de vergelijking klopt). De grenzen 40/70/90% zijn ontwerpkeuzes van Heating Optimizer, geen norm. De score is geen officieel energielabel.",
+    covMeasured: "gemeten", covMissing: "ontbreekt", covQuality: "kwaliteit {q}%",
+    miss_no_gas_or_outdoor: "geen gasmeter-statistiek of buitentemperatuur", miss_too_few_heating_days: "deze week minder dan 4 dagen met stookweer", miss_no_reference: "nog geen vergelijkingsmodel van je huis",
+    miss_no_heat_demand: "geen warmtevraag van de thermostaten", miss_no_heating_hours: "er werd (bijna) geen warmte gevraagd", miss_no_rooms: "geen ruimtes",
+    miss_too_few_comfort_hours: "nog te weinig uren met een comforttemperatuur", miss_no_boiler_power: "geen stroommeting van de ketel ingesteld", miss_not_gas_boiler: "alleen voor een cv-ketel", miss_no_data: "nog geen gegevens",
+    need_no_gas_or_outdoor: "Kies een gasmeter en buitentemperatuur bij de opties.", need_too_few_heating_days: "Wacht op koudere dagen.", need_no_reference: "Geef het warmteverlies op (energielabel of berekening), of wacht een paar weken.",
+    need_no_heat_demand: "Koppel per ruimte de warmtevraag (bij Tado: sensor ..._verwarmen).", need_no_heating_hours: "Wacht op dagen waarop gestookt wordt.", need_no_rooms: "Voeg ruimtes toe.",
+    need_too_few_comfort_hours: "Wacht een paar dagen met comforttijden.", need_no_boiler_power: "Stel bij Instellingen → Ketel een stroommeting in.", need_not_gas_boiler: "", need_no_data: "",
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Verbruik, verspilling en comfort zitten goed.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
@@ -339,6 +353,20 @@ const I18N = {
     part_use: "use", part_waste: "waste", part_comfort: "comfort", part_installation: "installation",
     why_installation: "Installation: the burner started {starts} times in 24 hours, {pct}% of them shorter than 10 minutes (typically {median} min). Many short burner runs (short cycling) cost efficiency; often the boiler's heating power is set too high for the house.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
+    verdict_insufficient: "Too little measured for a verdict", verdictSub_insufficient: "Less than 40% of the heating score is measured. Below is what is known and what is still missing.",
+    why_insufficient_coverage: "Only {pct}% of the score is measured: too little for a fair total.",
+    why_comfort_gate: "Comfort too low: saving by being cold does not count as heating smartly.",
+    covLine: "Coverage {c}% · reliability {r}",
+    cov_high: "high coverage", cov_mostly: "mostly supported", cov_provisional: "provisional verdict", cov_insufficient: "insufficient data",
+    rel_high: "high", rel_medium: "medium", rel_low: "low",
+    covTitle: "What is measured", covHelp: "Coverage: which share of the score is actually measured (the weights of the available parts added up). Reliability: how good those measurements are (number of days, direct or indirect, how well the comparison fits). The limits 40/70/90% are design choices of Heating Optimizer, not a standard. The score is not an official energy label.",
+    covMeasured: "measured", covMissing: "missing", covQuality: "quality {q}%",
+    miss_no_gas_or_outdoor: "no gas meter statistics or outdoor temperature", miss_too_few_heating_days: "fewer than 4 heating days this week", miss_no_reference: "no comparison model of your home yet",
+    miss_no_heat_demand: "no heat demand from the thermostats", miss_no_heating_hours: "(almost) no heat was requested", miss_no_rooms: "no rooms",
+    miss_too_few_comfort_hours: "too few hours with a comfort temperature yet", miss_no_boiler_power: "no boiler power measurement set up", miss_not_gas_boiler: "only for a gas boiler", miss_no_data: "no data yet",
+    need_no_gas_or_outdoor: "Choose a gas meter and outdoor temperature in the options.", need_too_few_heating_days: "Wait for colder days.", need_no_reference: "Enter the heat loss (energy label or calculation), or wait a few weeks.",
+    need_no_heat_demand: "Link each room's heat demand (Tado: sensor ..._heating).", need_no_heating_hours: "Wait for days with heating.", need_no_rooms: "Add rooms.",
+    need_too_few_comfort_hours: "Wait a few days with comfort times.", need_no_boiler_power: "Set a power measurement under Settings → Boiler.", need_not_gas_boiler: "", need_no_data: "",
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Use, waste and comfort are good.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
@@ -1976,6 +2004,10 @@ class HeatingOptimizerPanel extends HTMLElement {
     const verdict = a.verdict || "unknown";
     const score = a.score;
     const reasons = a.reasons || [];
+    const cov = a.coverage || {};
+    const covParts = cov.parts && verdict !== "summer" ? `<h4>${esc(this._t("covTitle"))}</h4><ul class="covlist">${cov.parts.map((p) => p.available
+      ? `<li class="pos"><ha-icon icon="mdi:check-circle-outline"></ha-icon><span><b>${esc(this._t("part_" + p.part))}</b> (${p.weight}%) · ${esc(this._t("covMeasured"))}${p.quality != null ? " · " + esc(this._t("covQuality").replace("{q}", Math.round(p.quality * 100))) : ""}</span></li>`
+      : `<li><ha-icon icon="mdi:help-circle-outline"></ha-icon><span><b>${esc(this._t("part_" + p.part))}</b> (${p.weight}%) · ${esc(this._t("covMissing"))}: ${esc(this._t("miss_" + p.reason))}. ${esc(this._t("need_" + p.reason))}</span></li>`).join("")}</ul><p class="muted">${esc(this._t("covHelp"))}</p>` : "";
     const neg = reasons.filter((r) => r.sign < 0);
     const pos = reasons.filter((r) => r.sign > 0);
     const sub = neg.length ? this._reasonLine(neg[0], entry) : pos.length ? this._reasonLine(pos[0], entry) : this._t("verdictSub_" + verdict);
@@ -2009,11 +2041,12 @@ class HeatingOptimizerPanel extends HTMLElement {
           ${ring}
           <div class="htext">
             <div class="hverdict">${esc(this._t("verdict_" + verdict))}</div>
+            ${cov.coverage != null && verdict !== "summer" ? `<div class="hcov">${esc(this._t("covLine").replace("{c}", cov.coverage).replace("{r}", this._t("rel_" + cov.reliability_cls)))} · ${esc(this._t("cov_" + cov.cls))}</div>` : ""}
             <div class="hsub">${esc(sub)}</div>
             <div class="hchips">${chips}</div>
           </div>
         </div>
-        ${list ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul><p class="muted">${esc(this._t("scoreHelp"))}</p></details>` : ""}
+        ${list || covParts ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul>${covParts}<p class="muted">${esc(this._t("scoreHelp"))}</p></details>` : ""}
       </div>`;
   }
 
@@ -2935,6 +2968,9 @@ const STYLE = `
   .rcwhy { font-size: 12px; color: var(--secondary-text-color); }
   .rcfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; }
   .rcfoot .chip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); font-size: 12px; }
+  .hcov { font-size: 13px; opacity: .85; margin: 2px 0 6px; }
+  .covlist { list-style: none; padding: 0; }
+  .covlist li { display: flex; gap: 6px; margin: 4px 0; }
   select.ent { width: 100%; min-height: 40px; font-size: 16px; }
   .echip .xbtn { min-width: 32px; min-height: 32px; }
   .rcfoot .chip.comfort, .rcfoot .chip.presence { background: rgba(76,175,80,.18); }

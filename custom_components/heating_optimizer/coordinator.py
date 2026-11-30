@@ -240,3 +240,7 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
         si.boiler_starts = report.starts
         si.boiler_short_share = round(report.short_runs / report.starts, 3) if report.starts else 0.0
         si.boiler_median_minutes = report.median_run_minutes
+        # From a plug's power the burner is inferred, not measured.
+        si.set_quality("installation", 0.6)
+        if si.missing:
+            si.missing.pop("installation", None)
