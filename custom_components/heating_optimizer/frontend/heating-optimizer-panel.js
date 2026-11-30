@@ -112,6 +112,13 @@ const I18N = {
     change_unexplained: "De oorzaak is niet uit de metingen te halen (gedrag, temperaturen, installatie of een andere warmtebron). Dit telt niet vanzelf als besparing of verspilling.",
     limitRelearn: "Er zijn genoeg dagen na de verandering om opnieuw te leren.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
+    savTitle: "Sinds de referentie ({d} dagen)", savActual: "Werkelijk verbruikt", savExpected: "Verwacht volgens de referentie", savSaved: "Geschatte besparing", savPredicted: "Voorspelde extra besparing (adviezen)",
+    savFew: "Nog minder dan 7 dagen sinds de referentie: nog geen vergelijking.",
+    savNote_structural_change: "Je verbruik veranderde blijvend in deze periode: het verschil wordt niet als besparing geteld.",
+    savNote_comfort_lower: "Ruimtes waren vaker te koud: een lager verbruik wordt niet als besparing geteld.",
+    savNote_within_margin: "Het verschil valt binnen de onzekerheid: nog niet te zeggen of er bespaard is.",
+    savHelp: "Verwacht = wat je huis bij dit weer zou gebruiken volgens het referentiemodel. De besparing is een schatting, geen bewezen oorzaak: ook ander gedrag of ander weer dan het model kent, telt mee. De marge (ongeveer 95%) is eerder te krap dan te ruim.",
+    prov_measured: "gemeten", prov_calculated: "berekend", prov_estimated: "geschat", yearShort: "jaar",
     refTitle: "Referentiemodel", refActive: "In gebruik", refOld: "Eerder",
     refHelp: "Het gasverbruik van je huis in een vaste periode, waarmee de stookscore en de besparing vergelijken. Het verandert niet vanzelf mee met de besparing die de regeling oplevert. Oudere modellen blijven bewaard.",
     refParams: "Stookgrens {l} °C · basisverbruik {b} m³ per dag · {s} m³ per graaddag",
@@ -380,6 +387,13 @@ const I18N = {
     change_unexplained: "The cause cannot be read from the measurements (behaviour, temperatures, installation or another heat source). It is not counted as saving or waste by itself.",
     limitRelearn: "There are enough days after the change to learn again.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
+    savTitle: "Since the reference ({d} days)", savActual: "Actually used", savExpected: "Expected from the reference", savSaved: "Estimated saving", savPredicted: "Predicted extra saving (advice)",
+    savFew: "Less than 7 days since the reference: no comparison yet.",
+    savNote_structural_change: "Your use changed for good in this period: the difference is not counted as a saving.",
+    savNote_comfort_lower: "Rooms were too cold more often: a lower use is not counted as a saving.",
+    savNote_within_margin: "The difference is within the uncertainty: too early to say whether anything was saved.",
+    savHelp: "Expected = what your home would use in this weather according to the reference model. The saving is an estimate, not a proven cause: other behaviour or weather the model does not know also count. The margin (about 95%) is more likely too narrow than too wide.",
+    prov_measured: "measured", prov_calculated: "calculated", prov_estimated: "estimated", yearShort: "year",
     refTitle: "Reference model", refActive: "In use", refOld: "Earlier",
     refHelp: "Your home's gas use in a fixed period, which the heating score and the savings compare with. It does not move along with the savings the control makes. Older models are kept.",
     refParams: "Heating limit {l} °C · base use {b} m³ per day · {s} m³ per degree day",
@@ -2561,6 +2575,21 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="sactions"><button class="zbtn" data-modal="home">${esc(this._t("openControlSettings"))}</button></div></div>`;
   }
 
+  _savingsBlock(entry) {
+    const b = entry.result?.savings_breakdown;
+    if (!b || b.actual_m3 == null) return b?.note === "too_few_days" ? `<p class="muted">${esc(this._t("savFew"))}</p>` : "";
+    const m3 = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} m³`);
+    const rows = [
+      [this._t("savActual"), m3(b.actual_m3), this._t("prov_measured")],
+      [this._t("savExpected"), m3(b.expected_m3), this._t("prov_calculated")],
+      [this._t("savSaved"), b.valid ? `${m3(b.saved_m3)}${b.saved_low != null ? ` (${this._fmtNumber(b.saved_low, 0)} tot ${this._fmtNumber(b.saved_high, 0)})` : ""}` : "–", this._t("prov_estimated")],
+    ];
+    const pred = b.predicted?.value;
+    if (pred != null) rows.push([this._t("savPredicted"), this._money(pred, entry.currency, 0) + " / " + this._t("yearShort"), this._t("prov_estimated")]);
+    const note = b.note ? `<p class="${b.valid ? "muted" : "warnline"}">${esc(this._t("savNote_" + b.note))}</p>` : "";
+    return `<h4>${esc(this._t("savTitle").replace("{d}", b.days))}</h4>${rows.map(([k, v, p]) => `<div class="metric static"><span class="mlabel">${esc(k)} <span class="muted">(${esc(p)})</span></span><span class="mvalue">${esc(v)}</span></div>`).join("")}${note}<p class="muted">${esc(this._t("savHelp"))}</p>`;
+  }
+
   _referenceBlock(entry) {
     const refs = entry.result?.references || [];
     const from = entry.result?.reference_from;
@@ -2577,6 +2606,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <p class="muted">${esc(this._t("refHelp"))}</p>
         ${refs.length ? refs.slice().reverse().map(row).join("") : `<p class="muted">${esc(this._t("refNone"))}</p>`}
         ${from ? `<p class="okline">${esc(this._t("refLearning").replace("{d}", date(from)))}</p>` : ""}
+        ${this._savingsBlock(entry)}
         <button class="zbtn" data-ref-reset="1">${esc(this._t("refReset"))}</button>
       </div>`;
   }

@@ -272,3 +272,15 @@ def test_reference_candidate_records_period_behaviour_and_quality():
     data.reference_from = date(2026, 10, 15)
     ref2 = _reference_candidate(data, raw)
     assert ref2["period_from"] == "2026-10-15" and ref2["heating_behaviour"]["control_active_during_period"]
+
+
+def test_saving_sensors_follow_the_reference_breakdown():
+    from heating_core.engine import _savings_values
+
+    b = {"valid": True, "reference_id": "r1", "days": 30, "since": "2026-12-01", "saved_m3": 18.0, "saved_low": 10.0,
+         "saved_high": 26.0, "saved_pct": 20.0, "note": None}
+    pct, gas, cost = _savings_values(b, 1.25)
+    assert gas.value == 18.0 and gas.low == 10.0 and gas.provenance.value == "estimated"
+    assert cost.value == 22.5 and "not a proven cause" in gas.note
+    pct, gas, cost = _savings_values({**b, "valid": False, "note": "comfort_lower"}, 1.25)
+    assert gas.value is None and "too cold" in gas.note

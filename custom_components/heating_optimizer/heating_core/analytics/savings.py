@@ -93,3 +93,67 @@ def measured_savings(
         samples=len(after), note=note,
     )
     return SavingsResult(gas, pct, n, len(after), r2)
+
+
+# ------------------------------------------------------------------ against a frozen reference model
+
+#: The share of comfort hours too cold above which a saving may have cost comfort.
+COMFORT_COLD_SHARE_LIMIT = 0.05
+
+
+def savings_breakdown(
+    days: Sequence[tuple[date, float, float]],
+    reference: dict,
+    *,
+    since: date,
+    comfort_cold_share: float | None = None,
+    change_on: date | None = None,
+) -> dict:
+    """Measured use, expected use, and the estimated saving, with a margin.
+
+    ``days``: (day, gas m³, mean outdoor °C) of complete days. ``reference``:
+    the frozen model (limit, base, slope, rmse). For every day from
+    ``since`` the model gives the expected use at that day's weather; the
+    saving is expected − measured. The margin (about 95 %) is
+    ±1.96 × rmse × √days: it assumes independent day errors, which day-to-day
+    weather patterns break, so the real uncertainty is larger. A structural
+    change after the reference period (``change_on``) and too cold comfort
+    hours are reported; the number is then not presented as a saving.
+    """
+    limit, base, slope = reference.get("limit"), reference.get("base"), reference.get("slope")
+    out: dict = {
+        "reference_id": reference.get("id"), "since": since.isoformat(), "days": 0,
+        "actual_m3": None, "expected_m3": None, "saved_m3": None, "saved_low": None, "saved_high": None,
+        "saved_pct": None, "comfort_ok": None, "structural_change": None, "valid": False, "note": None,
+    }
+    if limit is None or base is None or not slope:
+        out["note"] = "no_reference"
+        return out
+    use = [(d, g, t) for d, g, t in days if d >= since]
+    if len(use) < 7:
+        out["note"] = "too_few_days"
+        out["days"] = len(use)
+        return out
+    actual = sum(g for _, g, _ in use)
+    expected = sum(base + slope * max(0.0, limit - t) for _, _, t in use)
+    saved = expected - actual
+    rmse = reference.get("rmse_m3_per_day")
+    margin = 1.96 * rmse * math.sqrt(len(use)) if rmse else None
+    out.update(
+        days=len(use), actual_m3=round(actual, 1), expected_m3=round(expected, 1), saved_m3=round(saved, 1),
+        saved_low=round(saved - margin, 1) if margin is not None else None,
+        saved_high=round(saved + margin, 1) if margin is not None else None,
+        saved_pct=round(100 * saved / expected, 1) if expected > 0 else None,
+    )
+    if comfort_cold_share is not None:
+        out["comfort_ok"] = comfort_cold_share <= COMFORT_COLD_SHARE_LIMIT
+    if change_on is not None and change_on >= since:
+        out["structural_change"] = change_on.isoformat()
+    out["valid"] = out["structural_change"] is None and out["comfort_ok"] is not False
+    if out["structural_change"]:
+        out["note"] = "structural_change"
+    elif out["comfort_ok"] is False:
+        out["note"] = "comfort_lower"
+    elif margin is not None and out["saved_low"] <= 0 <= out["saved_high"]:
+        out["note"] = "within_margin"
+    return out

@@ -92,6 +92,9 @@ class HomeResult:
     reference_candidate: dict[str, Any] | None = None
     #: How the heating limit was learned: band, left-out days, validation.
     heating_limit_details: dict[str, Any] = field(default_factory=dict)
+    #: Measured vs expected use since the reference, estimated saving with a
+    #: margin, and the predicted (future) saving. See analytics/savings.py.
+    savings_breakdown: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -125,6 +128,7 @@ class HomeResult:
             "heat_cost_now": self.heat_cost_now,
             "score_inputs": self.score_inputs.as_dict() if self.score_inputs is not None else None,
             "heating_limit_details": self.heating_limit_details,
+            "savings_breakdown": self.savings_breakdown,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
             "recommendations": [r.as_dict() for r in self.recommendations],
@@ -404,6 +408,10 @@ def analyze_home(data: HomeData) -> HomeResult:
         efficiency=cfg.heat_source.effective_efficiency,
     )
 
+    breakdown = _savings_breakdown(data, raw_days, limit_fit, score_inputs, savings)
+    if breakdown is not None and breakdown.get("saved_m3") is not None:
+        sav_pct, sav_gas, sav_cost = _savings_values(breakdown, gas_price_now)
+
     return HomeResult(
         outdoor_mean_72h=out_mean,
         outdoor_now=out_now,
@@ -411,6 +419,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         gas_per_dd_baseline=dd_baseline,
         heating_limit=limit_fit.limit,
         reference_candidate=_reference_candidate(data, raw_days),
+        savings_breakdown=breakdown,
         heating_limit_details=limit_fit.as_dict(),
         score_inputs=score_inputs,
         annual_heating_gas=annual,
@@ -436,6 +445,57 @@ def analyze_home(data: HomeData) -> HomeResult:
         issues=issues,
         any_heat_demand=any_demand,
     )
+
+
+def _savings_values(b: dict[str, Any], gas_price: float | None) -> tuple[Value, Value, Value]:
+    """The saving sensors from the reference comparison: an estimate with a
+    margin, or unknown (with the reason) when it must not be read as a saving."""
+    if not b["valid"]:
+        note = {
+            "structural_change": f"Use changed for good on {b.get('structural_change')}: not counted as a saving",
+            "comfort_lower": "Rooms were too cold more often: a lower use is not counted as a saving",
+        }.get(b["note"], "Not valid")
+        return Value.unknown("%", note), Value.unknown("m³", note), Value.unknown("EUR", note)
+    note = f"Reference {b['reference_id']} vs. {b['days']} days since {b['since']}; estimate, not a proven cause"
+    if b["note"] == "within_margin":
+        note += "; the difference is within the margin"
+    conf = Confidence.MEDIUM if b["days"] >= 28 else Confidence.LOW
+    gas = Value(b["saved_m3"], "m³", Provenance.ESTIMATED, conf, low=b["saved_low"], high=b["saved_high"],
+                samples=b["days"], note=note)
+    pct = Value(b["saved_pct"], "%", Provenance.ESTIMATED, conf, samples=b["days"], note=note)
+    cost = (
+        Value(round(b["saved_m3"] * gas_price, 2), "EUR", Provenance.ESTIMATED, conf,
+              low=round(b["saved_low"] * gas_price, 2) if b["saved_low"] is not None else None,
+              high=round(b["saved_high"] * gas_price, 2) if b["saved_high"] is not None else None,
+              samples=b["days"], note=note)
+        if gas_price is not None else Value.unknown("EUR", "Missing price")
+    )
+    return pct, gas, cost
+
+
+def _savings_breakdown(data: HomeData, raw_days, limit_fit, score_inputs, predicted) -> dict[str, Any] | None:
+    """The four kinds of numbers, kept apart: measured use, expected use (the
+    reference model), estimated realised saving (with a margin), and the
+    predicted future saving (the advice)."""
+    from .analytics.savings import savings_breakdown
+
+    ref = data.reference
+    if not ref:
+        return None
+    until = ref.get("period_until") or ref.get("until")
+    since = date.fromisoformat(until) + timedelta(days=1) if until else None
+    if data.control_activated is not None and (since is None or data.control_activated > since):
+        since = data.control_activated
+    if since is None:
+        return None
+    change = getattr(limit_fit, "change", None)
+    out = savings_breakdown(
+        [(d, g, sum(o) / len(o)) for d, g, o in raw_days], ref, since=since,
+        comfort_cold_share=getattr(score_inputs, "comfort_cold_share", None),
+        change_on=change.on if change is not None else None,
+    )
+    out["predicted"] = predicted.as_dict() if predicted is not None else None
+    return out
 
 
 def _day_context(data: HomeData):
