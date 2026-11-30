@@ -205,42 +205,94 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
         return result
 
     async def _add_boiler(self, result: HomeResult) -> None:
-        """Burner starts of the last 24 h, for the installation part of the score."""
+        """Short cycling of the last 24 h, for the installation part of the score."""
         from datetime import timedelta as _td
 
         from homeassistant.components.recorder import get_instance, history
         from homeassistant.util import dt as dt_util
 
-        from .heating_core.analytics.boiler import analyze_boiler, running_periods
+        from .heating_core.analytics.boiler import (
+            analyze_boiler,
+            assess_cycling,
+            running_periods,
+            water_periods_from_meter,
+        )
+        from .heating_core.models.config import HeatSourceType
 
         cfg = self.store.boiler if self.store is not None else {}
-        power = cfg.get("power_entity")
         si = getattr(result, "score_inputs", None)
-        if not power or si is None:
+        if si is None:
             return
-        threshold = float(cfg.get("burner_threshold") or cfg.get("run_threshold") or 20.0)
+        if self.home.heat_source.type not in (HeatSourceType.GAS_BOILER, HeatSourceType.HYBRID):
+            si.set_missing("installation", "not_gas_boiler")
+            return
+        power, burner_entity = cfg.get("power_entity"), cfg.get("burner_entity")
+        if not power and not burner_entity:
+            return
         end = dt_util.utcnow()
         start = end - _td(hours=24)
+        demand_ids = sorted({rc.heat_demand for rc in self.home.rooms if rc.heat_demand})
+        water_id = cfg.get("water_entity")
+        ids = [e for e in (power, burner_entity, water_id, *demand_ids) if e]
         states = await get_instance(self.hass).async_add_executor_job(
             lambda: history.get_significant_states(
-                self.hass, start, end, entity_ids=[power], significant_changes_only=False,
+                self.hass, start, end, entity_ids=ids, significant_changes_only=False,
                 minimal_response=False, no_attributes=True, include_start_time_state=True,
             )
         )
-        points = []
-        for s in states.get(power, []):
-            try:
-                v = float(s.state)
-            except ValueError:
-                v = None
-            points.append((max(s.last_changed, start), v))
-        if not points:
+
+        def series(eid: str) -> list:
+            pts = []
+            for s in states.get(eid, []):
+                if s.state in ("on", "off"):
+                    v: Any = s.state == "on"
+                else:
+                    try:
+                        v = float(s.state)
+                    except ValueError:
+                        v = None
+                pts.append((max(s.last_changed, start), v))
+            return pts
+
+        data_start = None
+        if burner_entity and states.get(burner_entity):
+            pts = series(burner_entity)
+            burner = running_periods(pts, 0.0, end)
+            method, quality = "direct", 0.9
+        else:
+            pts = series(power) if power else []
+            if not pts:
+                return
+            burner = running_periods(pts, float(cfg.get("burner_threshold") or cfg.get("run_threshold") or 20.0), end)
+            method, quality = "indirect", 0.6
+        data_start = pts[0][0] if pts else end
+        pump = None
+        if power and cfg.get("burner_threshold"):
+            pump = running_periods(series(power), float(cfg.get("run_threshold") or 20.0), end)
+        demand = None
+        if demand_ids:
+            demand = []
+            for eid in demand_ids:
+                demand += running_periods(series(eid), 0.0, end)
+        water = None
+        if water_id and states.get(water_id):
+            wst = self.hass.states.get(water_id)
+            unit = str((wst.attributes.get("unit_of_measurement") if wst else None) or "m³").lower()
+            water = water_periods_from_meter(series(water_id), 1.0 if unit in ("l", "liter", "litre") else 1000.0)
+        report = assess_cycling(burner, start=data_start, end=end, method=method, demand=demand, water=water,
+                                pump=pump)
+        old = analyze_boiler(burner)
+        si.boiler_starts = old.starts
+        si.boiler_short_share = round(old.short_runs / old.starts, 3) if old.starts else 0.0
+        si.boiler_median_minutes = old.median_run_minutes
+        si.cycling_status = report.status
+        si.cycling_share = report.share
+        si.cycling_hours = report.cycling_hours
+        si.cycling_demand_hours = report.demand_hours
+        si.cycling_method = method
+        if report.share is None:
+            si.set_missing("installation", "too_little_boiler_data")
             return
-        report = analyze_boiler(running_periods(points, threshold, end))
-        si.boiler_starts = report.starts
-        si.boiler_short_share = round(report.short_runs / report.starts, 3) if report.starts else 0.0
-        si.boiler_median_minutes = report.median_run_minutes
-        # From a plug's power the burner is inferred, not measured.
-        si.set_quality("installation", 0.6)
+        si.set_quality("installation", quality)
         if si.missing:
             si.missing.pop("installation", None)

@@ -238,8 +238,9 @@ def assess(
     if "installation" in parts:
         reasons.append({
             "code": "installation", "sign": -1 if lost["installation"] else 1, "points": lost["installation"],
-            "starts": inputs.boiler_starts, "pct": round(inputs.boiler_short_share * 100),
-            "median": inputs.boiler_median_minutes,
+            "starts": inputs.boiler_starts, "median": inputs.boiler_median_minutes,
+            "hours": inputs.cycling_hours, "demand_hours": inputs.cycling_demand_hours,
+            "status": inputs.cycling_status, "method": inputs.cycling_method,
         })
     missing = [k for k in ("use", "waste", "comfort", "installation") if k not in parts]
     if missing:

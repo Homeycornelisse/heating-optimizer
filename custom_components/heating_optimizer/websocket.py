@@ -576,6 +576,8 @@ BOILER_SCHEMA = vol.Schema(
         vol.Optional("return_entity"): _ENTITY,
         vol.Optional("water_entity"): _ENTITY,
         vol.Optional("dhw_entity"): _ENTITY,
+        # a direct burner on/off signal (e.g. OpenTherm flame), better than power
+        vol.Optional("burner_entity"): _ENTITY,
         # hot water off between these times: an entity holding a time, or "HH:MM"
         vol.Optional("dhw_off_start"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),
         vol.Optional("dhw_off_end"): vol.Any(None, "", _ENTITY, vol.Match(r"^\d{1,2}:\d{2}$")),

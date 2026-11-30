@@ -283,3 +283,128 @@ def hot_water_profile(rows: list[tuple[datetime, float | None, float | None]]) -
         key: round(len(ds) / len(dates[key[0]]), 2) for key, ds in used.items() if dates[key[0]]
     }
     return HotWaterProfile(len(set().union(*dates.values())), share)
+
+
+# ------------------------------------------------------------------ short cycling, in context
+
+#: A burner run shorter than this is "short".
+CYCLE_SHORT = timedelta(minutes=10)
+#: An hour counts as short cycling with this many short runs that start in it
+#: while heat is asked, and a typical pause between them shorter than CYCLE_REST.
+CYCLE_MIN_RUNS_PER_HOUR = 3
+CYCLE_REST = timedelta(minutes=15)
+#: Short cycling in this many hours of a day is "repeated".
+CYCLE_REPEATED_HOURS = 3
+#: Less than this much measured time: not enough to judge.
+CYCLE_MIN_DATA = timedelta(hours=12)
+
+
+@dataclass(slots=True)
+class CycleReport:
+    """Burner behaviour of a period, judged in context.
+
+    ``status``: ok / suspected / repeated / insufficient / not_applicable.
+    ``method``: direct (a burner on/off signal) or indirect (inferred from
+    the power of a smart plug: then a fan modulating below the threshold can
+    look like a stop, so the result is less certain).
+    """
+
+    status: str
+    method: str
+    runs: int = 0
+    counts: dict[str, int] = field(default_factory=dict)  # per kind of run
+    cycling_hours: int = 0
+    demand_hours: int = 0
+    pump_only_minutes: float | None = None
+    median_rest_minutes: float | None = None
+
+    @property
+    def share(self) -> float | None:
+        if self.status in ("insufficient", "not_applicable") or not self.demand_hours:
+            return None
+        return round(self.cycling_hours / self.demand_hours, 3)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status, "method": self.method, "runs": self.runs, "counts": self.counts,
+            "cycling_hours": self.cycling_hours, "demand_hours": self.demand_hours, "share": self.share,
+            "pump_only_minutes": self.pump_only_minutes, "median_rest_minutes": self.median_rest_minutes,
+        }
+
+
+def _hour(t: datetime) -> datetime:
+    return t.replace(minute=0, second=0, microsecond=0)
+
+
+def assess_cycling(
+    burner: list[tuple[datetime, datetime]],
+    *,
+    start: datetime,
+    end: datetime,
+    method: str,
+    demand: list[tuple[datetime, datetime]] | None = None,
+    water: list[tuple[datetime, datetime]] | None = None,
+    pump: list[tuple[datetime, datetime]] | None = None,
+    applicable: bool = True,
+) -> CycleReport:
+    """Tell short cycling from normal short runs, hot water and pump time.
+
+    Per clock hour: short cycling when at least three short heating runs
+    start in it and the typical pause between runs is under 15 minutes. A
+    short run while water flows and no room asks heat is hot water; a short
+    run at the end of a heat request, alone in its hour, is a normal short
+    cycle. Pump time without the burner is reported apart. Without heat
+    demand data every hour with burner activity counts as a demand hour.
+    """
+    if not applicable:
+        return CycleReport("not_applicable", method)
+    if end - start < CYCLE_MIN_DATA:
+        return CycleReport("insufficient", method)
+    counts = {"normal": 0, "short_normal": 0, "short_cycling": 0, "hot_water": 0}
+    heating_short: list[tuple[datetime, datetime]] = []
+    for s, e in burner:
+        in_water = bool(water) and _overlap((s, e), water) > timedelta()
+        in_demand = demand is None or _overlap((s, e), demand) > timedelta()
+        if in_water and not in_demand:
+            counts["hot_water"] += 1
+        elif e - s >= CYCLE_SHORT:
+            counts["normal"] += 1
+        else:
+            heating_short.append((s, e))
+    rests = [
+        (b[0] - a[1]).total_seconds() / 60 for a, b in zip(burner, burner[1:], strict=False) if b[0] > a[1]
+    ]
+    by_hour: dict[datetime, list[tuple[datetime, datetime]]] = {}
+    for run in heating_short:
+        by_hour.setdefault(_hour(run[0]), []).append(run)
+    cycling_hours = 0
+    for runs in by_hour.values():
+        gaps = [(b[0] - a[1]) for a, b in zip(runs, runs[1:], strict=False)]
+        typical = sorted(gaps)[len(gaps) // 2] if gaps else None
+        if len(runs) >= CYCLE_MIN_RUNS_PER_HOUR and typical is not None and typical < CYCLE_REST:
+            cycling_hours += 1
+            counts["short_cycling"] += len(runs)
+        else:
+            counts["short_normal"] += len(runs)
+    if demand is not None:
+        hours = set()
+        for s, e in demand:
+            h = _hour(max(s, start))
+            while h < min(e, end):
+                hours.add(h)
+                h += timedelta(hours=1)
+        demand_hours = len(hours)
+    else:
+        demand_hours = len({_hour(s) for s, _ in burner})
+    pump_only = None
+    if pump is not None:
+        pump_only = round(sum(((e - s) - _overlap((s, e), burner)).total_seconds() for s, e in pump) / 60)
+    status = "ok"
+    if cycling_hours >= CYCLE_REPEATED_HOURS:
+        status = "repeated"
+    elif cycling_hours:
+        status = "suspected"
+    return CycleReport(
+        status, method, len(burner), counts, cycling_hours, demand_hours, pump_only,
+        round(statistics.median(rests), 1) if rests else None,
+    )

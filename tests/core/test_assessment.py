@@ -130,12 +130,12 @@ def _scenario(**kw):
 
 
 FULL = dict(use_reference="physics", waste_hours_per_day=0.0, heat_hours_per_day=8.0, comfort_hours=150,
-            boiler_starts=20)
+            boiler_starts=20)  # informational; the installation part uses cycling_share
 
 
 def test_scenario_efficient_and_comfortable():
     a = _scenario(**FULL, use_ratio=1.0, waste_share=0.0, comfort_deviation=0.1, comfort_cold_share=0.0,
-                  boiler_short_share=0.2)
+                  cycling_share=0.0)
     assert a.score == 100 and a.verdict == "good" and a.coverage["coverage"] == 100
     assert a.coverage["cls"] == "high" and a.coverage["reliability_cls"] == "high"
 
@@ -143,27 +143,27 @@ def test_scenario_efficient_and_comfortable():
 def test_scenario_low_use_but_cold_is_not_heating_smartly():
     # using little gas because rooms are cold half of the comfort hours
     a = _scenario(**FULL, use_ratio=0.7, waste_share=0.0, comfort_deviation=1.5, comfort_cold_share=0.4,
-                  boiler_short_share=0.2)
+                  cycling_share=0.0)
     assert a.verdict != "good"
     assert any(r["code"] == "comfort" and r["points"] >= 15 for r in a.reasons)
 
 
 def test_scenario_high_use_good_comfort():
     a = _scenario(**FULL, use_ratio=1.6, waste_share=0.0, comfort_deviation=0.1, comfort_cold_share=0.0,
-                  boiler_short_share=0.2)
+                  cycling_share=0.0)
     assert a.verdict in ("fair", "poor") and a.reasons[0]["code"] == "use_physics"
 
 
 def test_scenario_high_use_and_bad_comfort_is_poor():
     a = _scenario(**FULL, use_ratio=1.6, waste_share=0.3, comfort_deviation=1.5, comfort_cold_share=0.4,
-                  boiler_short_share=1.0)
+                  cycling_share=1.0)
     assert a.verdict == "poor"
 
 
 def test_scenario_good_installation_but_little_else_gives_no_total():
     from heating_core.analytics.score import ScoreInputs
 
-    si = ScoreInputs(boiler_starts=20, boiler_short_share=0.1)
+    si = ScoreInputs(cycling_share=0.0)
     si.set_quality("installation", 1.0)
     a = assess([], control_mode="active", rooms_total=3, rooms_without_comfort=0, season="heating", inputs=si)
     assert a.score is None and a.verdict == "insufficient" and a.coverage["coverage"] == 15
@@ -171,8 +171,8 @@ def test_scenario_good_installation_but_little_else_gives_no_total():
 
 def test_scenario_bad_installation_rest_good():
     a = _scenario(**FULL, use_ratio=1.0, waste_share=0.0, comfort_deviation=0.1, comfort_cold_share=0.0,
-                  boiler_short_share=1.0)
-    assert a.score == 100 - 11 and a.verdict == "good"
+                  cycling_share=1.0)
+    assert a.score == 100 - 15 and a.verdict == "good"
     assert a.reasons[0]["code"] == "installation"
 
 
@@ -200,7 +200,7 @@ def test_coverage_class_limits():
     assert coverage(ScoreInputs(comfort_deviation=0))["cls"] == "insufficient"  # 25 %
     assert coverage(ScoreInputs(use_ratio=1.0))["cls"] == "provisional"  # exactly 40 %
     assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0))["cls"] == "provisional"  # 65
-    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, boiler_starts=1, boiler_short_share=0))["cls"] \
+    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, cycling_share=0))["cls"] \
         == "mostly"  # 80
-    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, waste_share=0, boiler_starts=1,
-                                boiler_short_share=0))["cls"] == "high"
+    assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, waste_share=0,
+                                cycling_share=0))["cls"] == "high"

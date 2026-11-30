@@ -119,3 +119,62 @@ def test_no_pattern_means_keep_hot_water_on():
     assert irregular.needed(datetime(2026, 11, 30, 14)) is None
     regular = HotWaterProfile(days=29, share={(0, 7): 0.75})
     assert regular.needed(datetime(2026, 11, 30, 14)) is False  # a Monday afternoon
+
+
+# ------------------------------------------------------------------ cycling in context (SYNTHETIC)
+
+C0 = datetime(2026, 11, 30, tzinfo=UTC)
+
+
+def _runs(starts_min, length_min):
+    return [(C0 + timedelta(minutes=m), C0 + timedelta(minutes=m + length_min)) for m in starts_min]
+
+
+def test_normal_short_cycles_are_not_short_cycling():
+    from heating_core.analytics.boiler import assess_cycling
+
+    # one short run at the end of each heat request, a few hours apart
+    burner = _runs([0, 180, 360, 540], 6)
+    demand = _runs([0, 180, 360, 540], 7)
+    r = assess_cycling(burner, start=C0, end=C0 + timedelta(hours=24), method="indirect", demand=demand)
+    assert r.status == "ok" and r.cycling_hours == 0 and r.counts["short_normal"] == 4 and r.share == 0.0
+
+
+def test_suspected_and_repeated_short_cycling():
+    from heating_core.analytics.boiler import assess_cycling
+
+    # 1.5 minute runs every 6 minutes for 2 hours, during heat demand
+    burner = _runs(range(0, 120, 6), 1.5)
+    demand = [(C0, C0 + timedelta(hours=3))]
+    r = assess_cycling(burner, start=C0, end=C0 + timedelta(hours=24), method="indirect", demand=demand)
+    assert r.status == "suspected" and r.cycling_hours == 2 and r.demand_hours == 3
+    assert abs(r.share - 2 / 3) < 0.01 and r.median_rest_minutes == 4.5
+    burner = _runs(range(0, 300, 6), 1.5)  # 5 hours
+    r = assess_cycling(burner, start=C0, end=C0 + timedelta(hours=24), method="direct",
+                       demand=[(C0, C0 + timedelta(hours=6))])
+    assert r.status == "repeated" and r.cycling_hours == 5 and r.method == "direct"
+
+
+def test_hot_water_runs_and_pump_time_are_kept_apart():
+    from heating_core.analytics.boiler import assess_cycling
+
+    burner = _runs([60, 70, 80], 3)  # three short runs in one hour, but: a shower, no heat demand
+    water = [(C0 + timedelta(minutes=58), C0 + timedelta(minutes=86))]
+    pump = [(C0 + timedelta(minutes=55), C0 + timedelta(minutes=95))]
+    r = assess_cycling(burner, start=C0, end=C0 + timedelta(hours=24), method="indirect", demand=[],
+                       water=water, pump=pump)
+    assert r.counts["hot_water"] == 3 and r.cycling_hours == 0
+    assert r.pump_only_minutes == 31  # 40 min of pump, 9 of it with the burner
+
+
+def test_not_enough_data_or_not_a_boiler():
+    from heating_core.analytics.boiler import assess_cycling
+
+    r = assess_cycling(_runs([0], 2), start=C0, end=C0 + timedelta(hours=6), method="indirect")
+    assert r.status == "insufficient" and r.share is None
+    hp = assess_cycling(_runs(range(0, 120, 6), 1.5), start=C0, end=C0 + timedelta(hours=24), method="indirect",
+                        applicable=False)
+    assert hp.status == "not_applicable" and hp.share is None
+    # without heat-demand data every hour with burner activity counts as a demand hour
+    r = assess_cycling(_runs(range(0, 60, 6), 1.5), start=C0, end=C0 + timedelta(hours=24), method="indirect")
+    assert r.demand_hours == 1 and r.status == "suspected"

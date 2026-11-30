@@ -64,11 +64,12 @@ def test_comfort_counts_cold_hours_and_is_the_worse_of_two():
     assert part_scores(ScoreInputs(use_ratio=0.6))["use"] == 100
 
 
-def test_installation_part_from_short_burner_runs():
-    assert part_scores(ScoreInputs(boiler_starts=93, boiler_short_share=1.0))["installation"] == 25
-    assert part_scores(ScoreInputs(boiler_starts=20, boiler_short_share=0.2))["installation"] == 100
-    assert part_scores(ScoreInputs(boiler_starts=4, boiler_short_share=1.0))["installation"] == 100  # too few starts
-    assert "installation" not in part_scores(ScoreInputs())
+def test_installation_part_from_cycling_hours():
+    assert part_scores(ScoreInputs(cycling_share=1.0))["installation"] == 0
+    assert part_scores(ScoreInputs(cycling_share=0.2))["installation"] == 70
+    assert part_scores(ScoreInputs(cycling_share=0.0))["installation"] == 100
+    # many starts alone are not enough: without an hourly judgement there is no part
+    assert "installation" not in part_scores(ScoreInputs(boiler_starts=95, boiler_short_share=1.0))
 
 
 def test_use_tolerance_follows_the_reference():

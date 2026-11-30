@@ -29,7 +29,7 @@ const I18N = {
     maxSetback: "Maximaal omlaag",
     maxSetbackHelp: "Maximaal omlaag: hoeveel graden de ruimte buiten comforttijd onder comfort mag zakken. Kleinere sprongen geven rustiger stoken en minder overwarming elders. 0 = geen grens.",
     bypassActive: "Rustig opwarmen: {r} is te warm door de radiator zonder thermostaatkop. Andere ruimtes warmen in stapjes van een halve graad op.",
-    dhwEntity: "Warmwaterentiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
+    bBurner: "Brandersignaal (optioneel)", dhwEntity: "Warmwaterentiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
     dhwHelp: "Kies voor 'uit vanaf' en 'weer aan om' een tijd-entiteit (bijvoorbeeld bedtijd en opstaantijd) of typ een tijd zoals 23:00. In dat venster gaat het warme water uit; daarna terug naar de stand van daarvoor. Let op: in dat venster is er ook geen warm water uit de kraan.",
     bWater: "Watermeter", bWaterHelp: "Draait de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als warm water.",
     mfDelete: "Verwijderen", mfDeleteConfirm: "Deze instelling uit de vergelijking halen?",
@@ -101,7 +101,9 @@ const I18N = {
     why_comfort_cold: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur; {cold}% van de comforturen was een ruimte meer dan 1 °C te koud.",
     why_learning: "Nog aan het leren: {parts}. Die tellen mee zodra er genoeg metingen zijn.",
     part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", part_installation: "installatie",
-    why_installation: "Installatie: de brander ging {starts} keer aan in 24 uur, {pct}% daarvan korter dan 10 minuten (meestal {median} min). Veel korte branderbeurten (pendelen) kosten rendement; vaak staat het cv-vermogen van de ketel te hoog voor het huis.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    why_installation: "Installatie: in {hours} van de {dhours} uur met warmtevraag pendelde de ketel (minstens 3 korte branderbeurten in een uur, met korte pauzes). {starts} starts in 24 uur, meestal {median} min. {method} Pendelen kost rendement en slijtage; vaak staat het cv-vermogen te hoog voor het huis. Laat dat beoordelen en instellen door een erkend installateur.",
+    method_indirect: "Afgeleid uit het stroomverbruik van de ketel, dus minder zeker.", method_direct: "Gemeten met het brandersignaal.",
+    miss_too_little_boiler_data: "minder dan 12 uur ketelgegevens", need_too_little_boiler_data: "Wacht een dag.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_insufficient: "Te weinig gemeten voor een oordeel", verdictSub_insufficient: "Minder dan 40% van de stookscore is gemeten. Hieronder staat wat er al bekend is en wat nog ontbreekt.",
     why_insufficient_coverage: "Pas {pct}% van de score is gemeten: te weinig voor een eerlijk totaalcijfer.",
@@ -279,7 +281,7 @@ const I18N = {
     maxSetback: "Max setback",
     maxSetbackHelp: "Max setback: how many degrees below comfort the room may drop outside comfort time. Smaller jumps mean calmer heating and less overheating elsewhere. 0 = no limit.",
     bypassActive: "Gentle warm-up: {r} is too warm because of the radiator without thermostat head. Other rooms warm up in steps of half a degree.",
-    dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
+    bBurner: "Burner signal (optional)", dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
     dhwHelp: "For 'off from' and 'on again at' pick a time entity (e.g. bedtime and wake-up time) or type a time like 23:00. In that window hot water is off; afterwards back to the previous mode. Note: there is no hot tap water in that window either.",
     bWater: "Water meter", bWaterHelp: "Boiler time while water flows and no room asks heat counts as hot water.",
     mfDelete: "Remove", mfDeleteConfirm: "Remove this setting from the comparison?",
@@ -351,7 +353,9 @@ const I18N = {
     why_comfort_cold: "Comfort: rooms are on average {dev} °C away from their set temperature; {cold}% of the comfort hours a room was more than 1 °C too cold.",
     why_learning: "Still learning: {parts}. They count once there are enough measurements.",
     part_use: "use", part_waste: "waste", part_comfort: "comfort", part_installation: "installation",
-    why_installation: "Installation: the burner started {starts} times in 24 hours, {pct}% of them shorter than 10 minutes (typically {median} min). Many short burner runs (short cycling) cost efficiency; often the boiler's heating power is set too high for the house.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    why_installation: "Installation: in {hours} of the {dhours} hours with heat demand the boiler short-cycled (at least 3 short burner runs in an hour, with short pauses). {starts} starts in 24 hours, typically {median} min. {method} Short cycling costs efficiency and wear; often the heating power is set too high for the house. Have a qualified installer assess and set it.",
+    method_indirect: "Inferred from the boiler's power use, so less certain.", method_direct: "Measured with the burner signal.",
+    miss_too_little_boiler_data: "less than 12 hours of boiler data", need_too_little_boiler_data: "Wait a day.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_insufficient: "Too little measured for a verdict", verdictSub_insufficient: "Less than 40% of the heating score is measured. Below is what is known and what is still missing.",
     why_insufficient_coverage: "Only {pct}% of the score is measured: too little for a fair total.",
@@ -1996,7 +2000,8 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (r.code === "comfort" && r.cold_pct != null) return t("comfort_cold").replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct);
     if (r.code === "learning") return t("learning").replace("{parts}", (r.parts || []).map((p) => this._t("part_" + p)).join(", "));
     return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "")
-      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–").replace("{starts}", r.starts ?? "–").replace("{median}", num(r.median, 1));
+      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–").replace("{starts}", r.starts ?? "–").replace("{median}", num(r.median, 1))
+      .replace("{dhours}", r.demand_hours ?? "–").replace("{method}", r.method ? this._t("method_" + r.method) : "");
   }
 
   _hero(entry, currency) {
@@ -2442,6 +2447,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <p class="muted">${esc(this._t("bPhotoHelp"))}</p>
         <h4>${esc(this._t("bMeasure"))}</h4>
         ${row(this._t("bPower"), ent("power_entity", { domains: ["sensor", "binary_sensor", "switch"] }))}
+        ${row(this._t("bBurner"), ent("burner_entity", { domains: ["binary_sensor", "sensor"] }))}
         ${row(this._t("bRunT"), txt("run_threshold", "number"))}
         ${row(this._t("bBurnT"), txt("burner_threshold", "number"))}
         <p class="muted">${esc(this._t("bThreshHelp"))}</p>
@@ -2472,7 +2478,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     }));
     root.querySelector("[data-be-save]")?.addEventListener("click", async () => {
       const boiler = {};
-      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "flow_entity", "return_entity", "water_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
+      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "burner_entity", "flow_entity", "return_entity", "water_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
       if (e.dhw_away_off) boiler.dhw_away_off = true;
       if (e.dhw_smart) boiler.dhw_smart = true;
       if (Array.isArray(e.dhw_rooms) && e.dhw_rooms.length) boiler.dhw_rooms = e.dhw_rooms;

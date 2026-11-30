@@ -28,10 +28,12 @@ a stated reference, so anyone can check it:
   worse of the two counts. Saving gas by being cold is not smart heating,
   and using less than the reference earns no extra points.
 
-* **Installation** (15 %): the boiler in the last 24 hours, from its
-  power measurement. Many burner runs shorter than 10 minutes (short
-  cycling) cost efficiency and wear; usually the boiler's maximum heating
-  power is set too high for the house. Up to a quarter short is normal.
+* **Installation** (15 %): short cycling of a gas boiler in the last 24
+  hours, judged per hour: an hour with heat demand counts when at least
+  three short burner runs (< 10 min) start in it with short pauses (< 15
+  min). A single short run at the end of a heat request, or for hot water,
+  is normal. Measured directly (a burner signal) or indirectly (the power of
+  a smart plug, less certain). Not applied to heat pumps or other sources.
 
 A part without enough data is left out and the others are weighed up. Two
 numbers next to the score say how much that matters:
@@ -67,8 +69,6 @@ USE_REFERENCE_QUALITY = {"physics": 0.8, "reference": 0.9, "own_history": 0.5}
 COMFORT_GATE = 50
 #: Uncertainty of each kind of reference for gas use (share of the reference).
 USE_TOLERANCE = {"physics": 0.15, "reference": 0.05, "own_history": 0.05}
-#: Fewer burner starts than this a day is never "short cycling".
-MIN_STARTS_FOR_CYCLING = 6
 MIN_WEEK_DAYS = 4
 MIN_DD = 1.0
 
@@ -94,6 +94,12 @@ class ScoreInputs:
     boiler_starts: int | None = None
     boiler_short_share: float | None = None
     boiler_median_minutes: float | None = None
+    #: short cycling judged per hour (see analytics/boiler.py assess_cycling)
+    cycling_status: str | None = None
+    cycling_share: float | None = None  # hours with short cycling / hours with heat demand
+    cycling_hours: int | None = None
+    cycling_demand_hours: int | None = None
+    cycling_method: str | None = None  # direct / indirect
     #: data quality per part (0-1) and, for a part that is missing, why
     quality: dict[str, float] | None = None
     missing: dict[str, str] | None = None
@@ -179,12 +185,9 @@ def part_scores(inputs: ScoreInputs) -> dict[str, int]:
         comfort.append(_clamp(100 - 250 * inputs.comfort_cold_share))
     if comfort:
         out["comfort"] = min(comfort)
-    if inputs.boiler_starts is not None and inputs.boiler_short_share is not None:
-        if inputs.boiler_starts < MIN_STARTS_FOR_CYCLING:
-            out["installation"] = 100
-        else:
-            # up to a quarter of the runs short is normal; all short costs 75 points
-            out["installation"] = _clamp(100 - 100 * max(0.0, inputs.boiler_short_share - 0.25))
+    if inputs.cycling_share is not None:
+        # every 10 % of the heating hours with short cycling costs 15 points
+        out["installation"] = _clamp(100 - 150 * inputs.cycling_share)
     return out
 
 
