@@ -180,7 +180,7 @@ class Finding:
 @dataclass(slots=True)
 class Assessment:
     score: int | None
-    verdict: str  # good / fair / poor / summer / unknown
+    verdict: str  # good / fair / poor / learning / summer / unknown
     reasons: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
@@ -211,30 +211,49 @@ def assess(
     if rooms_total == 0:
         return Assessment(None, "unknown", [{"code": "no_rooms", "sign": 0}])
     parts = part_scores(inputs) if inputs is not None else {}
-    score, lost = combine(parts)
+    # Without a scored use part there is no total: whether the house uses
+    # more than it needs is the core of the question, and the other parts
+    # cannot answer it. They stay listed with their own part score.
+    total_allowed = "use" in parts
+    score, lost = combine(parts) if total_allowed else (None, {k: 0 for k in parts})
     reasons: list[dict[str, Any]] = []
 
-    if "use" in parts:
-        pct = round((inputs.use_ratio - 1.0) * 100)
+    def pct_of(x: float | None) -> int | None:
+        return round((x - 1.0) * 100) if x is not None else None
+
+    if inputs is not None and inputs.use_ratio is not None:
+        scored = "use" in parts
         reasons.append({
-            "code": f"use_{inputs.use_reference}", "sign": -1 if lost["use"] else 1, "points": lost["use"],
-            "pct": pct, "week": inputs.use_week, "expected": inputs.use_expected,
+            "code": f"use_{inputs.use_reference}",
+            "sign": (-1 if lost["use"] else 1) if scored else 0,
+            "points": lost.get("use") if scored else None,
+            "part_score": parts.get("use"),
+            "pct": pct_of(inputs.use_ratio), "low_pct": pct_of(inputs.use_low), "high_pct": pct_of(inputs.use_high),
+            "tolerance_pct": round(100 * inputs.use_tolerance) if inputs.use_tolerance is not None else None,
+            "week": inputs.use_week, "expected": inputs.use_expected,
+            "base": inputs.use_base_temperature,
+            "status": inputs.use_status, "status_reason": inputs.use_status_reason,
         })
     if "waste" in parts:
         reasons.append({
-            "code": "waste", "sign": -1 if lost["waste"] else 1, "points": lost["waste"],
+            "code": "waste", "sign": (-1 if lost["waste"] else 1) if total_allowed else 0,
+            "points": lost["waste"] if total_allowed else None, "part_score": parts["waste"],
             "pct": round(inputs.waste_share * 100), "hours": inputs.waste_hours_per_day,
             "heat_hours": inputs.heat_hours_per_day,
         })
+    if inputs is not None and inputs.bypass_hours_per_day:
+        reasons.append({"code": "bypass", "sign": 0, "hours": inputs.bypass_hours_per_day})
     if "comfort" in parts:
         reasons.append({
-            "code": "comfort", "sign": -1 if lost["comfort"] else 1, "points": lost["comfort"],
+            "code": "comfort", "sign": (-1 if lost["comfort"] else 1) if total_allowed else 0,
+            "points": lost["comfort"] if total_allowed else None, "part_score": parts["comfort"],
             "dev": inputs.comfort_deviation,
             "cold_pct": round(inputs.comfort_cold_share * 100) if inputs.comfort_cold_share is not None else None,
         })
     if "installation" in parts:
         reasons.append({
-            "code": "installation", "sign": -1 if lost["installation"] else 1, "points": lost["installation"],
+            "code": "installation", "sign": (-1 if lost["installation"] else 1) if total_allowed else 0,
+            "points": lost["installation"] if total_allowed else None, "part_score": parts["installation"],
             "starts": inputs.boiler_starts, "pct": round(inputs.boiler_short_share * 100),
             "median": inputs.boiler_median_minutes,
         })
@@ -261,7 +280,11 @@ def assess(
         reasons.append({"code": "finding", "sign": -1, "finding": f.code, "room": f.room, "hidden": f.dismissed})
 
     if score is None:
-        return Assessment(None, "unknown", reasons)
+        # Measured parts exist, but not the one the verdict rests on: say
+        # that the system is still learning instead of judging.
+        learning = bool(parts) or (inputs is not None and inputs.use_ratio is not None)
+        reasons.sort(key=lambda r: r["sign"] >= 0)
+        return Assessment(None, "learning" if learning else "unknown", reasons)
     verdict = "good" if score >= 80 else "fair" if score >= 60 else "poor"
     # Measured parts first (biggest loss first), then the explanations.
     reasons.sort(key=lambda r: (r.get("points") is None, -(r.get("points") or 0), r["sign"] >= 0))

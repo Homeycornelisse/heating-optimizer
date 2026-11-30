@@ -236,7 +236,15 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             points.append((max(s.last_changed, start), v))
         if not points:
             return
-        report = analyze_boiler(running_periods(points, threshold, end))
+        runs = running_periods(points, threshold, end)
+        # Only runs while a room asked for heat say something about short
+        # cycling of the heating. A tap or a shower makes short runs too; with
+        # no heat-demand data the part is not scored (audit HO-A-030). Demand
+        # is known per hour, so a tap run inside a demand hour still counts.
+        demand = getattr(result, "demand_hours", None) or set()
+        si.boiler_demand_known = bool(demand)
+        runs = [(s, e) for s, e in runs if any(h <= s < h + _td(hours=1) for h in demand)] if demand else runs
+        report = analyze_boiler(runs)
         si.boiler_starts = report.starts
         si.boiler_short_share = round(report.short_runs / report.starts, 3) if report.starts else 0.0
         si.boiler_median_minutes = report.median_run_minutes

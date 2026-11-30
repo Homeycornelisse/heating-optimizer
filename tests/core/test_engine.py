@@ -195,7 +195,14 @@ def test_reference_is_frozen_only_from_a_model_that_predicts_well():
     assert _reference_candidate(data, changed) is None
 
 
-def test_waste_is_a_share_of_boiler_hours_and_never_above_100_percent():
+def test_waste_signs_are_room_hours_over_room_demand_hours():
+    """Audit HO-A-012/013: numerator and denominator in the same unit (room-hours).
+
+    Before 0.18 the numerator was summed per room while the denominator
+    counted house-level clock hours with any demand, and heat from a radiator
+    without thermostat head counted as waste. Now: signs per room, capped at
+    that room's own demand; bypass hours are reported but are not waste.
+    """
     from types import SimpleNamespace
 
     from heating_core.engine import _score_inputs
@@ -203,16 +210,29 @@ def test_waste_is_a_share_of_boiler_hours_and_never_above_100_percent():
 
     now = datetime(2026, 11, 30, tzinfo=UTC)
     start = now - timedelta(days=10)
-    room = RoomData(room_id="r", name="R", window_start=start, window_end=now,
-                    temperature=TimeSeries.from_pairs("t", [(start, 20.0)], "°C"))
-    data = HomeData(config=HomeConfig(), now=now, tz=UTC, rooms=[room])
-    data.heating_hours = {start + timedelta(hours=h) for h in range(0, 240, 4)}  # 6 h a day
-    profile = SimpleNamespace(
-        name="R", heating_hours_per_day=Value(1.0, "h/d", "calculated", "high"),
-        window_open_heating_minutes=Value(0, "min", "measured", "high"), ineffective_heating=[],
-        setpoint_deviation=Value.unknown("°C", "x"),
-    )
-    recs = [SimpleNamespace(code="uncontrolled_overheating", evidence={"hours_per_day": 8.3})]
-    fit = SimpleNamespace(base_m3_per_day=None)
-    si = _score_inputs(data, [profile], recs, [], [], fit, ua=None, efficiency=0.9)
-    assert si.heat_hours_per_day == 6.0 and si.waste_share == 1.0 and si.waste_hours_per_day == 6.0
+
+    def room(rid):
+        return RoomData(room_id=rid, name=rid, window_start=start, window_end=now,
+                        temperature=TimeSeries.from_pairs("t", [(start, 20.0)], "°C"))
+
+    def profile(demand_h, window_min, ineffective_h=0.0):
+        return SimpleNamespace(
+            heating_hours_per_day=Value(demand_h, "h/d", "measured", "high"),
+            window_open_heating_minutes=Value(window_min, "min", "measured", "high"),
+            ineffective_heating=[{"hours": ineffective_h}] if ineffective_h else [],
+            setpoint_deviation=Value.unknown("°C", "x"),
+        )
+
+    fit = SimpleNamespace(base_m3_per_day=None, limit=Value.unknown("°C", "x"), status="collecting")
+    data = HomeData(config=HomeConfig(), now=now, tz=UTC, rooms=[room("a"), room("b")])
+    data.heating_hours = {start + timedelta(hours=h) for h in range(0, 240, 4)}
+    bypass = [SimpleNamespace(code="uncontrolled_overheating", evidence={"hours_per_day": 8.3})]
+    # bypass heat alone is not waste
+    si = _score_inputs(data, [profile(1.0, 0), profile(1.0, 0)], bypass, [], [], fit, ua=None, efficiency=0.9)
+    assert si.heat_hours_per_day == 2.0 and si.waste_share == 0.0 and si.bypass_hours_per_day == 8.3
+    # both rooms: 0.5 h/day heating with the window open (300 min in 10 days): 1 of 2 room-hours
+    si = _score_inputs(data, [profile(1.0, 300), profile(1.0, 300)], [], [], [], fit, ua=None, efficiency=0.9)
+    assert si.waste_hours_per_day == 1.0 and si.waste_share == 0.5
+    # a room cannot show more signs than it asked for heat
+    si = _score_inputs(data, [profile(0.5, 6000, 30.0), profile(1.5, 0)], [], [], [], fit, ua=None, efficiency=0.9)
+    assert si.waste_hours_per_day == 0.5 and si.waste_share == 0.25

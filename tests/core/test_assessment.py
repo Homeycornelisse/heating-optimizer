@@ -102,7 +102,11 @@ def test_score_with_missing_parts_and_special_cases():
     base = dict(rooms_total=3, rooms_without_comfort=1, season="heating")
     only_waste = ScoreInputs(waste_share=0.2, waste_hours_per_day=1.0, heat_hours_per_day=5.0)
     a = assess([Finding("x:1", "sensor_flatline")], control_mode="shadow", inputs=only_waste, **base)
-    assert a.score == 40  # waste alone: 100 - 300·0.2
+    # Audit HO-A-020: without a scored use part there is no total score and
+    # no verdict; the waste part stays visible with its own part score.
+    assert a.score is None and a.verdict == "learning"
+    waste = next(r for r in a.reasons if r["code"] == "waste")
+    assert waste["part_score"] == 40 and waste["points"] is None and waste["sign"] == 0
     learning = next(r for r in a.reasons if r["code"] == "learning")
     assert learning["parts"] == ["use", "comfort", "installation"]
     assert not any(r["code"] == "finding" for r in a.reasons)  # data findings are not reasons
@@ -112,3 +116,31 @@ def test_score_with_missing_parts_and_special_cases():
     assert assess([], control_mode="active", inputs=None, **base).verdict == "unknown"
     assert assess([], control_mode="active", **{**base, "season": "summer"}).verdict == "summer"
     assert assess([], control_mode="active", **{**base, "rooms_total": 0}).verdict == "unknown"
+
+
+def test_provisional_use_is_shown_with_band_but_carries_no_verdict():
+    """Audit HO-A-001/020, scenario of the owner's house (docs/MODEL_VALIDATION.md §4).
+
+    42 % above a physics reference whose degree-day base is not validated:
+    the comparison is shown with its band, the total score and the negative
+    verdict are withheld.
+    """
+    from heating_core.analytics.score import ScoreInputs
+
+    base = dict(rooms_total=5, rooms_without_comfort=0, season="heating")
+    inputs = ScoreInputs(
+        use_ratio=1.42, use_low=1.19, use_high=1.44, use_tolerance=0.16, use_reference="physics",
+        use_week=0.33, use_expected=0.23, use_status="provisional",
+        use_status_reason="heating limit (base of the degree days) not validated",
+        waste_share=0.26, waste_hours_per_day=4.5, heat_hours_per_day=17.5,
+    )
+    a = assess([], control_mode="active", inputs=inputs, **base)
+    assert a.score is None and a.verdict == "learning"
+    use = next(r for r in a.reasons if r["code"] == "use_physics")
+    assert use["status"] == "provisional" and use["points"] is None and (use["low_pct"], use["high_pct"]) == (19, 44)
+    # validated, the same band: only the excess the band cannot explain costs points
+    inputs.use_status = "validated"
+    a = assess([], control_mode="active", inputs=inputs, **base)
+    use = next(r for r in a.reasons if r["code"] == "use_physics")
+    assert use["part_score"] == 96  # 100 - 150 * (1.19 - 1 - 0.16)
+    assert a.score is not None and a.verdict in ("fair", "poor", "good")

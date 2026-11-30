@@ -90,6 +90,9 @@ class HomeResult:
     reference_candidate: dict[str, Any] | None = None
     #: How the heating limit was learned: band, left-out days, validation.
     heating_limit_details: dict[str, Any] = field(default_factory=dict)
+    #: Hour starts with any room heat request (not serialised): lets the
+    #: platform separate burner runs for heating from hot-water runs.
+    demand_hours: set[datetime] = field(default_factory=set)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -410,6 +413,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         reference_candidate=_reference_candidate(data, raw_days),
         heating_limit_details=limit_fit.as_dict(),
         score_inputs=score_inputs,
+        demand_hours=set(data.heating_hours),
         annual_heating_gas=annual,
         heat_cost_now=cost_now,
         daily_rows=daily_rows,
@@ -468,38 +472,53 @@ def _reference_candidate(data: HomeData, raw_days) -> dict[str, Any] | None:
 
 def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, efficiency):
     """Measurements for the heating score: use, waste and comfort."""
-    from .analytics.score import ScoreInputs, use_ratio
+    from .analytics.score import ScoreInputs, use_comparison
 
     out = ScoreInputs()
     today = data.now.astimezone(data.tz).date()
-    ratio, ref, week, expected = use_ratio(
+    lim = limit_fit.limit
+    cmp = use_comparison(
         daily_rows, today, ua=ua, efficiency=efficiency, base_load=limit_fit.base_m3_per_day,
         raw_days=[(d, g, sum(o) / len(o)) for d, g, o in raw_days], reference=data.reference,
+        limit=(lim.low, lim.value, lim.high) if lim.is_known and lim.low is not None else None,
+        limit_status=limit_fit.status, efficiency_configured=bool(data.config.heat_source.efficiency),
     )
-    if ratio is not None:
-        out.use_ratio, out.use_reference = round(ratio, 3), ref
-    out.use_week, out.use_expected = week, expected
+    if cmp.ratio is not None:
+        out.use_ratio, out.use_reference = round(cmp.ratio, 3), cmp.kind
+        out.use_low, out.use_high = round(cmp.low, 3), round(cmp.high, 3)
+        out.use_tolerance = cmp.tolerance
+        out.use_base_temperature = cmp.base_temperature
+    out.use_week, out.use_expected = cmp.week, cmp.expected
+    out.use_status, out.use_status_reason = cmp.status.value, cmp.reason
 
-    # Waste is measured in boiler hours: hours in which at least one room
-    # asked for heat (the boiler ran for someone). Every kind of waste is a
-    # part of those hours, so the share can never exceed 100 %.
-    waste = 0.0
-    windows = [(r.window_start, r.window_end) for r in data.rooms]
-    if windows:
-        ws, we = min(w[0] for w in windows), max(w[1] for w in windows)
-        days = max(1.0, (we - ws).total_seconds() / 86400.0)
-        boiler_hours = sum(1 for h in data.heating_hours if ws <= h < we) / days
-        for p in profiles:
-            if p.window_open_heating_minutes.value is not None:
-                waste += p.window_open_heating_minutes.value / 60.0 / days
-            waste += sum(float(i.get("hours") or 0.0) for i in p.ineffective_heating) / days
-        for rec in recs:
-            if rec.code == "uncontrolled_overheating":
-                waste += float(rec.evidence.get("hours_per_day") or 0.0)
-        if boiler_hours >= 0.5:
-            out.heat_hours_per_day = round(boiler_hours, 1)
-            out.waste_hours_per_day = round(min(waste, boiler_hours), 1)
-            out.waste_share = round(min(1.0, waste / boiler_hours), 3)
+    # Signs of possible waste, in room-hours: per room, the time it asked for
+    # heat with a window or door open, and heat requests that did not warm
+    # it; against the room-hours with a heat request. Both sides count
+    # rooms, so two rooms heating at once count twice on both sides and the
+    # share stays a like-for-like ratio. These are signs, not measured lost
+    # energy: an open window during a heat request does not say how much
+    # heat went out of it.
+    demand_h = signs_h = 0.0
+    any_demand_known = False
+    days = 1.0
+    for room, p in zip(data.rooms, profiles, strict=False):
+        days = max(1.0, (room.window_end - room.window_start).total_seconds() / 86400.0)
+        if not p.heating_hours_per_day.is_known or p.heating_hours_per_day.value is None:
+            continue
+        any_demand_known = True
+        demand_h += p.heating_hours_per_day.value
+        room_signs = 0.0
+        if p.window_open_heating_minutes.value is not None:
+            room_signs += p.window_open_heating_minutes.value / 60.0 / days
+        room_signs += sum(float(i.get("hours") or 0.0) for i in p.ineffective_heating) / days
+        # a room cannot waste more hours than it asked for heat
+        signs_h += min(room_signs, p.heating_hours_per_day.value)
+    if any_demand_known and demand_h >= 0.5:
+        out.heat_hours_per_day = round(demand_h, 1)
+        out.waste_hours_per_day = round(signs_h, 1)
+        out.waste_share = round(min(1.0, signs_h / demand_h), 3)
+    bypass = sum(float(r.evidence.get("hours_per_day") or 0.0) for r in recs if r.code == "uncontrolled_overheating")
+    out.bypass_hours_per_day = round(bypass, 1) if bypass else None
 
     devs = [abs(p.setpoint_deviation.value) for p in profiles if p.setpoint_deviation.is_known]
     if devs:
