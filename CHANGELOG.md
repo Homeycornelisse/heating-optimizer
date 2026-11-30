@@ -2,6 +2,59 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.2] - 2026-11-30
+
+Ketelanalyse, warmwaterdetectie en pendelbeoordeling. Eerst betrouwbaar
+vaststellen wat de installatie doet, dan pas conclusies.
+
+### Toegevoegd
+- Eén ketelanalyse voor ketelpagina en stookscore (`boiler_analysis.py`,
+  `boiler_data.py`): zelfde venster, instellingen en gegevens ⇒ zelfde uitkomst.
+- Indirecte branderdetectie met hysterese, bevestigingstijd, overbrugging van
+  korte dips en onbekende tijd bij meetonderbrekingen; ruwe en gefilterde starts
+  naast elkaar; aantallen genegeerde pieken en overbrugde dips.
+- Betrouwbaarheid van de detectie (hoog/redelijk/laag/onvoldoende) met redenen:
+  dekking, drempel in een vast vermogensniveau, schommelingen, vermogensniveaus,
+  controle met de gasmeter uur voor uur, typeplaatje (minimale/maximale belasting).
+- Voorgestelde brandergrens uit het vermogenshistogram (en de gasmeter); nooit
+  automatisch toegepast.
+- Classificatie van brandertijd: ruimteverwarming, warm water (waarschijnlijk),
+  mogelijk warm water, warmhouden, niet toe te wijzen, onvoldoende gegevens.
+- Centrale verwerking van watersensoren (meterstand m³/l, debiet l/min, l/u,
+  m³/u; type kiezen als de eenheid onduidelijk is), met resets, dalingen,
+  uitschieters en onregelmatige intervallen.
+- Adviserend oorzakenmodel voor korte cycli met schaduwschatting; vergelijkt de
+  gemiddelde belasting met het minimum van de brander.
+- Ketelpagina: status, vermogen, stroom, starts, brandduur (mediaan en
+  gemiddelde), pomp, warm water, pendelen, betrouwbaarheid, oorzaken, gas en
+  kosten per categorie, "Hoe is dit berekend?"; NL en EN; mobiel getest.
+- Gas- en kostenoverzicht van de maand (`gas_breakdown`), volledig herleidbaar.
+- Verversen kort na lokale middernacht.
+
+### Gewijzigd
+- Installatieonderdeel van de stookscore alleen bij betrouwbare detectie; de
+  betrouwbaarheid is de datakwaliteit. Anders: ontbreekt, reden
+  `boiler_detection_unreliable`.
+- Pendelen met een schuivend venster van 60 minuten (ook over een klokuurgrens),
+  alleen over gemeten tijd; korte laatste beurt van een warmtevraag apart.
+- Opslaan van ketelinstellingen rekent de score direct opnieuw uit; een andere
+  watersensor laat de warmwatergewoontes direct opnieuw leren.
+
+### Opgelost
+- Debietsensor als meterstand gelezen in de stookscore en bij het leren van
+  warmwatergewoontes (HO-A-080).
+- Douchen tijdens warmtevraag telde als 0 minuten warm water (HO-A-082).
+- Overlappende warmtevraag van meerdere ruimtes dubbel geteld (HO-A-083).
+- "Gemiddelde brandduur" toonde de mediaan (HO-A-086).
+- Meterstijging in het uur van de vorige stand geplaatst; verwarmingsgas
+  vandaag te laag tot de uurstatistiek bijliep (HO-A-087).
+- Totale gaskosten bij een prijsentiteit tegen de huidige in plaats van de
+  uurprijs (HO-A-089).
+
+### Ongewijzigd (veiligheid)
+- Automatisch warm water schakelen blijft uit (HO-A-041). De analyse leest
+  alleen; er worden geen ketel- of veiligheidsinstellingen gewijzigd.
+
 ## [0.18.0-beta.1] - 2026-11-30
 
 Eerste bèta na de engineering audit. Bevat de audit (`docs/ENGINEERING_AUDIT.md`)

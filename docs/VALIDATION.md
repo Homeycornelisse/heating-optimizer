@@ -77,6 +77,42 @@ elkaar, dus de echte onzekerheid is groter. Geen besparingsclaim als de
 comforturen vaker te koud waren (> 5 %), bij een structurele verandering, of
 als het verschil binnen de marge valt.
 
+## Boiler analysis (0.18.0-beta.2)
+
+Synthetische scenario's met een bekende waarheid (`tests/core/synthetic_boiler.py`:
+standby ~2 W, pomp 54-60 W in stapjes, brander 68-90 W; gas = brandertijd × debiet,
+4 min 40 s vertraagd gemeld). Verwachte waarden volgen uit de opbouw of een
+handberekening in de test, niet uit de code.
+
+| # | Scenario | Test |
+|---|---|---|
+| 1 | Langdurige pompactiviteit die rond de drempel schommelt | `test_1_*` |
+| 2 | Afzonderlijke korte verwarmingscycli, losse piek, korte dip | `test_2_*`, `test_2b_*`, `test_2c_*` |
+| 3 | Pomp zonder brandergrens | `test_3_*` |
+| 4 | Ontbrekende vermogensmetingen | `test_4_*` |
+| 5 | Onregelmatige meetintervallen | `test_5_*` |
+| 6 | Douchen zonder warmtevraag | `test_6_*` |
+| 7 | Douchen tijdens warmtevraag | `test_7_*` |
+| 8 | Koud water tijdens ruimteverwarming | `test_8_*` |
+| 9 | Meterstand m³ | `test_9_*` |
+| 10 | Debiet l/min, l/u, m³/u | `test_10_*` |
+| 11 | Tellerreset, daling, uitschieter | `test_11_*` |
+| 12 | Overlappende warmtevraag van twee ruimtes | `test_12_*` |
+| 13 | Pendelen over een klokuurgrens | `test_13_*` |
+| 14 | Ontbrekende watergegevens | `test_14_*`, `test_14b_*` |
+| 15 | Wissel van watersensor | `test_15_*`, `test_15b_*` (integratie) |
+| 16 | Dagovergang rond lokale middernacht | `test_16_*` (kern en integratie) |
+| 17 | Dashboard en stookscore gelijk | `test_17_*` (integratie) |
+| 18 | Onbetrouwbare branderdetectie | `test_18_*` (kern en integratie) |
+| 19 | Warmtepomp | `test_19_*` |
+| 20 | Veiligheidsmaatregelen blijven | `test_20_*` |
+| – | Praktijkcasus 20/55 W, typeplaatje, belasting | `test_practice_case_*`, `test_rating_plate_*`, `test_load_*` |
+
+Nog in de praktijk te valideren: de detectie tegen een direct
+OpenTherm-vlamsignaal; de waarden 30 s / 60 s / 3 W op andere stekkers
+(rapportage-interval > 60 s); de klasse "mogelijk warm water" tegen een
+warmwatersignaal; het oorzakenmodel over meerdere weken.
+
 ## Wat nog in de praktijk moet blijken
 
 - Of de drempels (25 % / 35 % voorspelfout, F ≥ 15, 21 dagen) in echte

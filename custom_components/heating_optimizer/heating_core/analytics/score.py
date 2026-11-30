@@ -29,11 +29,15 @@ a stated reference, so anyone can check it:
   and using less than the reference earns no extra points.
 
 * **Installation** (15 %): short cycling of a gas boiler in the last 24
-  hours, judged per hour: an hour with heat demand counts when at least
-  three short burner runs (< 10 min) start in it with short pauses (< 15
-  min). A single short run at the end of a heat request, or for hot water,
-  is normal. Measured directly (a burner signal) or indirectly (the power of
-  a smart plug, less certain). Not applied to heat pumps or other sources.
+  hours: a clock hour with heat demand counts when a short-cycling series
+  starts in it, i.e. at least three short burner runs (< 10 min) within
+  any 60 minutes (sliding, so a series across a clock hour is not missed)
+  with short pauses (< 15 min). A single short run at the end of a heat
+  request, or for hot water, is normal. Measured directly (a burner signal:
+  confirmed) or indirectly (the power of a smart plug: estimated). Scored
+  only when the burner detection is reliable (high or medium, see
+  ``analytics/boiler_analysis.py``); its reliability is the data quality
+  of this part. Not applied to heat pumps or other sources.
 
 A part without enough data is left out and the others are weighed up. Two
 numbers next to the score say how much that matters:
@@ -135,6 +139,9 @@ class ScoreInputs:
     cycling_hours: int | None = None
     cycling_demand_hours: int | None = None
     cycling_method: str | None = None  # direct / indirect
+    #: reliability of the burner detection (high / medium / low / insufficient) and why
+    boiler_reliability: str | None = None
+    boiler_reliability_reasons: list[str] | None = None
     #: data quality per part (0-1) and, for a part that is missing, why
     quality: dict[str, float] | None = None
     missing: dict[str, str] | None = None
