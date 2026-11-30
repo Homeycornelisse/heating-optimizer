@@ -1,0 +1,800 @@
+{
+ "entries": [
+  {
+   "assessment": {
+    "coverage": {
+     "cls": "insufficient",
+     "coverage": 0,
+     "parts": [
+      {
+       "available": false,
+       "part": "use",
+       "quality": null,
+       "reason": "no_gas_or_outdoor",
+       "score": null,
+       "weight": 40
+      },
+      {
+       "available": false,
+       "part": "waste",
+       "quality": null,
+       "reason": "no_heating_hours",
+       "score": null,
+       "weight": 20
+      },
+      {
+       "available": false,
+       "part": "comfort",
+       "quality": null,
+       "reason": "too_few_comfort_hours",
+       "score": null,
+       "weight": 25
+      },
+      {
+       "available": false,
+       "part": "installation",
+       "quality": null,
+       "reason": "no_boiler_power",
+       "score": null,
+       "weight": 15
+      }
+     ],
+     "reliability": 0,
+     "reliability_cls": "low"
+    },
+    "reasons": [
+     {
+      "code": "learning",
+      "parts": [
+       "use",
+       "waste",
+       "comfort",
+       "installation"
+      ],
+      "sign": 0
+     },
+     {
+      "code": "control_off",
+      "sign": -1
+     },
+     {
+      "code": "rooms_without_comfort",
+      "n": 1,
+      "sign": -1
+     }
+    ],
+    "reference_household_gas": 1100.0,
+    "score": null,
+    "season": "heating",
+    "season_mode": "auto",
+    "verdict": "unknown"
+   },
+   "control": {
+    "activated": null,
+    "away": false,
+    "bypass_hot": [],
+    "changes_today": 0,
+    "default_preheat_min": 60,
+    "dhw": null,
+    "entities": {
+     "default_preheat_min": "number.heating_optimizer_default_preheat_time",
+     "max_changes_per_day": "number.heating_optimizer_maximum_changes_per_day",
+     "max_offset": "number.heating_optimizer_maximum_sensor_compensation",
+     "max_temperature": "number.heating_optimizer_maximum_temperature",
+     "min_interval_min": "number.heating_optimizer_minimum_time_between_changes",
+     "mode": "select.heating_optimizer_automatic_control",
+     "season_mode": "select.heating_optimizer_season"
+    },
+    "log": [],
+    "max_changes_per_day": 40,
+    "max_offset": 3.0,
+    "max_temperature": 22.0,
+    "min_interval_min": 15,
+    "mode": "off",
+    "rooms": {
+     "01M8P1YEWZXQRX00VSH5JAFYF7": {
+      "allowed_drop": 0.5,
+      "comfort": 20.0,
+      "comfort_end_entity": null,
+      "comfort_problems": [],
+      "comfort_start_entity": null,
+      "comfort_times": null,
+      "compensate": true,
+      "decision": null,
+      "eco": 16.0,
+      "enabled": true,
+      "entities": {
+       "absence_delay": null,
+       "allowed_drop": "number.heating_optimizer_bedroom_allowed_drop_before_switching_back",
+       "comfort": "number.heating_optimizer_bedroom_comfort_temperature",
+       "compensate": "switch.heating_optimizer_bedroom_compensate_with_room_sensor",
+       "eco": "number.heating_optimizer_bedroom_eco_temperature",
+       "eco_on_absence": null,
+       "enabled": "switch.heating_optimizer_bedroom_automatic_control",
+       "heat_on_presence": null,
+       "max_setback": "number.heating_optimizer_bedroom_max_setback_below_comfort",
+       "presence_delay": null,
+       "window_delay": null
+      },
+      "max_setback": 0.0,
+      "no_effect_until": null,
+      "own_schedule": null,
+      "pause_reason": null,
+      "paused_until": null,
+      "presence": null,
+      "reading": null,
+      "room_sensor": null,
+      "schedule": null,
+      "schedule_name": null,
+      "schedule_next": null,
+      "schedule_source": null,
+      "schedule_state": null,
+      "uncontrolled_radiator": false,
+      "window_delay": 2,
+      "window_open_since": null,
+      "windows": []
+     }
+    }
+   },
+   "currency": "EUR",
+   "entry_id": "01M8P1YEWZ0H3KG66APWCHAM94",
+   "language": "en",
+   "last_update_success": true,
+   "notify": {
+    "all_types": [
+     "sensor",
+     "mould",
+     "window",
+     "control",
+     "weekly",
+     "airing"
+    ],
+    "enabled": false,
+    "targets": [],
+    "types": [
+     "airing",
+     "control",
+     "mould",
+     "sensor",
+     "weekly",
+     "window"
+    ]
+   },
+   "recommendations": [
+    {
+     "cause": "Heat flows in from heated neighbouring rooms, an open door or internal gains.",
+     "code": "heat_from_neighbours",
+     "comfort_impact": "none",
+     "confidence": "low",
+     "dismissed": false,
+     "dismissed_until": null,
+     "energy_saving": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Informational",
+      "provenance": "estimated",
+      "samples": 0,
+      "unit": "kWh",
+      "value": null
+     },
+     "evidence": {
+      "equilibrium_offset": {
+       "confidence": "low",
+       "high": 11.38,
+       "low": 11.38,
+       "note": "Equilibrium temperature without own heating minus outdoor temperature; a large value means heat from neighbouring rooms or internal gains",
+       "provenance": "estimated",
+       "samples": 1,
+       "unit": "\u00b0C",
+       "value": 11.38
+      },
+      "time_constant": {
+       "confidence": "low",
+       "high": 5.13,
+       "low": 5.13,
+       "note": "1R1C model, mean R\u00b2 1.00",
+       "provenance": "estimated",
+       "samples": 1,
+       "unit": "h",
+       "value": 5.13
+      }
+     },
+     "financial_saving": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Informational",
+      "provenance": "estimated",
+      "samples": 0,
+      "unit": "EUR",
+      "value": null
+     },
+     "key": "heat_from_neighbours:01M8P1YEWZXQRX00VSH5JAFYF7",
+     "kind": "info",
+     "problem": "Without own heating the room levels off about 11 \u00b0C above the outdoor temperature.",
+     "requires_installer": false,
+     "room": "Bedroom",
+     "room_id": "01M8P1YEWZXQRX00VSH5JAFYF7",
+     "suggestion": "Switching this room off saves less than its temperature drop suggests: part of the heat comes from other rooms. Closing the door keeps heat where it is used. Evaluate scenarios before changing schedules.",
+     "title": "Room is kept warm by the rest of the house",
+     "weight": 0
+    }
+   ],
+   "result": {
+    "data_quality": 0.0,
+    "generated_at": "2026-12-01T16:00:00+00:00",
+    "heat_cost_now": {
+     "kw": null,
+     "per_day": null,
+     "per_degree_month": null,
+     "per_hour": null
+    },
+    "heating_limit_details": {
+     "base_m3_per_day": null,
+     "change": null,
+     "days": 0,
+     "excluded": [],
+     "excluded_days": 0,
+     "fitness": "none",
+     "kinds": {},
+     "limit": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs 14 complete days with gas and outdoor data",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "\u00b0C",
+      "value": null
+     },
+     "m3_per_degree_day": null,
+     "r_squared": null,
+     "relearn": false,
+     "rmse": null,
+     "validation_error_pct": null,
+     "validation_mae": null
+    },
+    "issues": [
+     {
+      "code": "no_statistics",
+      "details": {},
+      "end": null,
+      "message": "Gas meter has no long-term statistics (state_class total/total_increasing needed)",
+      "severity": "warning",
+      "source": "sensor.gas_meter",
+      "start": null
+     }
+    ],
+    "reference_from": null,
+    "references": [],
+    "savings_breakdown": null,
+    "score_inputs": {
+     "boiler_median_minutes": null,
+     "boiler_short_share": null,
+     "boiler_starts": null,
+     "comfort_cold_share": null,
+     "comfort_deviation": null,
+     "comfort_hours": null,
+     "cycling_demand_hours": null,
+     "cycling_hours": null,
+     "cycling_method": null,
+     "cycling_share": null,
+     "cycling_status": null,
+     "heat_hours_per_day": null,
+     "missing": {
+      "comfort": "too_few_comfort_hours",
+      "installation": "no_boiler_power",
+      "use": "no_gas_or_outdoor",
+      "waste": "no_heating_hours"
+     },
+     "quality": null,
+     "use_expected": null,
+     "use_ratio": null,
+     "use_reference": null,
+     "use_week": null,
+     "waste_hours_per_day": null,
+     "waste_share": null
+    },
+    "values": {
+     "annual_heating_gas": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs the house heat loss",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "m\u00b3",
+      "value": null
+     },
+     "breakeven_cop": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs gas and electricity price",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": null,
+      "value": null
+     },
+     "gas_cost_month": {
+      "confidence": "high",
+      "high": null,
+      "low": null,
+      "note": "All gas use incl. hot water and cooking",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "EUR",
+      "value": 1.19
+     },
+     "gas_per_dd_baseline": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs 10 days with heating weather (baseline)",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "m\u00b3/DD",
+      "value": null
+     },
+     "gas_per_dd_week": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs 4 days with heating weather (last week)",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "m\u00b3/DD",
+      "value": null
+     },
+     "gas_today": {
+      "confidence": "high",
+      "high": null,
+      "low": null,
+      "note": null,
+      "provenance": "measured",
+      "samples": 0,
+      "unit": "m\u00b3",
+      "value": 0.955
+     },
+     "heat_cost_per_kwh": {
+      "confidence": "medium",
+      "high": null,
+      "low": null,
+      "note": "Per kWh useful heat; uses configured efficiency",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "EUR/kWh",
+      "value": 0.1422
+     },
+     "heating_cost_month": {
+      "confidence": "low",
+      "high": 1.01,
+      "low": 0.0,
+      "note": "Too few hours without heat demand to estimate hot-water/cooking baseline",
+      "provenance": "estimated",
+      "samples": 0,
+      "unit": "EUR",
+      "value": 1.01
+     },
+     "heating_cost_today": {
+      "confidence": "low",
+      "high": 1.01,
+      "low": 0.0,
+      "note": "Too few hours without heat demand to estimate hot-water/cooking baseline",
+      "provenance": "estimated",
+      "samples": 0,
+      "unit": "EUR",
+      "value": 1.01
+     },
+     "heating_gas_today": {
+      "confidence": "low",
+      "high": 0.805,
+      "low": 0.0,
+      "note": "Too few hours without heat demand to estimate hot-water/cooking baseline",
+      "provenance": "estimated",
+      "samples": 0,
+      "unit": "m\u00b3",
+      "value": 0.805
+     },
+     "heating_limit": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs 14 complete days with gas and outdoor data",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "\u00b0C",
+      "value": null
+     },
+     "house_heat_loss": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs \u226510 days with heating and temperature data (0)",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "W/K",
+      "value": null
+     },
+     "measured_savings_cost": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Automatic control has not been switched to active yet",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "EUR",
+      "value": null
+     },
+     "measured_savings_gas": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Automatic control has not been switched to active yet",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "m\u00b3",
+      "value": null
+     },
+     "measured_savings_percent": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Automatic control has not been switched to active yet",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "%",
+      "value": null
+     },
+     "outdoor_mean_72h": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs at least 43 hourly outdoor values",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "\u00b0C",
+      "value": null
+     },
+     "outdoor_now": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "No outdoor value in the last 3 hours",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "\u00b0C",
+      "value": null
+     },
+     "savings_potential": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "No recommendation with a quantified saving yet",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "EUR/year",
+      "value": null
+     },
+     "season_cost": {
+      "confidence": "insufficient",
+      "high": null,
+      "low": null,
+      "note": "Needs a house heat-loss estimate and prices",
+      "provenance": "calculated",
+      "samples": 0,
+      "unit": "EUR",
+      "value": null
+     }
+    }
+   },
+   "rooms": [
+    {
+     "area_id": "bedroom",
+     "batteries": [],
+     "name": "Bedroom",
+     "profile": {
+      "cooling_segments": [
+       {
+        "end": "2026-12-01T11:40:00+00:00",
+        "end_temp": 12.9,
+        "equilibrium": 11.9,
+        "notes": [],
+        "outdoor_mean": 0.52,
+        "r_squared": 1.0,
+        "rate": 0.97,
+        "reliable": true,
+        "start": "2026-12-01T02:00:00+00:00",
+        "start_temp": 18.4,
+        "tau_h": 5.13,
+        "ventilation_level": null
+       }
+      ],
+      "data_quality": 5.8,
+      "heating_segments": [
+       {
+        "end": "2026-12-01T15:50:00+00:00",
+        "end_temp": 17.7,
+        "interrupted": false,
+        "notes": [],
+        "overshoot": null,
+        "rate": 1.2,
+        "reached": false,
+        "reliable": true,
+        "setpoint": 18.0,
+        "start": "2026-12-01T12:00:00+00:00",
+        "start_temp": 13.1
+       }
+      ],
+      "humidity": {
+       "above_share": null,
+       "below_share": null,
+       "condensation_hours_per_day": null,
+       "lowest_room_temperature": 13.0,
+       "median_rh": null,
+       "surface_factor": 0.6
+      },
+      "ineffective_heating": [],
+      "issues": [],
+      "name": "Bedroom",
+      "room_id": "01M8P1YEWZXQRX00VSH5JAFYF7",
+      "values": {
+       "cooling_rate": {
+        "confidence": "low",
+        "high": 0.97,
+        "low": 0.97,
+        "note": null,
+        "provenance": "calculated",
+        "samples": 1,
+        "unit": "\u00b0C/h",
+        "value": 0.97
+       },
+       "equilibrium_offset": {
+        "confidence": "low",
+        "high": 11.38,
+        "low": 11.38,
+        "note": "Equilibrium temperature without own heating minus outdoor temperature; a large value means heat from neighbouring rooms or internal gains",
+        "provenance": "estimated",
+        "samples": 1,
+        "unit": "\u00b0C",
+        "value": 11.38
+       },
+       "heat_loss_coefficient": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Only available for rooms with a metered electric heater",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "W/K",
+        "value": null
+       },
+       "heating_hours_per_day": {
+        "confidence": "high",
+        "high": null,
+        "low": null,
+        "note": "Time with active heat request; not equal to energy",
+        "provenance": "measured",
+        "samples": 0,
+        "unit": "h/d",
+        "value": 0.4
+       },
+       "heating_rate": {
+        "confidence": "low",
+        "high": 1.2,
+        "low": 1.2,
+        "note": null,
+        "provenance": "calculated",
+        "samples": 1,
+        "unit": "\u00b0C/h",
+        "value": 1.2
+       },
+       "heatup_time": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "No completed heat-up periods found",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "min",
+        "value": null
+       },
+       "humidity_comfort": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Needs at least 24 h of humidity data (14 h)",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "%",
+        "value": null
+       },
+       "indoor_outdoor_slope": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Needs \u226524 h of hourly indoor and outdoor statistics",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "K/K",
+        "value": null
+       },
+       "min_safe_temperature": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Needs at least 24 h of humidity data (14 h)",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "\u00b0C",
+        "value": null
+       },
+       "mould_risk_hours": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Needs at least 24 h of humidity data (14 h)",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "h/d",
+        "value": null
+       },
+       "overshoot": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "No completed heat-up periods found",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "\u00b0C",
+        "value": null
+       },
+       "recovery_minutes_per_degree": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "No completed heat-up periods found",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "min/\u00b0C",
+        "value": null
+       },
+       "setpoint_deviation": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Less than 2 h with a held setpoint",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "\u00b0C",
+        "value": null
+       },
+       "stability": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Less than 2 h with a held setpoint",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "\u00b0C",
+        "value": null
+       },
+       "time_constant": {
+        "confidence": "low",
+        "high": 5.13,
+        "low": 5.13,
+        "note": "1R1C model, mean R\u00b2 1.00",
+        "provenance": "estimated",
+        "samples": 1,
+        "unit": "h",
+        "value": 5.13
+       },
+       "ventilation_effect": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "No ventilation entity configured",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "%",
+        "value": null
+       },
+       "window_open_heating_minutes": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Needs window sensors and heat-demand data",
+        "provenance": "calculated",
+        "samples": 0,
+        "unit": "min",
+        "value": null
+       }
+      }
+     },
+     "recommendations": [
+      {
+       "cause": "Heat flows in from heated neighbouring rooms, an open door or internal gains.",
+       "code": "heat_from_neighbours",
+       "comfort_impact": "none",
+       "confidence": "low",
+       "dismissed": false,
+       "dismissed_until": null,
+       "energy_saving": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Informational",
+        "provenance": "estimated",
+        "samples": 0,
+        "unit": "kWh",
+        "value": null
+       },
+       "evidence": {
+        "equilibrium_offset": {
+         "confidence": "low",
+         "high": 11.38,
+         "low": 11.38,
+         "note": "Equilibrium temperature without own heating minus outdoor temperature; a large value means heat from neighbouring rooms or internal gains",
+         "provenance": "estimated",
+         "samples": 1,
+         "unit": "\u00b0C",
+         "value": 11.38
+        },
+        "time_constant": {
+         "confidence": "low",
+         "high": 5.13,
+         "low": 5.13,
+         "note": "1R1C model, mean R\u00b2 1.00",
+         "provenance": "estimated",
+         "samples": 1,
+         "unit": "h",
+         "value": 5.13
+        }
+       },
+       "financial_saving": {
+        "confidence": "insufficient",
+        "high": null,
+        "low": null,
+        "note": "Informational",
+        "provenance": "estimated",
+        "samples": 0,
+        "unit": "EUR",
+        "value": null
+       },
+       "key": "heat_from_neighbours:01M8P1YEWZXQRX00VSH5JAFYF7",
+       "kind": "info",
+       "problem": "Without own heating the room levels off about 11 \u00b0C above the outdoor temperature.",
+       "requires_installer": false,
+       "room": "Bedroom",
+       "room_id": "01M8P1YEWZXQRX00VSH5JAFYF7",
+       "suggestion": "Switching this room off saves less than its temperature drop suggests: part of the heat comes from other rooms. Closing the door keeps heat where it is used. Evaluate scenarios before changing schedules.",
+       "title": "Room is kept warm by the rest of the house",
+       "weight": 0
+      }
+     ],
+     "room_id": "01M8P1YEWZXQRX00VSH5JAFYF7",
+     "sources": {
+      "climate": "climate.bedroom",
+      "heat_demand": null,
+      "humidity": null,
+      "temperature": null,
+      "ventilation": null
+     },
+     "ventilation_type": null
+    }
+   ],
+   "settings": {
+    "efficiency": null,
+    "electricity_price": null,
+    "gas_meter": "sensor.gas_meter",
+    "gas_price": 1.25,
+    "heat_source": "gas_boiler",
+    "known_heat_loss": null,
+    "outdoor_temperature": "sensor.outdoor"
+   },
+   "title": "Mock Title",
+   "update_interval_min": 30.0
+  }
+ ]
+}

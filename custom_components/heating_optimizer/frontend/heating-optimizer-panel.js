@@ -2271,7 +2271,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       if (f.multi) {
         const vals = e.data[f.key] || [];
         return `<div class="frow">${label}<div class="chips">${vals.map((v) => `<span class="echip">${esc(name(v))}<button class="xbtn" data-rf-del="${f.key}" data-val="${esc(v)}" aria-label="remove">×</button></span>`).join("")}</div>
-          ${this._entSelect(`id="${id}" data-rf-add="${f.key}"`, f, "", "+ " + this._rl("add"), vals)}</div>`;
+          ${this._entSelect(`id="${id}" data-rf-add="${f.key}"`, f, "", this._rl("add"), vals)}</div>`;
       }
       const cur = e.data[f.key] || "";
       const missing = cur && !this._hass.states[cur];

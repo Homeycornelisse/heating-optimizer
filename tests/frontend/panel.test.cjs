@@ -1,0 +1,255 @@
+/*
+ * Browser tests of the Heating Optimizer panel (SYNTHETIC data).
+ *
+ * The panel is loaded on its own in Chromium with a fake `hass` object that
+ * answers the websocket commands from tests/frontend/fixtures/result.json,
+ * changed per scenario. Run:  node tests/frontend/panel.test.cjs [screenshot-dir]
+ * Needs the `playwright` package and a Chromium it can launch.
+ */
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const PANEL = fs.readFileSync(path.join(ROOT, "custom_components/heating_optimizer/frontend/heating-optimizer-panel.js"), "utf8");
+const BASE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/result.json"), "utf8"));
+const SHOTS = process.argv[2] || null;
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let failures = 0;
+const check = (name, ok, detail = "") => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? " - " + detail : ""}`);
+  if (!ok) failures += 1;
+};
+
+/* A scored home: four parts, one missing, a heating limit with a structural change. */
+function scored() {
+  const d = clone(BASE);
+  const e = d.entries[0];
+  e.assessment = {
+    score: 57, verdict: "poor", season: "heating", season_mode: "auto",
+    reasons: [
+      { code: "use_physics", sign: -1, points: 16, pct: 42, week: 0.33, expected: 0.23 },
+      { code: "waste", sign: -1, points: 15, pct: 26, hours: 4.5, heat_hours: 17.5 },
+      { code: "comfort", sign: -1, points: 3, dev: 0.4, cold_pct: 1 },
+    ],
+    coverage: {
+      coverage: 85, reliability: 62, cls: "mostly", reliability_cls: "medium",
+      parts: [
+        { part: "use", weight: 40, available: true, score: 60, quality: 0.8, reason: null },
+        { part: "waste", weight: 20, available: true, score: 23, quality: 0.9, reason: null },
+        { part: "comfort", weight: 25, available: true, score: 90, quality: 0.76, reason: null },
+        { part: "installation", weight: 15, available: false, score: null, quality: null, reason: "no_boiler_power" },
+      ],
+    },
+  };
+  e.result = e.result || {};
+  e.result.values = e.result.values || {};
+  e.result.values.heating_limit = { value: 13.0, unit: "°C", provenance: "calculated", confidence: "low", low: 12.5, high: 14.0, samples: 85 };
+  e.result.heating_limit_details = {
+    fitness: "informative", relearn: true, excluded_days: 2, validation_error_pct: 62.9,
+    change: { on: "2026-11-09", before: 0.12, after: 0.32, change_pct: 160, kind: "unexplained", days_after: 21 },
+  };
+  e.result.references = [
+    { id: "a1b2c3d4e5f6", active: false, period_from: "2026-09-01", period_until: "2026-11-19", limit: 14, base: 0.2, slope: 0.27,
+      days: 80, r_squared: 0.84, validation_error_pct: 58, rmse_m3_per_day: 0.3, created_at: "2026-11-20T10:00:00",
+      replaced_at: "2026-11-30T10:00:00", replaced_reason: "meer ruimtes verwarmd",
+      heating_behaviour: { control_active_during_period: false, demand_hours_per_day: 6.2 } },
+    { id: "f6e5d4c3b2a1", active: true, period_from: "2026-11-30", period_until: "2027-01-10", limit: 13.5, base: 0.2, slope: 0.3,
+      days: 42, r_squared: 0.9, validation_error_pct: 18, rmse_m3_per_day: 0.25, created_at: "2027-01-11T10:00:00",
+      heating_behaviour: { control_active_during_period: true, demand_hours_per_day: 9.1 } },
+  ];
+  e.result.savings_breakdown = {
+    reference_id: "f6e5d4c3b2a1", since: "2027-01-11", days: 21, actual_m3: 60.2, expected_m3: 68.9, saved_m3: 8.7,
+    saved_low: 2.1, saved_high: 15.3, saved_pct: 12.6, valid: true, note: null, comfort_ok: true,
+    predicted: { value: 85, unit: "EUR", provenance: "estimated", confidence: "low" },
+  };
+  return d;
+}
+
+function insufficient() {
+  const d = scored();
+  const a = d.entries[0].assessment;
+  a.score = null;
+  a.verdict = "insufficient";
+  a.reasons = [{ code: "insufficient_coverage", sign: 0, pct: 25 }];
+  a.coverage = { coverage: 25, reliability: 10, cls: "insufficient", reliability_cls: "low",
+    parts: a.coverage.parts.map((p) => (p.part === "comfort" ? p : { ...p, available: false, score: null, quality: null, reason: p.reason || "no_data" })) };
+  a.coverage.parts[0].reason = "structural_change";
+  a.coverage.parts[1].reason = "no_heat_demand";
+  return d;
+}
+
+function longTexts() {
+  const d = scored();
+  const e = d.entries[0];
+  const long = "Woonkamer met open keuken en een hele lange naam die niet op een telefoonscherm past zonder af te breken";
+  e.rooms.forEach((r) => { r.name = long; });
+  e.assessment.reasons.unshift({ code: "finding", sign: -1, finding: "heating_window_open", room: long, hidden: false });
+  e.recommendations = [{ code: "heating_window_open", room: long, title: "Verwarmen met een open raam ".repeat(6), problem: "x ".repeat(200),
+    cause: "", suggestion: "", key: "k", kind: "energy", weight: 15, dismissed: false, energy_saving: {}, financial_saving: {}, confidence: "medium", evidence: {} }];
+  return d;
+}
+
+async function open(browser, viewport, data, { fail = false } = {}) {
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(String(err)));
+  await page.setContent("<!doctype html><html><head><meta name=viewport content='width=device-width'></head><body style='margin:0'></body></html>");
+  await page.addScriptTag({ content: PANEL });
+  await page.evaluate(({ data, fail, rooms }) => {
+    const el = document.createElement("heating-optimizer-panel");
+    document.body.appendChild(el);
+    const states = {
+      "sensor.bedroom_motion": { attributes: { friendly_name: "Bedroom motion", device_class: "motion" } },
+      "sensor.hall_motion": { attributes: { friendly_name: "Hall motion", device_class: "motion" } },
+      "binary_sensor.bedroom_motion": { attributes: { friendly_name: "Bewegingssensor slaapkamer", device_class: "motion" } },
+      "binary_sensor.desk": { attributes: { friendly_name: "Bureau aanwezigheid", device_class: "occupancy" } },
+      "climate.bedroom": { attributes: { friendly_name: "Thermostaat slaapkamer" } },
+    };
+    el.hass = {
+      language: "nl", states, themes: {}, user: { is_admin: true },
+      callWS: async (msg) => {
+        if (fail) throw new Error("Verbinding met Home Assistant verbroken");
+        if (msg.type === "heating_optimizer/result") return data;
+        if (msg.type === "heating_optimizer/rooms") return rooms;
+        if (msg.type === "heating_optimizer/boiler") return { boiler: {}, now: null, day: null };
+        return {};
+      },
+      callService: async () => {},
+    };
+  }, { data, fail, rooms: { rooms: [{ room_id: data.entries[0].rooms[0].room_id, name: "Slaapkamer", data: { area_id: "slaapkamer", climate_entity: "climate.bedroom", presence_sensor: "binary_sensor.bedroom_motion" } }], areas: [{ area_id: "slaapkamer", name: "Slaapkamer" }] } });
+  await page.waitForTimeout(400);
+  return { page, errors };
+}
+
+const shadow = (page, fn, arg) => page.evaluate(({ fn, arg }) => {
+  const root = document.querySelector("heating-optimizer-panel").shadowRoot;
+  return new Function("root", "arg", fn)(root, arg);
+}, { fn, arg });
+
+async function noOverflow(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector("heating-optimizer-panel").shadowRoot;
+    const vw = window.innerWidth;
+    // elements inside a horizontally scrolling strip (the tab bar) may extend past the edge
+    const inScroller = (n) => {
+      for (let p = n.parentElement; p; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowX;
+        if (o === "auto" || o === "scroll") return true;
+      }
+      return false;
+    };
+    const wide = [...root.querySelectorAll("*")].filter((n) => n.getBoundingClientRect().right > vw + 1 && n.getBoundingClientRect().width > 0 && !inScroller(n))
+      .map((n) => `${n.tagName.toLowerCase()}.${[...n.classList].join(".")}`);
+    return { ok: document.documentElement.scrollWidth <= vw + 1 && wide.length === 0, wide: wide.slice(0, 5) };
+  });
+}
+
+async function shot(page, name) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true });
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const views = { desktop: { width: 1280, height: 900 }, mobile: { width: 390, height: 844 } };
+  for (const [vname, vp] of Object.entries(views)) {
+    // 1. scored home: coverage line, "Wat is gemeten", missing part with reason and need
+    let { page, errors } = await open(browser, vp, scored());
+    check(`${vname}: no script errors`, errors.length === 0, errors.join(" | "));
+    const cov = await shadow(page, "return root.querySelector('.hcov')?.textContent || ''");
+    check(`${vname}: coverage and reliability shown`, /Meetdekking 85%/.test(cov) && /betrouwbaarheid middel/.test(cov) && /grotendeels onderbouwd/.test(cov), cov);
+    await shadow(page, "root.querySelector('details.hwhy').open = true");
+    const parts = await shadow(page, "return [...root.querySelectorAll('.covlist li')].map((li) => li.textContent.trim())");
+    check(`${vname}: 'Wat is gemeten' lists all four parts`, parts.length === 4, JSON.stringify(parts));
+    check(`${vname}: missing part says why and what is needed`, parts.some((t) => /installatie/.test(t) && /ontbreekt/.test(t) && /stroommeting/.test(t)));
+    let ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (overview)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-overview`);
+    // heating limit details on the control tab
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Regeling/.test(t.textContent))?.click()");
+    await page.waitForTimeout(200);
+    const lim = await shadow(page, "return root.textContent");
+    check(`${vname}: heating limit band, fitness and change shown`,
+      /waarschijnlijk tussen 12,5 en 14,0/.test(lim) && /Ter informatie/.test(lim) && /veranderde blijvend/.test(lim), "");
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (control)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-control`);
+    // reference models and savings on the details tab
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Details/.test(t.textContent))?.click()");
+    await page.waitForTimeout(200);
+    const det = await shadow(page, "return root.textContent");
+    check(`${vname}: reference history and savings with margin shown`,
+      /Referentiemodel/.test(det) && /f6e5d4c3b2a1/.test(det) && /a1b2c3d4e5f6/.test(det) && /Geschatte besparing/.test(det) && /\(2 tot 15\)/.test(det), "");
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (details)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-details`);
+    await page.close();
+
+    // 2. too little measured: no total score, reasons per part
+    ({ page, errors } = await open(browser, vp, insufficient()));
+    const hero = await shadow(page, "return root.querySelector('.hero')?.textContent || ''");
+    check(`${vname}: insufficient coverage shows no score`, /Te weinig gemeten/.test(hero) && !/\b57\b/.test(hero), "");
+    await shadow(page, "root.querySelector('details.hwhy').open = true");
+    const miss = await shadow(page, "return root.querySelector('.covlist')?.textContent || ''");
+    check(`${vname}: structural change and missing heat demand explained`, /blijvend veranderd/.test(miss) && /warmtevraag/.test(miss), "");
+    await shot(page, `${vname}-insufficient`);
+    await page.close();
+
+    // 3. long texts must wrap, not push the page wider
+    ({ page, errors } = await open(browser, vp, longTexts()));
+    ov = await noOverflow(page);
+    check(`${vname}: long texts wrap`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-long`);
+    await page.close();
+
+    // 4. connection error is shown, not a blank page
+    ({ page, errors } = await open(browser, vp, scored(), { fail: true }));
+    const err = await shadow(page, "return root.textContent");
+    check(`${vname}: error message shown`, /Verbinding met Home Assistant verbroken/.test(err), "");
+    await page.close();
+
+    // 5. room editor: native selects, several presence sensors
+    ({ page, errors } = await open(browser, vp, scored()));
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Instellingen/.test(t.textContent))?.click()");
+    await page.waitForTimeout(200);
+    await shadow(page, "root.querySelector('[data-room-edit]:not([data-room-edit=\\'\\'])')?.click()");
+    await page.waitForTimeout(400);
+    const sel = await shadow(page, `
+      const s = root.querySelector('select[data-rf-add="presence_sensor"]');
+      if (!s) return null;
+      return { options: [...s.options].map((o) => o.textContent), chips: [...root.querySelectorAll('.echip')].map((c) => c.textContent) };`);
+    check(`${vname}: presence uses a native select with matching sensors`, !!sel && sel.options.some((o) => /Bureau aanwezigheid/.test(o)), JSON.stringify(sel));
+    check(`${vname}: existing sensor shown as a chip`, !!sel && sel.chips.some((c) => /Bewegingssensor slaapkamer/.test(c)), "");
+    if (sel) {
+      await page.evaluate(() => {
+        const root = document.querySelector("heating-optimizer-panel").shadowRoot;
+        const s = root.querySelector('select[data-rf-add="presence_sensor"]');
+        s.value = "binary_sensor.desk";
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await page.waitForTimeout(200);
+      const chips = await shadow(page, "return [...root.querySelectorAll('.echip')].map((c) => c.textContent)");
+      check(`${vname}: adding a second presence sensor works`, chips.some((c) => /Bureau aanwezigheid/.test(c)), JSON.stringify(chips));
+    }
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (room editor)`, ov.ok, ov.wide.join(", "));
+    // the editor scrolls inside the sheet: the save button can be reached
+    const reach = await page.evaluate(() => {
+      const root = document.querySelector("heating-optimizer-panel").shadowRoot;
+      const body = root.querySelector(".mbody");
+      if (!body) return false;
+      body.scrollTop = body.scrollHeight;
+      const btn = root.querySelector("[data-rf-save]").getBoundingClientRect();
+      return btn.top >= 0 && btn.bottom <= window.innerHeight;
+    });
+    check(`${vname}: save button reachable in the room editor`, reach, "");
+    await shot(page, `${vname}-room-editor`);
+    await page.close();
+  }
+  await browser.close();
+  console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
+  process.exit(failures ? 1 : 0);
+})();
