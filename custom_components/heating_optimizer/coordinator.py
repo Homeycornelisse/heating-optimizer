@@ -188,7 +188,48 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="analysis_failed", translation_placeholders={"error": str(err)}
             ) from err
+        try:
+            await self._add_boiler(result)
+        except Exception as err:  # noqa: BLE001 - boiler data is optional for the score
+            _LOGGER.debug("Boiler data for the score not available: %s", err)
         if self.store is not None and self.store.reference is None and result.reference_candidate:
             # Freeze the house's gas model from before automatic control.
             self.store.set_reference(result.reference_candidate)
         return result
+
+    async def _add_boiler(self, result: HomeResult) -> None:
+        """Burner starts of the last 24 h, for the installation part of the score."""
+        from datetime import timedelta as _td
+
+        from homeassistant.components.recorder import get_instance, history
+        from homeassistant.util import dt as dt_util
+
+        from .heating_core.analytics.boiler import analyze_boiler, running_periods
+
+        cfg = self.store.boiler if self.store is not None else {}
+        power = cfg.get("power_entity")
+        si = getattr(result, "score_inputs", None)
+        if not power or si is None:
+            return
+        threshold = float(cfg.get("burner_threshold") or cfg.get("run_threshold") or 20.0)
+        end = dt_util.utcnow()
+        start = end - _td(hours=24)
+        states = await get_instance(self.hass).async_add_executor_job(
+            lambda: history.get_significant_states(
+                self.hass, start, end, entity_ids=[power], significant_changes_only=False,
+                minimal_response=False, no_attributes=True, include_start_time_state=True,
+            )
+        )
+        points = []
+        for s in states.get(power, []):
+            try:
+                v = float(s.state)
+            except ValueError:
+                v = None
+            points.append((max(s.last_changed, start), v))
+        if not points:
+            return
+        report = analyze_boiler(running_periods(points, threshold, end))
+        si.boiler_starts = report.starts
+        si.boiler_short_share = round(report.short_runs / report.starts, 3) if report.starts else 0.0
+        si.boiler_median_minutes = report.median_run_minutes

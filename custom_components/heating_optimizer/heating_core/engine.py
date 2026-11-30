@@ -394,7 +394,10 @@ def analyze_home(data: HomeData) -> HomeResult:
     cost_now = heat_cost_now(loss.ua.value, out_now.value, hc)
     score_inputs = _score_inputs(
         data, profiles, recs, daily_rows, raw_days, limit_fit,
-        ua=loss.ua.value if gas_source and loss.ua.is_known else None,
+        # Physics only with a heat loss from outside the gas meter (energy
+        # label, calculation). A value measured from the same gas use would
+        # compare the house with itself and call it physics.
+        ua=cfg.known_heat_loss if gas_source and cfg.known_heat_loss else None,
         efficiency=cfg.heat_source.effective_efficiency,
     )
 

@@ -2,6 +2,18 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0] - 2026-11-30
+
+### Gewijzigd
+- Stookscore, verbruik: de "natuurkundige" vergelijking gebruikt alleen nog
+  een warmteverlies dat je zelf opgeeft (energielabel, berekening). Een
+  warmteverlies dat uit je eigen gasmeter is gemeten vergeleek het huis met
+  zichzelf; dan wordt nu vergeleken met je eigen huis, en dat staat erbij.
+- De score heeft een vierde onderdeel: **installatie** (15 %). Uit de
+  stroommeting van de ketel: hoeveel branderbeurten in 24 uur korter dan
+  10 minuten waren (pendelen). Weging nu verbruik 40 %, verspilling 20 %,
+  comfort 25 %, installatie 15 %.
+
 ## [0.17.3] - 2026-11-30
 
 ### Opgelost

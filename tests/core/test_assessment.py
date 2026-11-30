@@ -86,9 +86,9 @@ def test_score_from_measured_parts_only():
                       waste_share=0.1, waste_hours_per_day=0.8, heat_hours_per_day=8.0, comfort_deviation=0.7)
     window = Finding("heating_window_open:r1", "heating_window_open", "Bedroom")
     a = assess([window], control_mode="off", inputs=bad, **base)
-    # use 70/100 -> 14 lost (45 %), waste 70/100 -> 8 lost (25 %), comfort 80/100 -> 6 lost (30 %)
-    assert a.score == 100 - 14 - 8 - 6 and a.verdict == "fair"
-    assert [r["points"] for r in a.reasons[:3]] == [14, 8, 6]
+    # installation unknown: weights 40/20/25 of 85. use 70 -> 14 lost, comfort 80 -> 6, waste 70 -> 7
+    assert a.score == 100 - 14 - 7 - 6 and a.verdict == "fair"
+    assert [r["points"] for r in a.reasons[:3]] == [14, 7, 6]
     # advice and settings explain, but carry no points
     assert all("points" not in r for r in a.reasons if r["code"] in ("finding", "control_off"))
     # the same measurements with other advice give the same score
@@ -103,7 +103,7 @@ def test_score_with_missing_parts_and_special_cases():
     a = assess([Finding("x:1", "sensor_flatline")], control_mode="shadow", inputs=only_waste, **base)
     assert a.score == 40  # waste alone: 100 - 300·0.2
     learning = next(r for r in a.reasons if r["code"] == "learning")
-    assert learning["parts"] == ["use", "comfort"]
+    assert learning["parts"] == ["use", "comfort", "installation"]
     assert not any(r["code"] == "finding" for r in a.reasons)  # data findings are not reasons
     assert any(r["code"] == "rooms_without_comfort" for r in a.reasons)
     none = assess([], control_mode="active", inputs=ScoreInputs(), **base)

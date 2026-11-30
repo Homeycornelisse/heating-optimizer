@@ -100,3 +100,31 @@ async def test_reference_is_stored_once_and_passed_back(hass: HomeAssistant) -> 
         await coordinator.async_refresh()
     assert seen[0] is None and seen[1]["slope"] == 0.3
     assert store.reference["n"] == 1  # frozen: the second candidate did not replace it
+
+
+async def test_boiler_starts_reach_the_score(hass: HomeAssistant, freezer) -> None:
+    """Six short burner runs in the last hours end up in the installation part (SYNTHETIC)."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+    real_now = dt_util.utcnow()
+    entry = await _entry(hass)
+    freezer.move_to(real_now - timedelta(hours=3))
+    hass.states.async_set("sensor.cv", "2")
+    await hass.async_block_till_done()
+    for _ in range(8):
+        freezer.tick(timedelta(minutes=10))
+        hass.states.async_set("sensor.cv", "80")
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=2))
+        hass.states.async_set("sensor.cv", "2")
+        await hass.async_block_till_done()
+    freezer.move_to(real_now)
+    await async_wait_recording_done(hass)
+    await entry.runtime_data.store.async_set_boiler({"power_entity": "sensor.cv", "burner_threshold": 60})
+    coordinator = entry.runtime_data.coordinator
+    await coordinator.async_refresh()
+    si = coordinator.data.score_inputs
+    assert si.boiler_starts == 8 and si.boiler_short_share == 1.0 and si.boiler_median_minutes == 2.0

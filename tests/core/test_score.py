@@ -52,7 +52,7 @@ def test_parts_and_combination():
     parts = part_scores(ScoreInputs(use_ratio=1.1, waste_share=0.05, comfort_deviation=0.2))
     assert parts == {"use": 85, "waste": 85, "comfort": 100}
     score, lost = combine(parts)
-    assert score == 100 - sum(lost.values()) and lost == {"use": 7, "waste": 4, "comfort": 0}
+    assert score == 100 - sum(lost.values()) and lost == {"use": 7, "waste": 4, "comfort": 0}  # of 85
     assert combine({}) == (None, {})
 
 
@@ -62,3 +62,10 @@ def test_comfort_counts_cold_hours_and_is_the_worse_of_two():
     assert part_scores(ScoreInputs(comfort_deviation=1.2))["comfort"] == 60
     # using much less gas than the reference earns nothing extra
     assert part_scores(ScoreInputs(use_ratio=0.6))["use"] == 100
+
+
+def test_installation_part_from_short_burner_runs():
+    assert part_scores(ScoreInputs(boiler_starts=93, boiler_short_share=1.0))["installation"] == 25
+    assert part_scores(ScoreInputs(boiler_starts=20, boiler_short_share=0.2))["installation"] == 100
+    assert part_scores(ScoreInputs(boiler_starts=4, boiler_short_share=1.0))["installation"] == 100  # too few starts
+    assert "installation" not in part_scores(ScoreInputs())

@@ -87,7 +87,7 @@ const I18N = {
     why_control_off: "De automatische regeling staat uit.", why_rooms_without_comfort: "{n} ruimte(s) zonder comforttijd: die verwarmen op de eigen thermostaat.",
     why_use_up: "Deze week {pct}% meer gas dan normaal voor hetzelfde weer.", why_use_down: "Deze week {pct}% minder gas dan normaal voor hetzelfde weer.",
     why_use_same: "Je gasverbruik is normaal voor dit weer.",
-    why_use_physics_more: "Verbruik: {pct}% meer gas dan je huis volgens zijn warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag, zonder warm water).",
+    why_use_physics_more: "Verbruik: {pct}% meer gas dan je huis volgens het opgegeven warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag, zonder warm water).",
     why_use_physics_less: "Verbruik: {pct}% minder gas dan je huis volgens zijn warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag).",
     why_use_physics_same: "Verbruik: precies wat je huis volgens zijn warmteverlies nodig heeft ({week} m³ per graaddag).",
     why_use_own_history_more: "Verbruik: deze week {pct}% meer gas per graaddag dan je huis eerder nodig had ({week} tegen {expected} m³, zonder warm water).",
@@ -100,12 +100,13 @@ const I18N = {
     why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur.",
     why_comfort_cold: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur; {cold}% van de comforturen was een ruimte meer dan 1 °C te koud.",
     why_learning: "Nog aan het leren: {parts}. Die tellen mee zodra er genoeg metingen zijn.",
-    part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", part_installation: "installatie",
+    why_installation: "Installatie: de brander ging {starts} keer aan in 24 uur, {pct}% daarvan korter dan 10 minuten (meestal {median} min). Veel korte branderbeurten (pendelen) kosten rendement; vaak staat het cv-vermogen van de ketel te hoog voor het huis.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Verbruik, verspilling en comfort zitten goed.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
-    whyScore: "Waarom deze score?", scoreHelp: "De score komt alleen uit metingen: verbruik (45%), verspilling (25%) en comfort (30%). Bij elk onderdeel staat waarmee vergeleken wordt. Adviezen en instellingen verklaren de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze met de metingen doen. Sensorproblemen tellen niet mee.",
+    whyScore: "Waarom deze score?", scoreHelp: "De score komt alleen uit metingen: verbruik (40%), verspilling (20%), comfort (25%) en installatie (15%). Bij elk onderdeel staat waarmee vergeleken wordt. Adviezen en instellingen verklaren de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze met de metingen doen. Sensorproblemen tellen niet mee.",
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
@@ -335,12 +336,13 @@ const I18N = {
     why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature.",
     why_comfort_cold: "Comfort: rooms are on average {dev} °C away from their set temperature; {cold}% of the comfort hours a room was more than 1 °C too cold.",
     why_learning: "Still learning: {parts}. They count once there are enough measurements.",
-    part_use: "use", part_waste: "waste", part_comfort: "comfort", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    part_use: "use", part_waste: "waste", part_comfort: "comfort", part_installation: "installation",
+    why_installation: "Installation: the burner started {starts} times in 24 hours, {pct}% of them shorter than 10 minutes (typically {median} min). Many short burner runs (short cycling) cost efficiency; often the boiler's heating power is set too high for the house.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Use, waste and comfort are good.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
-    whyScore: "Why this score?", scoreHelp: "The score comes only from measurements: use (45%), waste (25%) and comfort (30%). Each part says what it is compared with. Advice and settings explain the score but carry no points themselves: they only count through what they do to the measurements. Sensor problems do not count.",
+    whyScore: "Why this score?", scoreHelp: "The score comes only from measurements: use (40%), waste (20%), comfort (25%) and installation (15%). Each part says what it is compared with. Advice and settings explain the score but carry no points themselves: they only count through what they do to the measurements. Sensor problems do not count.",
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
@@ -1966,7 +1968,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (r.code === "comfort" && r.cold_pct != null) return t("comfort_cold").replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct);
     if (r.code === "learning") return t("learning").replace("{parts}", (r.parts || []).map((p) => this._t("part_" + p)).join(", "));
     return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "")
-      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–");
+      .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–").replace("{starts}", r.starts ?? "–").replace("{median}", num(r.median, 1));
   }
 
   _hero(entry, currency) {

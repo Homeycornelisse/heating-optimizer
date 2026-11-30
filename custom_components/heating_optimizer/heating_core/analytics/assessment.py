@@ -232,7 +232,13 @@ def assess(
             "dev": inputs.comfort_deviation,
             "cold_pct": round(inputs.comfort_cold_share * 100) if inputs.comfort_cold_share is not None else None,
         })
-    missing = [k for k in ("use", "waste", "comfort") if k not in parts]
+    if "installation" in parts:
+        reasons.append({
+            "code": "installation", "sign": -1 if lost["installation"] else 1, "points": lost["installation"],
+            "starts": inputs.boiler_starts, "pct": round(inputs.boiler_short_share * 100),
+            "median": inputs.boiler_median_minutes,
+        })
+    missing = [k for k in ("use", "waste", "comfort", "installation") if k not in parts]
     if missing:
         reasons.append({"code": "learning", "sign": 0, "parts": missing})
 

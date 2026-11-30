@@ -457,16 +457,19 @@ De score komt alleen uit metingen, elk met een genoemde referentie:
 
 | Onderdeel | Gewicht | Meting | Punten van het onderdeel |
 |---|---|---|---|
-| Verbruik | 45 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1); niets af bij 1 of lager |
-| Verspilling | 25 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door het aantal uren per dag dat er ergens warmte werd gevraagd (maximaal 100 %) | 100 − 300 × aandeel |
-| Comfort | 30 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
+| Verbruik | 40 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1); niets af bij 1 of lager |
+| Verspilling | 20 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door het aantal uren per dag dat er ergens warmte werd gevraagd (maximaal 100 %) | 100 − 300 × aandeel |
+| Installatie | 15 | Branderbeurten in de laatste 24 uur (uit de stroommeting van de ketel) en het deel korter dan 10 minuten; minder dan 6 starts telt altijd als goed | 100 − 100 × (deel kort − 0,25) |
+| Comfort | 25 | Gemiddelde absolute afwijking van de ingestelde temperatuur (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
 
 Minder gas dan de referentie levert geen extra punten op (verbruik maximaal
 100), en te koude comforturen kosten punten. Zo wordt zuinig zijn door het
 koud te hebben niet beloond.
 
-**Referentie voor verbruik.** Met een bekend warmteverlies UA (W/K) is dat
-de natuurkunde: `UA × 24 / 1000 / (9,769 × rendement)` m³ per graaddag. Graaddagen
+**Referentie voor verbruik.** Met een warmteverlies UA (W/K) dat de gebruiker
+zelf opgeeft (energielabel, warmteverliesberekening) is dat de natuurkunde. Een
+warmteverlies gemeten uit de eigen gasmeter telt hier niet, want dan vergelijk
+je het huis met zichzelf. De formule: `UA × 24 / 1000 / (9,769 × rendement)` m³ per graaddag. Graaddagen
 tellen vanaf de stookgrens, en dat is precies waar UA × (stookgrens − T_buiten)
 het warmteverlies is dat de ketel moet leveren. Zonder UA is de referentie
 het eigen huis:

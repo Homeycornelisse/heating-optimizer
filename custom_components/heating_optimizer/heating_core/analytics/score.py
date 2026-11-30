@@ -3,27 +3,35 @@
 The score answers "how well do I heat?" from three measurements, each with
 a stated reference, so anyone can check it:
 
-* **Use** (45 %): gas for heating per degree day in the last 7
+* **Use** (40 %): gas for heating per degree day in the last 7
   days, against a reference. Hot water and cooking are taken out first
   (the flat base load of the heating-limit fit).
 
-  - With a known house heat loss (W/K) the reference is physics: what the
-    house needs, ``UA × 24 h / (gas energy × efficiency)`` m³ per degree day.
+  - With a house heat loss (W/K) the user provided (energy label,
+    calculation) the reference is physics: what the house needs,
+    ``UA × 24 h / (gas energy × efficiency)`` m³ per degree day. A heat loss
+    measured from the gas meter is not used here: that would compare the
+    house with itself.
   - Otherwise the reference is the house itself: its gas model from before
     automatic control, frozen once learned, so it does not move along with
     the savings the control makes. Until then the earlier weeks are used
     (that reference moves along, and is labelled so). Both catch getting
     worse, not a house that was always wasteful.
 
-* **Waste** (25 %): of all hours that rooms ask for heat, the share that is
+* **Waste** (20 %): of all hours that rooms ask for heat, the share that is
   measured waste: heating with a window or door open, heating that did not
   warm the room, and a radiator without thermostat head overheating a room.
 
-* **Comfort** (30 %): how far rooms are from their set temperature on
+* **Comfort** (25 %): how far rooms are from their set temperature on
   average, and the share of comfort hours (set to at least the minimum
   comfort temperature) in which a room was more than 1 °C too cold; the
   worse of the two counts. Saving gas by being cold is not smart heating,
   and using less than the reference earns no extra points.
+
+* **Installation** (15 %): the boiler in the last 24 hours, from its
+  power measurement. Many burner runs shorter than 10 minutes (short
+  cycling) cost efficiency and wear; usually the boiler's maximum heating
+  power is set too high for the house. Up to a quarter short is normal.
 
 A part without enough data is left out and the others are weighed up; with
 no part known there is no score.
@@ -39,8 +47,10 @@ from typing import Any
 from .heating_limit import learn_heating_limit
 
 GAS_KWH_PER_M3 = 9.769
-#: Comfort weighs as much as waste: saving gas by being cold is not smart heating.
-WEIGHTS = {"use": 45, "waste": 25, "comfort": 30}
+#: Comfort weighs more than waste: saving gas by being cold is not smart heating.
+WEIGHTS = {"use": 40, "waste": 20, "comfort": 25, "installation": 15}
+#: Fewer burner starts than this a day is never "short cycling".
+MIN_STARTS_FOR_CYCLING = 6
 MIN_WEEK_DAYS = 4
 MIN_DD = 1.0
 
@@ -62,6 +72,10 @@ class ScoreInputs:
     #: temperature) in which the room was more than 1 °C too cold
     comfort_cold_share: float | None = None
     comfort_hours: float | None = None
+    #: boiler in the last 24 h: burner starts and the share shorter than 10 min
+    boiler_starts: int | None = None
+    boiler_short_share: float | None = None
+    boiler_median_minutes: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in self.__slots__}
@@ -134,6 +148,12 @@ def part_scores(inputs: ScoreInputs) -> dict[str, int]:
         comfort.append(_clamp(100 - 250 * inputs.comfort_cold_share))
     if comfort:
         out["comfort"] = min(comfort)
+    if inputs.boiler_starts is not None and inputs.boiler_short_share is not None:
+        if inputs.boiler_starts < MIN_STARTS_FOR_CYCLING:
+            out["installation"] = 100
+        else:
+            # up to a quarter of the runs short is normal; all short costs 75 points
+            out["installation"] = _clamp(100 - 100 * max(0.0, inputs.boiler_short_share - 0.25))
     return out
 
 
