@@ -204,7 +204,8 @@ class ControlManager:
         self._listeners.append(async_track_time_interval(self.hass, self._tick, CONTROL_TICK))
         watch: list[str] = []
         for rc in self.rooms.values():
-            watch += [e for e in (rc.climate, rc.schedule, rc.comfort_start, rc.comfort_end, rc.presence) if e]
+            watch += [e for e in (rc.climate, rc.schedule, rc.comfort_start, rc.comfort_end) if e]
+            watch += rc.presence
             watch += rc.windows
         watch += self.away_persons + ([self.away_switch] if self.away_switch else [])
         if watch:
@@ -375,17 +376,21 @@ class ControlManager:
         """
         if not rc.presence:
             return None
-        st = self.hass.states.get(rc.presence)
-        if st is None or st.state not in ("on", "off"):
+        # Several sensors in one room: someone is there when any of them sees
+        # them. A sensor that does not see you (behind a cupboard, sitting
+        # still at the desk) does not make the room empty.
+        states = [st for e in rc.presence if (st := self.hass.states.get(e)) is not None and st.state in ("on", "off")]
+        if not states:
             return None
+        on = [st for st in states if st.state == "on"]
         absence = timedelta(minutes=room.absence_delay_min)
-        if st.state == "on":
+        if on:
             if room.last_seen is None or now - room.last_seen >= absence:
-                # a new stay (after a restart: from when the sensor switched on)
-                room.first_seen = st.last_changed if room.last_seen is None else now
+                # a new stay (after a restart: from when a sensor switched on)
+                room.first_seen = min(st.last_changed for st in on) if room.last_seen is None else now
             room.last_seen = now
         elif room.last_seen is None:
-            room.last_seen = st.last_changed  # after a restart: last detection
+            room.last_seen = max(st.last_changed for st in states)  # after a restart: last detection
         if now - room.last_seen >= absence:
             room.first_seen = None
             return False

@@ -65,7 +65,8 @@ class RoomConfig:
     humidity: str | None = None
     valve_position: str | None = None
     windows: list[str] = field(default_factory=list)
-    presence: str | None = None
+    #: Presence/motion sensors; the room counts as occupied when any of them sees someone.
+    presence: list[str] = field(default_factory=list)
     #: More room temperature sensors; the control regulates on the average
     #: of all trusted sensors and thermostats in the room.
     extra_temperatures: list[str] = field(default_factory=list)

@@ -144,7 +144,7 @@ kiezen.
 | Weekschema / comfort vanaf–tot | Wanneer het warm moet zijn: een eigen weekschema (in het paneel), een `schedule`, of twee tijd-entiteiten. |
 | Warmtevraag, ventielstand | Laat zien of en hoe hard de radiator vraagt. |
 | Raam- en deursensoren | Na de raamwachttijd gaat de verwarming omlaag. |
-| Aanwezigheidssensor | Voor verwarmen op aanwezigheid. |
+| Aanwezigheidssensoren | Voor verwarmen op aanwezigheid. Meerdere mogelijk: bezet zodra één sensor iemand ziet, leeg als geen enkele sensor iemand ziet gedurende de afwezigheidstijd. |
 | Luchtvochtigheid, ventilatie | Voor schimmel- en ventilatieadvies. |
 | Vermogen, energie, aanvoer/retour | Voor elektrische verwarming of extra ketelinzicht. |
 | Batterijen | Extra batterij-entiteiten om te bewaken (die van de thermostaat worden vanzelf gevonden). |

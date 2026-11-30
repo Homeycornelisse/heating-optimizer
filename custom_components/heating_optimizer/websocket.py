@@ -84,7 +84,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "comfort_problems": ci["problems"],
             "own_schedule": control.own_schedule(room_id),
             "presence": {
-                "sensor": rc.presence,
+                "sensors": list(rc.presence),
                 "heat_on_presence": room.heat_on_presence,
                 "eco_on_absence": room.eco_on_absence,
                 "presence_delay": room.presence_delay_min,

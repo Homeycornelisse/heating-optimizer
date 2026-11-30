@@ -185,7 +185,7 @@ ROOM_ENTITIES_SCHEMA = vol.Schema(
                 multiple=True,
             )
         ),
-        vol.Optional(CONF_PRESENCE): _ent("binary_sensor", ["occupancy", "presence", "motion"]),
+        vol.Optional(CONF_PRESENCE): _ent("binary_sensor", ["occupancy", "presence", "motion"], multiple=True),
         vol.Optional(CONF_POWER): _ent("sensor", "power"),
         vol.Optional(CONF_ENERGY): _ent("sensor", "energy"),
         vol.Optional(CONF_FLOW_TEMP): _ent("sensor", "temperature"),
@@ -393,8 +393,8 @@ def suggest_room_entities(hass: HomeAssistant, area_id: str) -> dict[str, Any]:
         elif entry.domain == "binary_sensor":
             if device_class in ("window", "door", "opening"):
                 windows.append(eid)
-            elif device_class in ("occupancy", "presence", "motion") and CONF_PRESENCE not in out:
-                out[CONF_PRESENCE] = eid
+            elif device_class in ("occupancy", "presence", "motion"):
+                out.setdefault(CONF_PRESENCE, []).append(eid)
     if windows:
         out[CONF_WINDOWS] = windows
     return out
@@ -455,6 +455,8 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             else:
                 return self.async_update_and_abort(self._get_entry(), subentry, data=data)
         current = {k: v for k, v in subentry.data.items() if k in ROOM_ENTITY_KEYS}
+        if isinstance(current.get(CONF_PRESENCE), str):
+            current[CONF_PRESENCE] = [current[CONF_PRESENCE]]
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(ROOM_ENTITIES_SCHEMA, user_input or current),

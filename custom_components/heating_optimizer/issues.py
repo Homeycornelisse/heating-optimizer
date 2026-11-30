@@ -51,7 +51,6 @@ _ROOM_FIELDS = (
     "heat_demand",
     "humidity",
     "valve_position",
-    "presence",
     "power",
     "energy",
     "flow_temperature",
@@ -61,7 +60,7 @@ _ROOM_FIELDS = (
     "comfort_start",
     "comfort_end",
 )
-_ROOM_LISTS = ("windows", "extra_temperatures", "batteries")
+_ROOM_LISTS = ("windows", "extra_temperatures", "batteries", "presence")
 _BOILER_KEYS = (
     "power_entity",
     "flow_entity",

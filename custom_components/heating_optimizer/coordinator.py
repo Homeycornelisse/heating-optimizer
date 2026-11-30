@@ -71,6 +71,13 @@ def entry_settings(entry: ConfigEntry) -> dict[str, Any]:
     return {**entry.data, **entry.options}
 
 
+def as_list(value: Any) -> list[str]:
+    """A setting that used to hold one entity and may now hold several."""
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else [v for v in value if v]
+
+
 def build_home_config(entry: ConfigEntry) -> HomeConfig:
     s = entry_settings(entry)
     try:
@@ -118,7 +125,7 @@ def room_config_from_subentry(subentry_id: str, title: str, data: dict[str, Any]
         humidity=data.get(CONF_HUMIDITY),
         valve_position=data.get(CONF_VALVE),
         windows=list(data.get(CONF_WINDOWS) or []),
-        presence=data.get(CONF_PRESENCE),
+        presence=as_list(data.get(CONF_PRESENCE)),
         batteries=list(data.get(CONF_BATTERIES, [])),
         power=data.get(CONF_POWER),
         energy=data.get(CONF_ENERGY),

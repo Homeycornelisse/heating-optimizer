@@ -164,7 +164,7 @@ async def test_room_suggestions_all_kinds(hass: HomeAssistant) -> None:
     off = add("sensor", "x", "temperature", disabled_by=er.RegistryEntryDisabler.USER)
     out = suggest_room_entities(hass, area.id)
     assert out["temperature_sensor"] == t and out["humidity_sensor"] == h and out["power_sensor"] == p
-    assert out["window_sensors"] == [w, d] and out["presence_sensor"] == m
+    assert out["window_sensors"] == [w, d] and out["presence_sensor"] == [m]
     assert off not in out.values()
 
 
@@ -188,3 +188,17 @@ async def test_room_reconfigure(hass: HomeAssistant) -> None:
     )
     assert done["type"] is FlowResultType.ABORT and done["reason"] == "reconfigure_successful"
     assert entry.subentries[sub_id].data == {CONF_AREA: "kantoor", CONF_TEMPERATURE: "sensor.kantoor"}
+
+
+async def test_old_single_presence_sensor_shows_as_list_in_reconfigure(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HEAT_SOURCE: "gas_boiler"},
+        subentries_data=[ConfigSubentryData(
+            data={CONF_AREA: "k", CONF_CLIMATE: "climate.k", "presence_sensor": "binary_sensor.pir"},
+            subentry_type=SUBENTRY_ROOM, title="K", unique_id="k")],
+    )
+    entry.add_to_hass(hass)
+    result = await entry.start_subentry_reconfigure_flow(hass, next(iter(entry.subentries)))
+    schema = result["data_schema"].schema
+    suggested = {str(k): k.description.get("suggested_value") for k in schema if k.description}
+    assert suggested["presence_sensor"] == ["binary_sensor.pir"]

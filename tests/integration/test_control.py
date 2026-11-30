@@ -855,3 +855,47 @@ async def test_hot_water_learning_from_recorder_statistics(hass: HomeAssistant) 
     with patch.object(type(control), "_dhw_learn", side_effect=RuntimeError("recorder busy")):
         await control._dhw_refresh_profile(dt_util.utcnow())  # logged, not raised
     assert control._dhw_profile is None
+
+
+async def test_several_presence_sensors_any_one_keeps_the_room_occupied(hass: HomeAssistant, freezer) -> None:
+    """Desk sensor sees you, door sensor does not: the room stays occupied (SYNTHETIC)."""
+    freezer.move_to("2026-11-30 11:00:00+00:00")
+    hass.states.async_set("climate.office", "heat", climate_attrs(16.0))
+    hass.states.async_set("binary_sensor.office_desk", "off", {"device_class": "occupancy"})
+    hass.states.async_set("binary_sensor.office_door", "off", {"device_class": "motion"})
+    async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "office", "climate_entity": "climate.office",
+                      "presence_sensor": ["binary_sensor.office_desk", "binary_sensor.office_door"]},
+                subentry_type=SUBENTRY_ROOM, title="Office", unique_id="office",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    rc, room = control.rooms[sub], control.state.room(sub)
+    assert rc.presence == ["binary_sensor.office_desk", "binary_sensor.office_door"]
+    room.presence_delay_min, room.absence_delay_min = 5, 30
+
+    hass.states.async_set("binary_sensor.office_door", "on")
+    control.occupied(rc, room, dt_util.utcnow())
+    freezer.tick(timedelta(minutes=6))
+    hass.states.async_set("binary_sensor.office_door", "off")  # door sensor loses you
+    hass.states.async_set("binary_sensor.office_desk", "on")  # desk sensor sees you
+    assert control.occupied(rc, room, dt_util.utcnow()) is True
+    # the next 40 minutes the desk sensor keeps seeing you (control checks every minute)
+    for _ in range(40):
+        freezer.tick(timedelta(minutes=1))
+        assert control.occupied(rc, room, dt_util.utcnow()) is True
+    # both off for longer than the absence delay: empty
+    hass.states.async_set("binary_sensor.office_desk", "off")
+    control.occupied(rc, room, dt_util.utcnow())
+    freezer.tick(timedelta(minutes=31))
+    assert control.occupied(rc, room, dt_util.utcnow()) is False

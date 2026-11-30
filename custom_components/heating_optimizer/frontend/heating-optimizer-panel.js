@@ -492,7 +492,7 @@ const ROOM_FIELDS = [
   { group: "time", key: "comfort_start_entity", domains: ["input_datetime", "input_text", "text", "sensor"] },
   { group: "time", key: "comfort_end_entity", domains: ["input_datetime", "input_text", "text", "sensor"] },
   { group: "wp", key: "window_sensors", domains: ["binary_sensor"], dc: ["window", "door", "opening"], multi: true },
-  { group: "wp", key: "presence_sensor", domains: ["binary_sensor"], dc: ["occupancy", "presence", "motion"] },
+  { group: "wp", key: "presence_sensor", domains: ["binary_sensor"], dc: ["occupancy", "presence", "motion"], multi: true },
   { group: "more", key: "schedule_entity", domains: ["schedule"] },
   { group: "more", key: "heat_demand_entity", domains: ["sensor", "binary_sensor"] },
   { group: "more", key: "humidity_sensor", domains: ["sensor"], dc: ["humidity"] },
@@ -511,7 +511,7 @@ const ROOM_LABELS = {
   nl: {
     climate_entity: "Thermostaat", temperature_sensor: "Kamersensor", extra_temperature_sensors: "Extra temperatuursensoren",
     comfort_start_entity: "Comfort vanaf (tijd-entiteit)", comfort_end_entity: "Comfort tot (tijd-entiteit)",
-    window_sensors: "Ramen en deuren", presence_sensor: "Aanwezigheid", schedule_entity: "Schema-helper",
+    window_sensors: "Ramen en deuren", presence_sensor: "Aanwezigheid (één of meer sensoren)", schedule_entity: "Schema-helper",
     heat_demand_entity: "Warmtevraag (%)", humidity_sensor: "Luchtvochtigheid", battery_entities: "Batterijen",
     uncontrolled_radiator: "Er hangt ook een radiator zonder thermostaatkop", ventilation_type: "Ventilatie",
     ventilation_entity: "Ventilatiestand", valve_position_entity: "Klepstand", target_temperature_entity: "Doeltemperatuur (zonder thermostaat)",
@@ -529,7 +529,7 @@ const ROOM_LABELS = {
   en: {
     climate_entity: "Thermostat", temperature_sensor: "Room sensor", extra_temperature_sensors: "More temperature sensors",
     comfort_start_entity: "Comfort from (time entity)", comfort_end_entity: "Comfort until (time entity)",
-    window_sensors: "Windows and doors", presence_sensor: "Presence", schedule_entity: "Schedule helper",
+    window_sensors: "Windows and doors", presence_sensor: "Presence (one or more sensors)", schedule_entity: "Schedule helper",
     heat_demand_entity: "Heat demand (%)", humidity_sensor: "Humidity", battery_entities: "Batteries",
     uncontrolled_radiator: "There is also a radiator without thermostat head", ventilation_type: "Ventilation",
     ventilation_entity: "Ventilation level", valve_position_entity: "Valve position", target_temperature_entity: "Target temperature (no thermostat)",
@@ -2148,6 +2148,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     const room = roomId ? this._roomsCfg.rooms.find((r) => r.room_id === roomId) : null;
     const data = { ...(room?.data || {}) };
+    for (const f of ROOM_FIELDS) if (f.multi && typeof data[f.key] === "string") data[f.key] = [data[f.key]];
     const area = data.area_id || "";
     delete data.area_id;
     this._edit = { room_id: room?.room_id || null, name: room?.name || "", area_id: area, data, msg: null, more: false, suggested: false };
