@@ -2,6 +2,18 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.17.5] - 2026-11-30
+
+### Verbeterd
+- Ruimte-instellingen en ketel op de telefoon: entiteiten kies je nu uit een
+  gewone keuzelijst (opent de eigen kiezer van je telefoon) in plaats van een
+  typveld met suggesties, dat op iPhone geen lijst liet zien. Meerdere
+  sensoren voeg je toe met "+ Toevoegen".
+- Stookscore, verbruik: alleen het deel boven de onzekerheid van de
+  referentie kost punten. Een opgegeven warmteverlies (energielabel,
+  berekening) is ongeveer ±15 % nauwkeurig; tot 15 % meer gas dan berekend
+  is dus geen aftrek.
+
 ## [0.17.4] - 2026-11-30
 
 ### Gewijzigd

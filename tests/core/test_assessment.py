@@ -86,9 +86,10 @@ def test_score_from_measured_parts_only():
                       waste_share=0.1, waste_hours_per_day=0.8, heat_hours_per_day=8.0, comfort_deviation=0.7)
     window = Finding("heating_window_open:r1", "heating_window_open", "Bedroom")
     a = assess([window], control_mode="off", inputs=bad, **base)
-    # installation unknown: weights 40/20/25 of 85. use 70 -> 14 lost, comfort 80 -> 6, waste 70 -> 7
-    assert a.score == 100 - 14 - 7 - 6 and a.verdict == "fair"
-    assert [r["points"] for r in a.reasons[:3]] == [14, 7, 6]
+    # installation unknown: weights 40/20/25 of 85. use 20 % over physics, of which 15 % is the
+    # reference's own uncertainty: 92 -> 4 lost; waste 70 -> 7 lost; comfort 80 -> 6 lost
+    assert a.score == 100 - 7 - 6 - 4 and a.verdict == "good"
+    assert [r["points"] for r in a.reasons[:3]] == [7, 6, 4]
     # advice and settings explain, but carry no points
     assert all("points" not in r for r in a.reasons if r["code"] in ("finding", "control_off"))
     # the same measurements with other advice give the same score

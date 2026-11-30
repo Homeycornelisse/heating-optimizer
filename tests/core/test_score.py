@@ -50,9 +50,9 @@ def test_use_against_own_history_and_unknown():
 
 def test_parts_and_combination():
     parts = part_scores(ScoreInputs(use_ratio=1.1, waste_share=0.05, comfort_deviation=0.2))
-    assert parts == {"use": 85, "waste": 85, "comfort": 100}
+    assert parts == {"use": 92, "waste": 85, "comfort": 100}  # 5 % tolerance without a stated reference
     score, lost = combine(parts)
-    assert score == 100 - sum(lost.values()) and lost == {"use": 7, "waste": 4, "comfort": 0}  # of 85
+    assert score == 100 - sum(lost.values()) and lost == {"use": 4, "waste": 4, "comfort": 0}  # of 85
     assert combine({}) == (None, {})
 
 
@@ -69,3 +69,10 @@ def test_installation_part_from_short_burner_runs():
     assert part_scores(ScoreInputs(boiler_starts=20, boiler_short_share=0.2))["installation"] == 100
     assert part_scores(ScoreInputs(boiler_starts=4, boiler_short_share=1.0))["installation"] == 100  # too few starts
     assert "installation" not in part_scores(ScoreInputs())
+
+
+def test_use_tolerance_follows_the_reference():
+    # a calculated heat loss is about ±15 % uncertain: 42 % over costs only the part above 15 %
+    assert part_scores(ScoreInputs(use_ratio=1.42, use_reference="physics"))["use"] == 60
+    assert part_scores(ScoreInputs(use_ratio=1.14, use_reference="physics"))["use"] == 100
+    assert part_scores(ScoreInputs(use_ratio=1.14, use_reference="reference"))["use"] == 87

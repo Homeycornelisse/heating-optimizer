@@ -2127,6 +2127,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     return (ROOM_LABELS[this._lang] || ROOM_LABELS.en)[key] ?? ROOM_LABELS.en[key] ?? key;
   }
 
+  _entSelect(attrs, f, current, placeholder, exclude = []) {
+    const opts = this._entityOptions(f).filter(([v]) => !exclude.includes(v));
+    if (current && !opts.some(([v]) => v === current)) opts.unshift([current, this._hass.states[current]?.attributes?.friendly_name || current]);
+    return `<select class="ent" ${attrs}><option value="">${esc(placeholder)}</option>${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === current ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+  }
+
   _entityOptions(f) {
     const out = [];
     for (const [id, st] of Object.entries(this._hass.states)) {
@@ -2169,17 +2175,15 @@ class HeatingOptimizerPanel extends HTMLElement {
       if (f.type === "select") {
         return `<label class="frow">${label}<select data-rf="${f.key}"><option value="">${esc(this._rl("none"))}</option>${f.options.map((o) => `<option value="${o}" ${e.data[f.key] === o ? "selected" : ""}>${esc(this._rl("vt_" + o))}</option>`).join("")}</select></label>`;
       }
-      const opts = this._entityOptions(f);
-      const dl = `<datalist id="${id}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
       const name = (v) => this._hass.states[v]?.attributes?.friendly_name || v;
       if (f.multi) {
         const vals = e.data[f.key] || [];
-        return `<div class="frow">${label}<div class="chips">${vals.map((v) => `<span class="echip">${esc(name(v))}<button class="xbtn" data-rf-del="${f.key}" data-val="${esc(v)}" aria-label="remove">×</button></span>`).join("")}
-          <input class="ent" list="${id}-dl" data-rf-add="${f.key}" placeholder="${esc(this._rl("add"))}"></div>${dl}</div>`;
+        return `<div class="frow">${label}<div class="chips">${vals.map((v) => `<span class="echip">${esc(name(v))}<button class="xbtn" data-rf-del="${f.key}" data-val="${esc(v)}" aria-label="remove">×</button></span>`).join("")}</div>
+          ${this._entSelect(`id="${id}" data-rf-add="${f.key}"`, f, "", "+ " + this._rl("add"), vals)}</div>`;
       }
       const cur = e.data[f.key] || "";
-      const friendly = cur && this._hass.states[cur] ? name(cur) : cur ? this._rl("notFound") : "";
-      return `<label class="frow">${label}<input class="ent" list="${id}-dl" data-rf="${f.key}" value="${esc(cur)}" placeholder="${esc(this._rl("none"))}">${dl}${friendly && friendly !== cur ? `<span class="fname">${esc(friendly)}</span>` : ""}</label>`;
+      const missing = cur && !this._hass.states[cur];
+      return `<label class="frow">${label}${this._entSelect(`id="${id}" data-rf="${f.key}"`, f, cur, this._rl("none"))}${missing ? `<span class="fname">${esc(this._rl("notFound"))}</span>` : ""}</label>`;
     };
     const group = (g) => ROOM_FIELDS.filter((f) => f.group === g).map(fieldHtml).join("");
     return `
@@ -2214,7 +2218,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     root.querySelectorAll("[data-rf-add]").forEach((el) => el.addEventListener("change", () => {
       const k = el.dataset.rfAdd;
       const v = el.value.trim();
-      if (!v || !this._hass.states[v]) return;
+      if (!v) return;
       e.data[k] = [...new Set([...(e.data[k] || []), v])];
       this._render();
     }));
@@ -2388,6 +2392,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const roomBoxes = (entry?.rooms || []).map((r) => `<label class="tgl frow"><input type="checkbox" data-be-room="${esc(r.room_id)}" ${linked.has(r.room_id) ? "checked" : ""}><span>${esc(r.name)}</span></label>`).join("");
     const ent = (key, f) => {
       const opts = this._entityOptions(f);
+      if (key !== "dhw_off_start" && key !== "dhw_off_end") return this._entSelect(`data-be="${key}"`, f, e[key] || "", this._rl("none"));
       return `<input class="ent" list="be-${key}-dl" data-be="${key}" value="${esc(e[key] || "")}" placeholder="${esc(this._rl("none"))}"><datalist id="be-${key}-dl">${opts.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</datalist>`;
     };
     const row = (label, input) => `<label class="frow"><span class="flabel">${esc(label)}</span>${input}</label>`;
@@ -2930,6 +2935,8 @@ const STYLE = `
   .rcwhy { font-size: 12px; color: var(--secondary-text-color); }
   .rcfoot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; }
   .rcfoot .chip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); font-size: 12px; }
+  select.ent { width: 100%; min-height: 40px; font-size: 16px; }
+  .echip .xbtn { min-width: 32px; min-height: 32px; }
   .rcfoot .chip.comfort, .rcfoot .chip.presence { background: rgba(76,175,80,.18); }
   .rcfoot .chip.preheat { background: rgba(255,152,0,.2); }
   .rcfoot .chip.window_open, .rcfoot .chip.thermostat_unavailable, .rcfoot .chip.no_effect { background: rgba(244,67,54,.16); }

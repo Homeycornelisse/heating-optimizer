@@ -49,6 +49,8 @@ from .heating_limit import learn_heating_limit
 GAS_KWH_PER_M3 = 9.769
 #: Comfort weighs more than waste: saving gas by being cold is not smart heating.
 WEIGHTS = {"use": 40, "waste": 20, "comfort": 25, "installation": 15}
+#: Uncertainty of each kind of reference for gas use (share of the reference).
+USE_TOLERANCE = {"physics": 0.15, "reference": 0.05, "own_history": 0.05}
 #: Fewer burner starts than this a day is never "short cycling".
 MIN_STARTS_FOR_CYCLING = 6
 MIN_WEEK_DAYS = 4
@@ -134,8 +136,12 @@ def part_scores(inputs: ScoreInputs) -> dict[str, int]:
     """0-100 per known part."""
     out: dict[str, int] = {}
     if inputs.use_ratio is not None:
-        # 10 % more than expected costs 15 points of this part
-        out["use"] = _clamp(100 - 150 * max(0.0, inputs.use_ratio - 1.0))
+        # Only use above the reference's own uncertainty costs points: a heat
+        # loss from a label or calculation is about ±15 % (U-values in
+        # practice, ventilation habits), a model of the house itself ±5 %.
+        # Beyond that, 10 % more costs 15 points of this part.
+        tolerance = USE_TOLERANCE.get(inputs.use_reference or "", 0.05)
+        out["use"] = _clamp(100 - 150 * max(0.0, inputs.use_ratio - 1.0 - tolerance))
     if inputs.waste_share is not None:
         # 10 % of the heating hours wasted costs 30 points of this part
         out["waste"] = _clamp(100 - 300 * inputs.waste_share)
