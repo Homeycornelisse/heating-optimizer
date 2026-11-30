@@ -103,7 +103,14 @@ const I18N = {
     part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", part_installation: "installatie",
     why_installation: "Installatie: in {hours} van de {dhours} uur met warmtevraag pendelde de ketel (minstens 3 korte branderbeurten in een uur, met korte pauzes). {starts} starts in 24 uur, meestal {median} min. {method} Pendelen kost rendement en slijtage; vaak staat het cv-vermogen te hoog voor het huis. Laat dat beoordelen en instellen door een erkend installateur.",
     method_indirect: "Afgeleid uit het stroomverbruik van de ketel, dus minder zeker.", method_direct: "Gemeten met het brandersignaal.",
-    miss_too_little_boiler_data: "minder dan 12 uur ketelgegevens", need_too_little_boiler_data: "Wacht een dag.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
+    miss_too_little_boiler_data: "minder dan 12 uur ketelgegevens", need_too_little_boiler_data: "Wacht een dag.",
+    miss_structural_change: "je verbruik is blijvend veranderd na de periode waarmee vergeleken wordt", need_structural_change: "Leg een nieuwe referentie vast (Details → Referentiemodel) of geef het warmteverlies op. Een blijvende verandering telt niet vanzelf als besparing of verspilling.",
+    limitFit_control: "Betrouwbaar genoeg om de zomerstand te sturen.",
+    limitFit_informative: "Ter informatie: nog niet betrouwbaar genoeg om de zomerstand te sturen. De regeling gebruikt daarom de vaste grens (zomer boven 16,5 °C, stookseizoen onder 14,5 °C, 3 dagen gemiddeld).",
+    limitChange: "Je gasverbruik per graaddag veranderde blijvend rond {d}: van {b} naar {a} m³ ({p}). {k}",
+    change_heating_hours: "Er werd ook meer of minder uren per dag warmte gevraagd: waarschijnlijk andere schema's of meer verwarmde ruimtes.",
+    change_unexplained: "De oorzaak is niet uit de metingen te halen (gedrag, temperaturen, installatie of een andere warmtebron). Dit telt niet vanzelf als besparing of verspilling.",
+    limitRelearn: "Er zijn genoeg dagen na de verandering om opnieuw te leren.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
     verdict_insufficient: "Te weinig gemeten voor een oordeel", verdictSub_insufficient: "Minder dan 40% van de stookscore is gemeten. Hieronder staat wat er al bekend is en wat nog ontbreekt.",
     why_insufficient_coverage: "Pas {pct}% van de score is gemeten: te weinig voor een eerlijk totaalcijfer.",
@@ -355,7 +362,14 @@ const I18N = {
     part_use: "use", part_waste: "waste", part_comfort: "comfort", part_installation: "installation",
     why_installation: "Installation: in {hours} of the {dhours} hours with heat demand the boiler short-cycled (at least 3 short burner runs in an hour, with short pauses). {starts} starts in 24 hours, typically {median} min. {method} Short cycling costs efficiency and wear; often the heating power is set too high for the house. Have a qualified installer assess and set it.",
     method_indirect: "Inferred from the boiler's power use, so less certain.", method_direct: "Measured with the burner signal.",
-    miss_too_little_boiler_data: "less than 12 hours of boiler data", need_too_little_boiler_data: "Wait a day.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
+    miss_too_little_boiler_data: "less than 12 hours of boiler data", need_too_little_boiler_data: "Wait a day.",
+    miss_structural_change: "your use changed for good after the period it is compared with", need_structural_change: "Set a new reference (Details → Reference model) or enter the heat loss. A lasting change is not counted as saving or waste by itself.",
+    limitFit_control: "Reliable enough to steer the summer switch.",
+    limitFit_informative: "For information: not yet reliable enough to steer the summer switch. The control therefore uses the fixed limit (summer above 16.5 °C, heating season below 14.5 °C, 3-day mean).",
+    limitChange: "Your gas per degree day changed for good around {d}: from {b} to {a} m³ ({p}). {k}",
+    change_heating_hours: "Heat was also asked for more or fewer hours a day: probably other schedules or more heated rooms.",
+    change_unexplained: "The cause cannot be read from the measurements (behaviour, temperatures, installation or another heat source). It is not counted as saving or waste by itself.",
+    limitRelearn: "There are enough days after the change to learn again.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
     verdict_insufficient: "Too little measured for a verdict", verdictSub_insufficient: "Less than 40% of the heating score is measured. Below is what is known and what is still missing.",
     why_insufficient_coverage: "Only {pct}% of the score is measured: too little for a fair total.",
@@ -1238,6 +1252,14 @@ class HeatingOptimizerPanel extends HTMLElement {
       : this._t("limitDefault");
     if (lim?.value != null && det.excluded_days) limitLine += " " + this._t("limitExcluded").replace("{n}", det.excluded_days);
     if (lim?.value != null && det.validation_error_pct != null) limitLine += " " + this._t(det.validation_error_pct > 35 ? "limitValBad" : "limitValOk").replace("{p}", Math.round(det.validation_error_pct));
+    if (lim?.value != null && det.fitness) limitLine += " " + this._t("limitFit_" + det.fitness);
+    if (det.change) {
+      const ch = det.change;
+      limitLine += " " + this._t("limitChange").replace("{d}", new Date(ch.on).toLocaleDateString(this._lang, { day: "numeric", month: "long" }))
+        .replace("{b}", this._fmtNumber(ch.before, 2)).replace("{a}", this._fmtNumber(ch.after, 2))
+        .replace("{p}", (ch.change_pct > 0 ? "+" : "") + ch.change_pct + "%").replace("{k}", this._t("change_" + ch.kind));
+      if (det.relearn) limitLine += " " + this._t("limitRelearn");
+    }
     const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}<br>${esc(limitLine)}`;
     return `
       <div class="card ctl">

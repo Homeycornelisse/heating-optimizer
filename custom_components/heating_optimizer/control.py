@@ -565,7 +565,15 @@ class ControlManager:
         data = self.entry.runtime_data.coordinator.data
         mean = getattr(getattr(data, "outdoor_mean_72h", None), "value", None)
         limit = getattr(data, "heating_limit", None)
-        learned = limit.value if limit is not None and limit.is_known else None
+        details = getattr(data, "heating_limit_details", None) or {}
+        # Only a model that predicts new days well may move the summer switch;
+        # otherwise the fixed, predictable 14.5-16.5 °C band is used. Comfort
+        # protection in summer applies either way.
+        learned = (
+            limit.value
+            if limit is not None and limit.is_known and details.get("fitness") == "control"
+            else None
+        )
         self.state.season_active = season_from_outdoor(mean, self.state.season_active, learned)
         return self.state.season_active
 

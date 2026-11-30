@@ -68,6 +68,19 @@ MAX_EXCLUDED_SHARE = 0.25
 WARM_FROM = 16.0
 HUBER_K = 1.345
 HUBER_ITERATIONS = 4
+#: Structural change: each side needs this many heating days and degree days.
+CHANGE_MIN_DAYS = 7
+CHANGE_MIN_DD = 10.0
+#: A change counts when gas per degree day differs at least this much ...
+CHANGE_MIN_RATIO = 0.25
+#: ... and two slopes explain the days clearly better than one (F statistic).
+CHANGE_MIN_F = 15.0
+#: Days after a change needed before the model can be relearned on them.
+RELEARN_MIN_DAYS = 21
+#: A model good enough to steer the heating (not just to inform):
+CONTROL_MAX_VALIDATION_PCT = 25.0
+CONTROL_MAX_BAND = 2.0
+CONTROL_QUIET_DAYS = 21
 
 
 @dataclass(slots=True)
@@ -76,6 +89,100 @@ class DayContext:
 
     demand_hours: float | None = None  # hours in which any room asked for heat
     known_hours: float | None = None  # hours in which heat demand was known at all
+
+
+@dataclass(slots=True)
+class StructuralChange:
+    """A lasting change in gas use per degree day (not noise, not weather).
+
+    ``kind``: "heating_hours" when the hours with heat demand per day changed
+    in the same direction (schedules, more rooms heated, heating switched on
+    in steps); otherwise "unexplained" (insulation, the installation, another
+    heat source, set temperatures, or a meter problem). It is reported, never
+    counted as a saving or as waste by itself.
+    """
+
+    on: date
+    before: float  # heating gas per degree day before
+    after: float
+    change_pct: float
+    f_stat: float
+    kind: str
+    demand_hours_before: float | None = None
+    demand_hours_after: float | None = None
+    days_after: int = 0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "on": self.on.isoformat(), "before": self.before, "after": self.after,
+            "change_pct": self.change_pct, "f_stat": self.f_stat, "kind": self.kind,
+            "demand_hours_before": self.demand_hours_before, "demand_hours_after": self.demand_hours_after,
+            "days_after": self.days_after,
+        }
+
+
+def detect_change(
+    days: Sequence[tuple[date, float, float]],
+    limit: float,
+    base: float,
+    context: Mapping[date, DayContext] | None = None,
+) -> StructuralChange | None:
+    """The most likely date on which gas per degree day changed for good.
+
+    For every split date with enough heating days on both sides, the days
+    are fitted with one slope and with two slopes (before/after), with the
+    same limit and base. The split that reduces the squared error most wins
+    if the improvement is clear (F ≥ 15) and the slopes differ by at least
+    25 %. Only heating days (≥ 1 degree day) take part; warm days say nothing
+    about heating behaviour.
+    """
+    pts = sorted((d, g - base, max(0.0, limit - t)) for d, g, t in days if limit - t >= 1.0)
+    n = len(pts)
+    if n < 2 * CHANGE_MIN_DAYS:
+        return None
+
+    def slope(seg):
+        sxx = sum(x * x for _, _, x in seg)
+        return sum(y * x for _, y, x in seg) / sxx if sxx else 0.0
+
+    def sse(seg, b):
+        return sum((y - b * x) ** 2 for _, y, x in seg)
+
+    one = sse(pts, slope(pts))
+    best = None
+    for k in range(CHANGE_MIN_DAYS, n - CHANGE_MIN_DAYS + 1):
+        a, b = pts[:k], pts[k:]
+        if sum(x for *_, x in a) < CHANGE_MIN_DD or sum(x for *_, x in b) < CHANGE_MIN_DD:
+            continue
+        sa, sb = slope(a), slope(b)
+        two = sse(a, sa) + sse(b, sb)
+        if two <= 0:
+            continue
+        f = (one - two) / (two / (n - 2))
+        if best is None or f > best[0]:
+            best = (f, k, sa, sb)
+    if best is None:
+        return None
+    f, k, sa, sb = best
+    if sa <= 0 or f < CHANGE_MIN_F or abs(sb - sa) / sa < CHANGE_MIN_RATIO:
+        return None
+    on = pts[k][0]
+
+    def demand(seg_days):
+        vals = [c.demand_hours for d in seg_days if (c := (context or {}).get(d)) is not None
+                and c.known_hours is not None and c.known_hours >= MIN_KNOWN_HOURS and c.demand_hours is not None]
+        return round(sum(vals) / len(vals), 1) if len(vals) >= CHANGE_MIN_DAYS // 2 else None
+
+    hb = demand([d for d, _, _ in pts[:k]])
+    ha = demand([d for d, _, _ in pts[k:]])
+    kind = "unexplained"
+    if hb is not None and ha is not None and hb > 0:
+        same_direction = (ha - hb) * (sb - sa) > 0
+        if same_direction and abs(ha - hb) / hb >= CHANGE_MIN_RATIO:
+            kind = "heating_hours"
+    days_after = sum(1 for d, _, _ in days if d >= on)
+    return StructuralChange(on, round(sa, 3), round(sb, 3), round(100 * (sb - sa) / sa), round(f, 1), kind,
+                            hb, ha, days_after)
 
 
 @dataclass(slots=True)
@@ -93,6 +200,35 @@ class HeatingLimitFit:
     #: days per kind (A/B/C/D) and every left-out day with its reason
     kinds: dict[str, int] = field(default_factory=dict)
     excluded: list[dict[str, Any]] = field(default_factory=list)
+    #: a lasting change in gas use per degree day, if found
+    change: StructuralChange | None = None
+
+    @property
+    def fitness(self) -> str:
+        """What the model is good enough for.
+
+        ``control``: it may steer the heating (here: when summer starts).
+        ``informative``: shown as an estimate, but the control uses the fixed
+        defaults. ``none``: not known. A model is only fit for control when it
+        predicts days it has not seen within 25 %, its band is at most 2 °C,
+        and gas use has not changed structurally in the last 21 days.
+        """
+        if not self.limit.is_known:
+            return "none"
+        v = self.validation_error_pct
+        band = (self.limit.high or 0) - (self.limit.low or 0)
+        recent_change = self.change is not None and self.change.days_after < CONTROL_QUIET_DAYS
+        if (
+            v is not None and v <= CONTROL_MAX_VALIDATION_PCT and band <= CONTROL_MAX_BAND
+            and not recent_change and self.limit.confidence != Confidence.LOW
+        ):
+            return "control"
+        return "informative"
+
+    @property
+    def relearn(self) -> bool:
+        """A structural change with enough days after it: learn a new model."""
+        return self.change is not None and self.change.days_after >= RELEARN_MIN_DAYS
 
     def as_dict(self) -> dict:
         return {
@@ -106,6 +242,9 @@ class HeatingLimitFit:
             "validation_error_pct": self.validation_error_pct,
             "kinds": self.kinds,
             "excluded": self.excluded,
+            "change": self.change.as_dict() if self.change else None,
+            "fitness": self.fitness,
+            "relearn": self.relearn,
         }
 
 
@@ -327,9 +466,12 @@ def learn_heating_limit(
         note += f"; {counts['D']} cold days without heat-demand data kept"
     if validation is not None:
         note += f"; predicting the last 25 % of the days: off by {validation[1]} % on average"
+    change = detect_change(keep, limit, base, context)
+    if change is not None:
+        note += f"; gas per degree day changed by {change.change_pct:+d} % from {change.on.isoformat()}"
     value = Value(limit, "°C", Provenance.CALCULATED, conf, low=low, high=high, samples=n, note=note)
     return HeatingLimitFit(
         value, round(max(0.0, base), 3), round(slope, 3), round(r2, 3), n, len(excluded),
         validation[0] if validation else None, validation[1] if validation else None,
-        counts, excluded,
+        counts, excluded, change,
     )

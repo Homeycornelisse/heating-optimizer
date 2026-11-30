@@ -899,3 +899,22 @@ async def test_several_presence_sensors_any_one_keeps_the_room_occupied(hass: Ho
     control.occupied(rc, room, dt_util.utcnow())
     freezer.tick(timedelta(minutes=31))
     assert control.occupied(rc, room, dt_util.utcnow()) is False
+
+
+async def test_summer_switch_uses_the_learned_limit_only_when_fit_for_control(hass: HomeAssistant) -> None:
+    from types import SimpleNamespace
+
+    from custom_components.heating_optimizer.heating_core.models.results import Value
+
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    coordinator = entry.runtime_data.coordinator
+    limit = Value(13.0, "°C", "calculated", "medium")
+    # 3-day mean 15 °C: summer with a trusted limit of 13 (13 + 1), heating with the fixed band (below 15.5 middle)
+    coordinator.data = SimpleNamespace(outdoor_mean_72h=Value(15.0, "°C", "calculated", "high"), heating_limit=limit,
+                                       heating_limit_details={"fitness": "control"})
+    control.state.season_active = None
+    assert control.season == "summer"
+    coordinator.data.heating_limit_details = {"fitness": "informative"}
+    control.state.season_active = None
+    assert control.season == "heating"

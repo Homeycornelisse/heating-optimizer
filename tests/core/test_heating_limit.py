@@ -113,3 +113,50 @@ def test_robust_to_outliers_and_base_never_negative():
     no_base = _days(14.0, temps, base=0.0, noise=0.05)
     fit0 = learn_heating_limit(no_base)
     assert fit0.base_m3_per_day >= 0.0
+
+
+# ------------------------------------------------------------------ structural change (SYNTHETIC)
+
+
+def _mixed_days(n=70, change_at=None, factor=2.0, seed=4):
+    import math
+
+    rnd = random.Random(seed)
+    out = []
+    for i in range(n):
+        t = 12 + 7 * math.sin(i / 2.5)
+        g = 0.3 + 0.3 * max(0.0, 14.0 - t)
+        if change_at is not None and i >= change_at:
+            g = 0.3 + 0.3 * factor * max(0.0, 14.0 - t)
+        out.append((date(2026, 9, 1) + timedelta(days=i), g + rnd.uniform(-0.05, 0.05), t))
+    return out
+
+
+def test_no_change_on_stable_use_and_model_fit_for_control():
+    fit = learn_heating_limit(_mixed_days())
+    assert fit.change is None and fit.fitness == "control" and not fit.relearn
+
+
+def test_change_detected_on_the_right_day_and_not_fit_for_control():
+    days = _mixed_days(change_at=50)
+    fit = learn_heating_limit(days)
+    assert fit.change is not None
+    # a change in heating can only be seen on heating days: the date is the first heating day after it
+    first_heating_after = next(d for i, (d, _, t) in enumerate(days) if i >= 50 and 14.0 - t >= 1.0)
+    assert fit.change.on == first_heating_after and fit.change.change_pct >= 70
+    assert fit.change.kind == "unexplained" and fit.fitness == "informative"
+    assert fit.change.days_after < 21 and not fit.relearn
+    assert learn_heating_limit(_mixed_days(n=80, change_at=50)).relearn  # 30 days after: learn again
+
+
+def test_change_explained_by_more_heating_hours():
+    from heating_core.analytics.heating_limit import DayContext
+
+    days = _mixed_days(change_at=40)
+    ctx = {d: DayContext(demand_hours=4.0 if i < 40 else 9.0, known_hours=24.0) for i, (d, _, _) in enumerate(days)}
+    fit = learn_heating_limit(days, ctx)
+    assert fit.change.kind == "heating_hours" and fit.change.demand_hours_after == 9.0
+
+
+def test_small_or_noisy_differences_are_not_a_change():
+    assert learn_heating_limit(_mixed_days(change_at=40, factor=1.1)).change is None

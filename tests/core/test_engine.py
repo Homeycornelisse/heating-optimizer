@@ -224,3 +224,28 @@ def test_waste_is_a_share_of_boiler_hours_and_never_above_100_percent():
     fit = SimpleNamespace(base_m3_per_day=None)
     si = _score_inputs(data, [profile], recs, [], [], fit, ua=None, efficiency=0.9)
     assert si.heat_hours_per_day == 6.0 and si.waste_share == 1.0 and si.waste_hours_per_day == 6.0
+
+
+def test_structural_change_is_not_scored_as_saving_or_waste():
+    from types import SimpleNamespace
+
+    from heating_core.analytics.heating_limit import StructuralChange
+    from heating_core.engine import _score_inputs
+
+    now = datetime(2026, 11, 30, tzinfo=UTC)
+    data = HomeData(config=HomeConfig(), now=now, tz=UTC, rooms=[])
+    data.reference = {"limit": 14.0, "base": 0.2, "slope": 0.1, "until": "2026-11-01"}
+    raw, rows = [], []
+    for i in range(30):
+        d = (now - timedelta(days=30 - i)).date()
+        t = 4.0
+        raw.append((d, 0.2 + 0.3 * 10, [t] * 24))
+        rows.append((d, 0.2 + 0.3 * 10, 10.0))
+    change = StructuralChange(on=(now - timedelta(days=25)).date(), before=0.1, after=0.3, change_pct=200,
+                              f_stat=40.0, kind="unexplained", days_after=25)
+    fit = SimpleNamespace(base_m3_per_day=0.2, change=change, validation_error_pct=10.0)
+    si = _score_inputs(data, [], [], rows, raw, fit, ua=None, efficiency=0.9)
+    assert si.use_ratio is None and si.missing["use"] == "structural_change"
+    # with a heat loss from a label or calculation the comparison is absolute: still scored
+    si2 = _score_inputs(data, [], [], rows, raw, fit, ua=85.0, efficiency=0.9)
+    assert si2.use_ratio is not None

@@ -490,7 +490,18 @@ def _score_inputs(data, profiles, recs, daily_rows, raw_days, limit_fit, *, ua, 
         daily_rows, today, ua=ua, efficiency=efficiency, base_load=limit_fit.base_m3_per_day,
         raw_days=[(d, g, sum(o) / len(o)) for d, g, o in raw_days], reference=data.reference,
     )
-    if ratio is not None:
+    change = getattr(limit_fit, "change", None)
+    ref_until = (data.reference or {}).get("until") if ref == "reference" else None
+    changed_since_reference = change is not None and ref != "physics" and (
+        ref == "own_history" or (ref_until is not None and change.on.isoformat() > ref_until)
+    )
+    if ratio is not None and changed_since_reference:
+        # Gas use changed for good after the period the comparison is based
+        # on (schedules, rooms, installation...). Comparing across that
+        # change would call it a saving or waste; it is neither by itself.
+        out.use_week, out.use_expected = week, expected
+        out.set_missing("use", "structural_change")
+    elif ratio is not None:
         out.use_ratio, out.use_reference = round(ratio, 3), ref
         out.set_quality("use", _use_quality(ref, limit_fit, daily_rows, today))
     elif not daily_rows:
