@@ -2,6 +2,26 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.3] - 2026-11-30
+
+### Toegevoegd
+- Ketelfoto: kiezen uit afbeeldingen die al in Home Assistant zijn geüpload,
+  of direct uploaden vanuit de editor. Een geplakt pad als
+  `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
+  adres waarop Home Assistant het serveert.
+
+### Gewijzigd
+- Rustiger, moderner ontwerp van ruimte- en keteltegels: neutrale tegels,
+  kleur alleen op een statuslabel met één woord (groen goed, oranje let op,
+  rood fout; verwarmen in rood). Stoplicht voor luchtvochtigheid (40-60 %
+  gezond, 30-40/60-70 % let op, daarbuiten fout) en temperatuur ten opzichte
+  van het doel ("warmt op" in plaats van rood zolang er verwarmd wordt).
+  Ventilatie zonder klasseletter (A-D).
+
+### Opgelost
+- Lange teksten liepen buiten tegels (ketel, KPI, meetregels met zekerheid).
+- Een foto uit Home Assistant's image upload werd geweigerd (alleen `/local/` toegestaan).
+
 ## [0.18.0-beta.2] - 2026-11-30
 
 Ketelanalyse, warmwaterdetectie en pendelbeoordeling. Eerst betrouwbaar
@@ -30,16 +50,6 @@ vaststellen wat de installatie doet, dan pas conclusies.
   kosten per categorie, "Hoe is dit berekend?"; NL en EN; mobiel getest.
 - Gas- en kostenoverzicht van de maand (`gas_breakdown`), volledig herleidbaar.
 - Verversen kort na lokale middernacht.
-- Ketelfoto: kiezen uit afbeeldingen die al in Home Assistant zijn geüpload,
-  of direct uploaden vanuit de editor. Een geplakt pad als
-  `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
-  adres waarop Home Assistant het serveert.
-- Rustiger, moderner ontwerp van ruimte- en keteltegels: neutrale tegels,
-  kleur alleen op een statuslabel met één woord (groen goed, oranje let op,
-  rood fout; verwarmen in rood). Stoplicht voor luchtvochtigheid (40-60 %
-  gezond, 30-40/60-70 % let op, daarbuiten fout) en temperatuur ten opzichte
-  van het doel ("warmt op" in plaats van rood zolang er verwarmd wordt).
-  Ventilatie zonder klasseletter (A-D).
 
 ### Gewijzigd
 - Installatieonderdeel van de stookscore alleen bij betrouwbare detectie; de
@@ -56,8 +66,6 @@ vaststellen wat de installatie doet, dan pas conclusies.
 - Douchen tijdens warmtevraag telde als 0 minuten warm water (HO-A-082).
 - Overlappende warmtevraag van meerdere ruimtes dubbel geteld (HO-A-083).
 - "Gemiddelde brandduur" toonde de mediaan (HO-A-086).
-- Lange teksten liepen buiten tegels (ketel, KPI, meetregels met zekerheid).
-- Een foto uit Home Assistant's image upload werd geweigerd (alleen `/local/` toegestaan).
 - Meterstijging in het uur van de vorige stand geplaatst; verwarmingsgas
   vandaag te laag tot de uurstatistiek bijliep (HO-A-087).
 - Totale gaskosten bij een prijsentiteit tegen de huidige in plaats van de
