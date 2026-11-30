@@ -95,6 +95,9 @@ class HomeResult:
     #: Measured vs expected use since the reference, estimated saving with a
     #: margin, and the predicted (future) saving. See analytics/savings.py.
     savings_breakdown: dict[str, Any] | None = None
+    #: One row per complete day, for research exports: gas, weather, heat
+    #: demand and how the day was used by the heating-limit model.
+    daily_research: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -129,6 +132,7 @@ class HomeResult:
             "score_inputs": self.score_inputs.as_dict() if self.score_inputs is not None else None,
             "heating_limit_details": self.heating_limit_details,
             "savings_breakdown": self.savings_breakdown,
+            "daily_research": self.daily_research,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
             "recommendations": [r.as_dict() for r in self.recommendations],
@@ -420,6 +424,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         heating_limit=limit_fit.limit,
         reference_candidate=_reference_candidate(data, raw_days),
         savings_breakdown=breakdown,
+        daily_research=_daily_research(raw_days, day_context, limit_fit),
         heating_limit_details=limit_fit.as_dict(),
         score_inputs=score_inputs,
         annual_heating_gas=annual,
@@ -445,6 +450,26 @@ def analyze_home(data: HomeData) -> HomeResult:
         issues=issues,
         any_heat_demand=any_demand,
     )
+
+
+def _daily_research(raw_days, context, limit_fit) -> list[dict[str, Any]]:
+    limit = limit_fit.limit.value if limit_fit.limit.is_known else DD_BASE
+    kinds = getattr(limit_fit, "day_kinds", {}) or {}
+    rows = []
+    for d, g, outs in raw_days:
+        mean = sum(outs) / len(outs)
+        ctx = context.get(d)
+        rows.append({
+            "date": d.isoformat(),
+            "gas_m3": round(g, 3),
+            "outdoor_mean_c": round(mean, 2),
+            "degree_days": round(max(0.0, limit - mean), 2),
+            "degree_day_base_c": limit,
+            "demand_hours": ctx.demand_hours if ctx else None,
+            "demand_known_hours": ctx.known_hours if ctx else None,
+            "day_kind": kinds.get(d),
+        })
+    return rows
 
 
 def _savings_values(b: dict[str, Any], gas_price: float | None) -> tuple[Value, Value, Value]:

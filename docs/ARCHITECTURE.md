@@ -67,6 +67,14 @@ veranderen.
 
 ## Ontwerpkeuzes
 
+- **Model en regeling zijn gescheiden door een geschiktheidsniveau.** Een
+  geleerd model is "informatief" of "regelwaardig" (`HeatingLimitFit.fitness`);
+  alleen een regelwaardig model mag iets sturen, en geen veiligheidsfunctie
+  hangt van een model af (`docs/CONTROL_SAFETY.md`, `docs/VALIDATION.md`).
+- **Referentiemodellen zijn versies, geen variabelen.** Eén keer vastgelegd,
+  nooit stilletjes bijgewerkt; vervangen alleen bewust, met reden, en het oude
+  blijft bewaard.
+
 **Ruimtes als config-subentries.** Elke ruimte is een subentry met een eigen
 "Ruimte toevoegen"- en "Opnieuw configureren"-knop op de integratiepagina.
 Entiteiten en het ruimte-apparaat horen bij die subentry en verdwijnen netjes

@@ -104,8 +104,9 @@ def test_exports():
     assert doc["meta"]["synthetic"] is True
     assert doc["rooms"][0]["values"]["heating_rate"]["provenance"] == "calculated"
     files = to_csv(result)
-    assert set(files) == {"values.csv", "segments.csv", "data_issues.csv", "recommendations.csv"}
+    assert set(files) == {"values.csv", "segments.csv", "data_issues.csv", "recommendations.csv", "daily.csv"}
     assert files["values.csv"].startswith("scope,metric,value")
+    assert files["daily.csv"].startswith("date,gas_m3,outdoor_mean_c,degree_days")
 
 
 def test_home_without_rooms_reports_unknown_heating_not_zero():

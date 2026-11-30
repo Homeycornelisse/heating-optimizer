@@ -95,3 +95,25 @@ negative_change), `source`, `severity` (info/warning/error), `message`,
 | `report-<tijd>-recommendations.csv` | adviezen |
 
 Ruwe meetdata wordt niet geëxporteerd: die staat al in de recorder.
+
+## Opslag (`.storage/heating_optimizer.<entry_id>`)
+
+Versie 1, minorversie 2 (sinds 0.19.0). Een oudere opslag wordt bij het
+laden automatisch omgezet (`storage.migrate_data`); niets gaat verloren.
+
+| Sleutel | Inhoud |
+|---|---|
+| `activated` | datum waarop de automatische regeling voor het eerst actief werd |
+| `alerts`, `dismissed`, `notify_types` | meldingen en verborgen adviezen |
+| `schedules` | eigen weekschema's per ruimte |
+| `boiler` | ketelgegevens en -instellingen (o.a. stroom, brandersignaal, warm water) |
+| `references` | lijst van referentiemodellen, oudste eerst, hooguit één met `active: true` |
+| `reference_from` | na een bewuste reset: de dag vanaf wanneer een nieuwe referentie wordt geleerd |
+
+Een referentiemodel: `id`, `created_at`, `period_from`, `period_until`,
+`limit` (met `limit_low`/`limit_high`), `base`, `slope`, `r_squared`,
+`rmse_m3_per_day`, `validation_error_pct`, `confidence`, `days`,
+`excluded_days`, `heating_behaviour` (`control_active_during_period`,
+`demand_hours_per_day`), `comfort` (`min_comfort_temperature`), `active`,
+`replaced_at`, `replaced_reason`. Een gemigreerd model heeft `migrated: true`
+en `created_at: null`.

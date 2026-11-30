@@ -100,18 +100,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN, translation_key="no_analysis_yet"
                 )
+            from homeassistant.loader import async_get_integration
+
+            version = (await async_get_integration(hass, DOMAIN)).version
             stamp = dt_util.now().strftime("%Y%m%d-%H%M%S")
             folder = hass.config.path(EXPORT_DIR)
             files: dict[str, str] = {}
             if fmt in ("json", "both"):
                 files[f"report-{stamp}.json"] = to_json(
                     result,
-                    extra={
-                        "integration": DOMAIN,
-                        "entry_title": entry.title,
-                        "exported_at": dt_util.now().isoformat(),
-                        "note": "Values are measured, calculated or estimated as labelled per value.",
-                    },
+                    extra=_research_header(entry, version),
                 )
             if fmt in ("csv", "both"):
                 for name, text in to_csv(result).items():
@@ -131,6 +129,38 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN, SERVICE_EXPORT, _export, schema=EXPORT_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
     return True
+
+
+def _research_header(entry: HeatingOptimizerConfigEntry, version: str | None) -> dict[str, Any]:
+    """What a researcher needs to reproduce and check an export, without
+    personal data (no entity ids, names or places)."""
+    from .heating_core.analytics.score import coverage
+
+    rt = entry.runtime_data
+    control, store, home = rt.control, rt.store, rt.home
+    result = rt.coordinator.data
+    return {
+        "integration": DOMAIN,
+        "integration_version": str(version) if version else None,
+        "exported_at": dt_util.now().isoformat(),
+        "data": "measured",  # synthetic test data is never exported through this action
+        "note": "Values are measured, calculated or estimated as labelled per value; savings are estimates, not proven causes.",
+        "setup": {
+            "heat_source": home.heat_source.type.value,
+            "efficiency": home.heat_source.efficiency,
+            "known_heat_loss_w_per_k": home.known_heat_loss,
+            "rooms": len(home.rooms),
+            "house_type": home.building.house_type,
+            "construction_year": home.building.construction_year,
+        },
+        "control": {
+            "mode": control.state.mode if control else None,
+            "activated": store.activated.isoformat() if store and store.activated else None,
+            "season_mode": control.state.season_mode if control else None,
+        },
+        "coverage": coverage(getattr(result, "score_inputs", None)),
+        "references": list(store.references) if store else [],
+    }
 
 
 def _write_files(folder: str, files: dict[str, str]) -> list[str]:

@@ -570,3 +570,24 @@ comfort.
 - P. J. Huber (1964), "Robust Estimation of a Location Parameter", *The Annals of Mathematical Statistics* 35(1), 73-101.
 - S. S. Wilks (1938), "The Large-Sample Distribution of the Likelihood Ratio for Testing Composite Hypotheses", *The Annals of Mathematical Statistics* 9(1), 60-62.
 
+## 18. Structurele veranderingen, geschiktheid en referenties
+
+Zie `docs/VALIDATION.md` voor de volledige beschrijving. Kort:
+
+- **Breukdetectie** (`analytics/heating_limit.py` `detect_change`): één
+  helling tegen twee (voor/na) op stookdagen; geldig bij F ≥ 15 en ≥ 25 %
+  verschil, minstens 7 stookdagen en 10 graaddagen aan elke kant.
+  *Statistiek (F-toets voor een extra parameter); de drempels zijn
+  ontwerpkeuzes.* Bij veel kandidaat-breukdata is de F-waarde een maximum
+  over veel toetsen; daarom een strenge drempel (15) in plaats van de
+  gebruikelijke kritieke waarde rond 4.
+- **Geschiktheid**: regelwaardig bij voorspelfout ≤ 25 %, band ≤ 2 °C,
+  betrouwbaarheid ≥ middel, geen breuk in de laatste 21 dagen;
+  anders informatief en een vaste terugval voor de zomerstand.
+- **Referentiemodellen**: met versie-ID en historie; een automatisch
+  vastgelegd model moet nieuwe dagen binnen 35 % voorspellen.
+- **Besparing**: verwacht = referentiemodel bij het werkelijke weer;
+  besparing = verwacht − werkelijk, marge ± 1,96 × rmse × √dagen
+  (*statistiek, met de aanname van onafhankelijke dagfouten; in werkelijkheid
+  groter*). Geen claim bij een breuk, bij meer te koude comforturen (> 5 %),
+  of binnen de marge.

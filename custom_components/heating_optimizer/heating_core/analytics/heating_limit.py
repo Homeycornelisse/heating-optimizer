@@ -204,6 +204,8 @@ class HeatingLimitFit:
     change: StructuralChange | None = None
     #: typical error of the model on the days it was learned on (m³ per day)
     rmse: float | None = None
+    #: kind of every day (A/B/C/D/H), for the research export
+    day_kinds: dict[date, str] = field(default_factory=dict)
 
     @property
     def fitness(self) -> str:
@@ -477,5 +479,5 @@ def learn_heating_limit(
     return HeatingLimitFit(
         value, round(max(0.0, base), 3), round(slope, 3), round(r2, 3), n, len(excluded),
         validation[0] if validation else None, validation[1] if validation else None,
-        counts, excluded, change, round(rmse, 3),
+        counts, excluded, change, round(rmse, 3), {d: k for d, (k, _) in kinds.items()},
     )

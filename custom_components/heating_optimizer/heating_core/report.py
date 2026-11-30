@@ -56,4 +56,8 @@ def to_csv(result: HomeResult) -> dict[str, str]:
 
     rec_fields = ["room", "code", "title", "problem", "possible_cause", "suggestion", "confidence", "comfort_impact", "requires_installer"]
     files["recommendations.csv"] = table(home["recommendations"], rec_fields)
+
+    daily_fields = ["date", "gas_m3", "outdoor_mean_c", "degree_days", "degree_day_base_c", "demand_hours",
+                    "demand_known_hours", "day_kind"]
+    files["daily.csv"] = table(getattr(result, "daily_research", []) or [], daily_fields)
     return files

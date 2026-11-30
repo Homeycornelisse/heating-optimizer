@@ -63,3 +63,17 @@ pendeldetectie, scenario's, aparte vensters 7/14/30/90 dagen per sensor.
 - GitHub-repository en `codeowners` invullen in `manifest.json` (nu leeg) en
   de documentatie-URL's controleren.
 - Merkafbeeldingen (icoon) aanleveren voor HACS/brands.
+
+## Richting 1.0 (verbeterplan)
+
+Zie `docs/IMPROVEMENT_PLAN.md`. Fase 1 (betrouwbaarheid, 0.18.0) en fase 2
+(validatie en veiligheid, 0.19.0) zijn gebouwd. Fase 3: Quality Scale en
+HACS-vereisten inhoudelijk controleren, mypy in CI, codekwaliteit,
+regressie- en migratietests, releasechecklist. Daarna praktijkonderzoek
+volgens `docs/RESEARCH_PROTOCOL.md`; 1.0.0 pas als dat voldoende is
+uitgevoerd.
+
+Open, bewust nog niet gebouwd:
+- dagindeling van de stookgrens ook op binnentemperaturen, schema's en
+  vakantiestand (nu alleen warmtevraag);
+- autocorrelatie in de marge van de besparing.

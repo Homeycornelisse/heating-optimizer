@@ -2,6 +2,38 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.19.0] - 2026-11-30
+
+Fase 2 van het verbeterplan: validatie en veiligheid.
+
+### Toegevoegd
+- **Structurele veranderingen** in gas per graaddag worden herkend, met
+  datum, grootte en, waar meetbaar, de oorzaak (meer of minder uren
+  warmtevraag). Een verandering telt nooit vanzelf als besparing of
+  verspilling: het verbruiksonderdeel van de score en de besparingsclaim
+  vervallen zolang de vergelijking eroverheen zou gaan.
+- **Geschiktheid van het model**: "informatief" of "regelwaardig". Alleen een
+  regelwaardig model stuurt de zomerstand; anders geldt de vaste grens.
+- **Referentiemodellen met versiebeheer**: ID, aanmaakdatum, periode,
+  parameters, kwaliteit, validatie, warmtevraag en comfort; oude modellen
+  blijven bewaard met de reden van vervanging. Bewust een nieuwe referentie
+  vastleggen kan in Details → Referentiemodel. Opslag wordt automatisch
+  omgezet.
+- **Besparing in vier delen**: werkelijk (gemeten), verwacht (berekend),
+  geschatte besparing met marge, en voorspelde besparing; geen claim als
+  ruimtes vaker te koud waren.
+- **Thermostaten terug naar hun eigen schema** als je de regeling uitzet of
+  de integratie verwijdert (anders bleef bijvoorbeeld Tado op de laatste
+  handmatige stand staan).
+- Onderzoeksexport: `daily.csv` per dag (gas, weer, graaddagen, warmtevraag,
+  dagsoort) en in de JSON versie, installatie, regelstand, meetdekking en
+  alle referentiemodellen.
+- Browsertests van het paneel (desktop en mobiel) en een CI-taak daarvoor.
+- Documenten: `CONTROL_SAFETY.md`, `VALIDATION.md`, `RESEARCH_PROTOCOL.md`.
+
+### Opgelost
+- Keuzelijst "toevoegen" toonde een dubbel plusteken.
+
 ## [0.18.0] - 2026-11-30
 
 Fase 1 van het verbeterplan richting 1.0 (`docs/IMPROVEMENT_PLAN.md`):

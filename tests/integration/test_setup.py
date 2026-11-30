@@ -3,6 +3,7 @@
 All data in this file is SYNTHETIC.
 """
 
+import json
 import math
 from datetime import timedelta
 
@@ -138,8 +139,14 @@ async def test_setup_analysis_and_entities(hass: HomeAssistant, freezer: FrozenD
     # export service writes files and returns their paths
     hass.config.config_dir = str(tmp_path)
     response = await hass.services.async_call(DOMAIN, "export_report", {"format": "both"}, blocking=True, return_response=True)
-    assert len(response["files"]) == 5
+    assert len(response["files"]) == 6  # json + 5 csv (values, segments, issues, advice, daily)
     assert (tmp_path / "heating_optimizer").exists()
+    report = json.loads(next(p for p in (tmp_path / "heating_optimizer").iterdir() if p.suffix == ".json").read_text())
+    meta = report["meta"]
+    # what a researcher needs to reproduce the export, without names or entity ids
+    assert meta["integration_version"] and meta["setup"]["heat_source"] == "gas_boiler" and meta["setup"]["rooms"] == 1
+    assert "coverage" in meta and "references" in meta and "Bedroom" not in json.dumps(meta)
+    assert "daily_research" in report
 
     # read-only guarantee: the integration registered no services that act on devices
     assert set(hass.services.async_services_for_domain(DOMAIN)) == {"refresh", "export_report"}
