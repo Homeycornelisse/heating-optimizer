@@ -2,6 +2,30 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.4] - 2026-11-30
+
+### Toegevoegd
+- Overzicht als dashboard: een keteltegel met wat de ketel nu doet (brander
+  aan, pomp, stand-by), vermogen, aanvoer en retour (als die er zijn), starts
+  in 24 uur en het pendeloordeel. Klikken opent de ketel.
+
+### Gewijzigd
+- Minder tekst in beeld: uitleg staat achter "Uitleg" of in inklapbare
+  secties. Regeling: één statusregel (seizoen, buitentemperatuur, stookgrens),
+  de rest onder "Uitleg". Ketelpagina: betrouwbaarheid, brandertijd, warm
+  water, pendelen, gas en kosten en aanvoertemperatuur zijn inklapbaar, met
+  de kern (statuslabel of getal) in de kop.
+- "Moet de verwarming uit om geld te besparen?" is een inklapbare kaart in
+  dezelfde stijl, zonder zijrand.
+- Statuslabels ook in de ruimtekaarten van overzicht en regeling.
+- Kamer boven het doel terwijl er niet verwarmd wordt: "Koelt af" (neutraal),
+  niet meer "Te warm" in rood.
+- Kortere teksten in de keteltegels ("Brander aan", "Pomp", "Herhaald").
+
+### Opgelost
+- Woorden werden midden in het woord afgebroken ("Luchtvochtighe id",
+  "bran-der"); afbreken gebeurt nu alleen tussen woorden.
+
 ## [0.18.0-beta.3] - 2026-11-30
 
 ### Toegevoegd
