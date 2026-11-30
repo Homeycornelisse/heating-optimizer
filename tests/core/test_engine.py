@@ -249,3 +249,26 @@ def test_structural_change_is_not_scored_as_saving_or_waste():
     # with a heat loss from a label or calculation the comparison is absolute: still scored
     si2 = _score_inputs(data, [], [], rows, raw, fit, ua=85.0, efficiency=0.9)
     assert si2.use_ratio is not None
+
+
+def test_reference_candidate_records_period_behaviour_and_quality():
+    import math
+    from datetime import date
+
+    from heating_core.engine import _reference_candidate
+
+    raw = []
+    for i in range(60):
+        t = 12 + 7 * math.sin(i / 2.5)
+        raw.append((date(2026, 10, 1) + timedelta(days=i), 0.3 + 0.3 * max(0.0, 14.0 - t), [t] * 24))
+    data = HomeData(config=HomeConfig(), now=datetime(2026, 12, 30, tzinfo=UTC), tz=UTC, rooms=[])
+    data.control_activated = date(2026, 12, 1)
+    ref = _reference_candidate(data, raw)
+    for key in ("limit", "base", "slope", "r_squared", "rmse_m3_per_day", "validation_error_pct", "period_from",
+                "period_until", "days", "confidence", "heating_behaviour", "comfort"):
+        assert key in ref
+    assert ref["heating_behaviour"]["control_active_during_period"] is False
+    # a deliberate new reference: learned from that day on, control was on
+    data.reference_from = date(2026, 10, 15)
+    ref2 = _reference_candidate(data, raw)
+    assert ref2["period_from"] == "2026-10-15" and ref2["heating_behaviour"]["control_active_during_period"]

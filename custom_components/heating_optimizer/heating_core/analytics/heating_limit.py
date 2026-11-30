@@ -202,6 +202,8 @@ class HeatingLimitFit:
     excluded: list[dict[str, Any]] = field(default_factory=list)
     #: a lasting change in gas use per degree day, if found
     change: StructuralChange | None = None
+    #: typical error of the model on the days it was learned on (m³ per day)
+    rmse: float | None = None
 
     @property
     def fitness(self) -> str:
@@ -245,6 +247,7 @@ class HeatingLimitFit:
             "change": self.change.as_dict() if self.change else None,
             "fitness": self.fitness,
             "relearn": self.relearn,
+            "rmse": self.rmse,
         }
 
 
@@ -470,8 +473,9 @@ def learn_heating_limit(
     if change is not None:
         note += f"; gas per degree day changed by {change.change_pct:+d} % from {change.on.isoformat()}"
     value = Value(limit, "°C", Provenance.CALCULATED, conf, low=low, high=high, samples=n, note=note)
+    rmse = math.sqrt(_sse(points, limit, base, slope) / max(1, n - 3))
     return HeatingLimitFit(
         value, round(max(0.0, base), 3), round(slope, 3), round(r2, 3), n, len(excluded),
         validation[0] if validation else None, validation[1] if validation else None,
-        counts, excluded, change,
+        counts, excluded, change, round(rmse, 3),
     )

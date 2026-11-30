@@ -39,6 +39,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_room_delete)
     websocket_api.async_register_command(hass, ws_boiler)
     websocket_api.async_register_command(hass, ws_boiler_save)
+    websocket_api.async_register_command(hass, ws_reference_reset)
 
 
 def _dhw_payload(hass: HomeAssistant, control) -> dict[str, Any] | None:
@@ -315,6 +316,8 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
         "issues": data["issues"],
         "heat_cost_now": data["heat_cost_now"],
         "score_inputs": data.get("score_inputs"),
+        "references": list(store.references) if (store := entry.runtime_data.store) is not None else [],
+        "reference_from": store.data.get("reference_from") if store is not None else None,
         "heating_limit_details": data.get("heating_limit_details"),
     }
     profiles = {r["room_id"]: r for r in data["rooms"]}
@@ -726,3 +729,27 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             rows, [(_date.fromisoformat(h["date"]), float(h["value"])) for h in history_]
         )
     connection.send_result(msg["id"], out)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/reference_reset",
+        vol.Required("reason"): vol.All(str, vol.Length(min=3, max=200)),
+        vol.Optional("learn_from"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_reference_reset(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Retire the active reference model (kept in the history) and learn a new one."""
+    from datetime import date as _date
+
+    entry = _entry(hass)
+    store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
+    if store is None:
+        connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
+        return
+    now = dt_util.utcnow()
+    learn_from = _date.fromisoformat(msg["learn_from"]) if msg.get("learn_from") else dt_util.as_local(now).date()
+    old = await store.async_retire_reference(msg["reason"], now, learn_from)
+    connection.send_result(msg["id"], {"retired": old["id"] if old else None, "learn_from": learn_from.isoformat()})

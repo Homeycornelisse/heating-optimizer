@@ -48,6 +48,8 @@ class HomeData:
     control_activated: date | None = None
     #: Frozen gas model from before automatic control (limit, base, slope), if learned.
     reference: dict[str, Any] | None = None
+    #: After a deliberate reset: learn the next reference from this day on.
+    reference_from: date | None = None
 
 
 @dataclass(slots=True)
@@ -457,10 +459,19 @@ def _reference_candidate(data: HomeData, raw_days) -> dict[str, Any] | None:
     """
     from .analytics.heating_limit import learn_heating_limit
 
-    if data.control_activated is None:
+    if data.reference_from is not None:
+        # a deliberate new reference: the days since then (control may have
+        # been active; that is recorded with the model)
+        period = [(d, g, sum(o) / len(o)) for d, g, o in raw_days if d >= data.reference_from]
+        control_during = data.control_activated is not None
+    elif data.control_activated is not None:
+        period = [(d, g, sum(o) / len(o)) for d, g, o in raw_days if d < data.control_activated]
+        control_during = False
+    else:
         return None
-    before = [(d, g, sum(o) / len(o)) for d, g, o in raw_days if d < data.control_activated]
-    fit = learn_heating_limit(before, _day_context(data))
+    before = period
+    context = _day_context(data)
+    fit = learn_heating_limit(before, context)
     if not fit.limit.is_known or not fit.m3_per_degree_day:
         return None
     if fit.validation_error_pct is None or fit.validation_error_pct > 35:
@@ -468,15 +479,30 @@ def _reference_candidate(data: HomeData, raw_days) -> dict[str, Any] | None:
         # use was still changing (heating switched on late, rooms added) and
         # a frozen reference would be wrong for good.
         return None
+    demand = [c.demand_hours for d, _, _ in before if (c := context.get(d)) is not None and c.known_hours >= 20]
     return {
         "limit": fit.limit.value,
+        "limit_low": fit.limit.low,
+        "limit_high": fit.limit.high,
         "base": fit.base_m3_per_day,
         "slope": fit.m3_per_degree_day,
         "r_squared": fit.r_squared,
+        "rmse_m3_per_day": fit.rmse,
         "days": fit.days,
+        "excluded_days": fit.excluded_days,
         "from": min(d for d, _, _ in before).isoformat(),
         "until": max(d for d, _, _ in before).isoformat(),
+        "period_from": min(d for d, _, _ in before).isoformat(),
+        "period_until": max(d for d, _, _ in before).isoformat(),
         "validation_error_pct": fit.validation_error_pct,
+        "confidence": fit.limit.confidence.value,
+        "heating_behaviour": {
+            "control_active_during_period": control_during,
+            "demand_hours_per_day": round(sum(demand) / len(demand), 1) if demand else None,
+        },
+        "comfort": {
+            "min_comfort_temperature": data.comfort.min_comfort_temperature,
+        },
     }
 
 

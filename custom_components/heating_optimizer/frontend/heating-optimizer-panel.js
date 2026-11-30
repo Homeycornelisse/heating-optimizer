@@ -112,6 +112,15 @@ const I18N = {
     change_unexplained: "De oorzaak is niet uit de metingen te halen (gedrag, temperaturen, installatie of een andere warmtebron). Dit telt niet vanzelf als besparing of verspilling.",
     limitRelearn: "Er zijn genoeg dagen na de verandering om opnieuw te leren.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
     verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
+    refTitle: "Referentiemodel", refActive: "In gebruik", refOld: "Eerder",
+    refHelp: "Het gasverbruik van je huis in een vaste periode, waarmee de stookscore en de besparing vergelijken. Het verandert niet vanzelf mee met de besparing die de regeling oplevert. Oudere modellen blijven bewaard.",
+    refParams: "Stookgrens {l} °C · basisverbruik {b} m³ per dag · {s} m³ per graaddag",
+    refQuality: "{d} dagen · R² {r2} · voorspelfout op nieuwe dagen {v}% · typische afwijking {e} m³ per dag",
+    refBeforeControl: "Geleerd voordat de automatische regeling aan stond.", refDuringControl: "Geleerd terwijl de automatische regeling al aan stond.",
+    refDemand: "Gemiddeld {h} uur per dag warmtevraag.", refCreated: "Vastgelegd {c}", refUnknownDate: "vóór versiebeheer", refReplaced: "vervangen {d}: {r}",
+    refNone: "Nog geen referentiemodel: dat wordt vastgelegd zodra er genoeg dagen zijn en het model nieuwe dagen goed voorspelt.",
+    refLearning: "Nieuw referentiemodel wordt geleerd vanaf {d}.", refReset: "Nieuwe referentie vastleggen",
+    refResetAsk: "Waarom een nieuwe referentie? (bijvoorbeeld: andere ketel, meer ruimtes verwarmd, isolatie). Het huidige model blijft bewaard; het nieuwe wordt geleerd vanaf vandaag.",
     verdict_insufficient: "Te weinig gemeten voor een oordeel", verdictSub_insufficient: "Minder dan 40% van de stookscore is gemeten. Hieronder staat wat er al bekend is en wat nog ontbreekt.",
     why_insufficient_coverage: "Pas {pct}% van de score is gemeten: te weinig voor een eerlijk totaalcijfer.",
     why_comfort_gate: "Comfort te laag: zuinig zijn door het koud te hebben telt niet als slim stoken.",
@@ -371,6 +380,15 @@ const I18N = {
     change_unexplained: "The cause cannot be read from the measurements (behaviour, temperatures, installation or another heat source). It is not counted as saving or waste by itself.",
     limitRelearn: "There are enough days after the change to learn again.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
     verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
+    refTitle: "Reference model", refActive: "In use", refOld: "Earlier",
+    refHelp: "Your home's gas use in a fixed period, which the heating score and the savings compare with. It does not move along with the savings the control makes. Older models are kept.",
+    refParams: "Heating limit {l} °C · base use {b} m³ per day · {s} m³ per degree day",
+    refQuality: "{d} days · R² {r2} · error on new days {v}% · typical deviation {e} m³ per day",
+    refBeforeControl: "Learned before automatic control was switched on.", refDuringControl: "Learned while automatic control was already on.",
+    refDemand: "On average {h} hours of heat demand per day.", refCreated: "Set {c}", refUnknownDate: "before versioning", refReplaced: "replaced {d}: {r}",
+    refNone: "No reference model yet: it is set once there are enough days and the model predicts new days well.",
+    refLearning: "A new reference model is learned from {d}.", refReset: "Set a new reference",
+    refResetAsk: "Why a new reference? (for example: new boiler, more rooms heated, insulation). The current model is kept; the new one is learned from today.",
     verdict_insufficient: "Too little measured for a verdict", verdictSub_insufficient: "Less than 40% of the heating score is measured. Below is what is known and what is still missing.",
     why_insufficient_coverage: "Only {pct}% of the score is measured: too little for a fair total.",
     why_comfort_gate: "Comfort too low: saving by being cold does not count as heating smartly.",
@@ -2543,6 +2561,26 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="sactions"><button class="zbtn" data-modal="home">${esc(this._t("openControlSettings"))}</button></div></div>`;
   }
 
+  _referenceBlock(entry) {
+    const refs = entry.result?.references || [];
+    const from = entry.result?.reference_from;
+    const date = (v) => (v ? new Date(v).toLocaleDateString(this._lang, { day: "numeric", month: "short", year: "numeric" }) : "–");
+    const row = (r) => `
+      <details class="metric ${r.active ? "" : "muted"}"><summary><span class="mlabel">${esc(r.active ? this._t("refActive") : this._t("refOld"))} · ${esc(r.id)}</span><span class="mvalue">${esc(date(r.period_from))} – ${esc(date(r.period_until))}</span></summary>
+        <div class="mhelp"><p>${esc(this._t("refParams").replace("{l}", this._fmtNumber(r.limit, 1)).replace("{b}", this._fmtNumber(r.base, 2)).replace("{s}", this._fmtNumber(r.slope, 3)))}</p>
+        <p>${esc(this._t("refQuality").replace("{d}", r.days ?? "–").replace("{r2}", r.r_squared != null ? this._fmtNumber(r.r_squared, 2) : "–").replace("{v}", r.validation_error_pct != null ? Math.round(r.validation_error_pct) : "–").replace("{e}", r.rmse_m3_per_day != null ? this._fmtNumber(r.rmse_m3_per_day, 2) : "–"))}</p>
+        <p>${esc(this._t(r.heating_behaviour?.control_active_during_period ? "refDuringControl" : "refBeforeControl"))}${r.heating_behaviour?.demand_hours_per_day != null ? " " + esc(this._t("refDemand").replace("{h}", this._fmtNumber(r.heating_behaviour.demand_hours_per_day, 1))) : ""}</p>
+        <p class="muted">${esc(this._t("refCreated").replace("{c}", r.created_at ? date(r.created_at) : this._t("refUnknownDate")))}${r.replaced_at ? " · " + esc(this._t("refReplaced").replace("{d}", date(r.replaced_at)).replace("{r}", r.replaced_reason || "")) : ""}</p></div></details>`;
+    return `
+      <h2>${esc(this._t("refTitle"))}</h2>
+      <div class="card">
+        <p class="muted">${esc(this._t("refHelp"))}</p>
+        ${refs.length ? refs.slice().reverse().map(row).join("") : `<p class="muted">${esc(this._t("refNone"))}</p>`}
+        ${from ? `<p class="okline">${esc(this._t("refLearning").replace("{d}", date(from)))}</p>` : ""}
+        <button class="zbtn" data-ref-reset="1">${esc(this._t("refReset"))}</button>
+      </div>`;
+  }
+
   _detailsTab(entry, currency) {
     const v = entry.result?.values || {};
     const recs = entry.recommendations || [];
@@ -2558,6 +2596,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <div class="card">${keys.map((k) => this._metricRow(k, v[k], currency)).join("") || `<p class="muted">${esc(this._t("noReliableYet"))}</p>`}</div>
       <h2>${esc(this._t("advice"))} (${recs.length})</h2>
       ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
+      ${this._referenceBlock(entry)}
       <h2>${esc(this._t("dataQuality"))} (${allIssues.length})</h2>
       <div class="card">
         <div class="metric static"><span class="mlabel">${esc(this._t("dataQuality"))}</span><span class="mvalue">${entry.result?.data_quality == null ? esc(this._t("unknown")) : `${esc(this._fmtNumber(entry.result.data_quality, 0))} %`}</span></div>
@@ -2679,6 +2718,12 @@ class HeatingOptimizerPanel extends HTMLElement {
       b.max_flow_history = [...(b.max_flow_history || []).filter((h) => h.date !== iso), { date: iso, value: v }];
       try { await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler: b }); } catch (err) { this._error = err?.message || String(err); }
       await this._loadBoiler(true);
+    }));
+    root.querySelectorAll("[data-ref-reset]").forEach((el) => el.addEventListener("click", async () => {
+      const reason = window.prompt(this._t("refResetAsk"));
+      if (!reason || reason.trim().length < 3) return;
+      try { await this._hass.callWS({ type: "heating_optimizer/reference_reset", reason: reason.trim() }); } catch (err) { this._error = err?.message || String(err); }
+      await this._load();
     }));
     root.querySelectorAll("[data-boiler-edit]").forEach((el) => el.addEventListener("click", () => {
       this._bedit = { ...(this._boiler?.boiler || {}) };

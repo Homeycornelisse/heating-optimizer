@@ -184,6 +184,7 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             data = await async_collect(self.hass, self.home, self.comfort, self.season_degree_days)
             data.control_activated = self.store.activated if self.store is not None else None
             data.reference = self.store.reference if self.store is not None else None
+            data.reference_from = self.store.reference_from if self.store is not None else None
         except Exception as err:  # recorder errors are not typed consistently
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="recorder_failed", translation_placeholders={"error": str(err)}
@@ -201,7 +202,9 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             _LOGGER.debug("Boiler data for the score not available: %s", err)
         if self.store is not None and self.store.reference is None and result.reference_candidate:
             # Freeze the house's gas model from before automatic control.
-            self.store.set_reference(result.reference_candidate)
+            from homeassistant.util import dt as dt_util
+
+            self.store.set_reference(result.reference_candidate, dt_util.utcnow())
         return result
 
     async def _add_boiler(self, result: HomeResult) -> None:
