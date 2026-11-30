@@ -1,7 +1,7 @@
 """Learning the heating limit from gas use against outdoor temperature (SYNTHETIC)."""
 
 import random
-from datetime import date, timedelta
+from datetime import date, timedelta  # noqa: F401
 
 from heating_core.analytics.assessment import season_from_outdoor
 from heating_core.analytics.heating_limit import learn_heating_limit
@@ -58,11 +58,58 @@ def test_band_behaviour_and_validation():
     fit = learn_heating_limit(days)
     assert fit.limit.low <= fit.limit.value <= fit.limit.high and fit.limit.high - fit.limit.low <= 2
     assert fit.validation_error_pct is not None and fit.validation_error_pct < 25
-    # heating switched on late: cold days at hot-water level are left out
-    late = [(d, (0.8 if t < 11 and i < 45 else g), t) for i, (d, g, t) in enumerate(days)]
-    fit_late = learn_heating_limit(late)
-    assert fit_late.excluded_days > 0 and abs(fit_late.limit.value - 13.5) <= 1.0
-    # use doubles in the last weeks: validation shows the model no longer predicts well
-    changed = [(d, g * (2 if i >= 45 else 1), t) for i, (d, g, t) in enumerate(days)]
+    # use doubles in the last weeks, on warm and cold days alike: validation shows it
+    import math
+
+    mixed = [(date(2026, 9, 1) + timedelta(days=i), 0.0, 13 + 7 * math.sin(i / 2.5)) for i in range(60)]
+    changed = [(d, (0.8 + 0.6 * max(0.0, 13.5 - t)) * (2 if i >= 45 else 1), t) for i, (d, _, t) in enumerate(mixed)]
     fit_changed = learn_heating_limit(changed)
     assert fit_changed.validation_error_pct is None or fit_changed.validation_error_pct > 25
+
+
+def test_heating_switched_on_late_is_recognised_from_heat_demand():
+    """Mid-October cold days without heat demand (heating not on yet): kind B, left out (SYNTHETIC)."""
+    from heating_core.analytics.heating_limit import DayContext
+
+    temps = [20 - 0.25 * i for i in range(60)]
+    days = _days(13.5, temps)
+    off = {i for i, t in enumerate(temps) if t < 11 and i < 45}
+    late = [(d, (0.8 if i in off else g), t) for i, (d, g, t) in enumerate(days)]
+    ctx = {d: DayContext(demand_hours=0.0 if i in off else 8.0, known_hours=24.0) for i, (d, _, _) in enumerate(late)}
+    fit = learn_heating_limit(late, ctx)
+    assert fit.excluded_days == len(off) and fit.kinds["B"] == len(off)
+    assert {e["reason"] for e in fit.excluded} == {"no_heat_demand_while_cold"}
+    assert abs(fit.limit.value - 13.5) <= 1.0
+    # without heat-demand data the same days are kept (low gas alone is no proof), kind D
+    plain = learn_heating_limit(late)
+    assert plain.excluded_days == 0 and plain.kinds.get("D", 0) > 0
+
+
+def test_other_heat_source_and_cap_on_left_out_days():
+    from heating_core.analytics.heating_limit import DayContext
+
+    temps = [20 - 0.25 * i for i in range(60)]
+    days = _days(13.5, temps)
+    stove = {50, 51, 52}  # heat asked, but no gas: a wood stove, or the neighbours
+    with_stove = [(d, (0.8 if i in stove else g), t) for i, (d, g, t) in enumerate(days)]
+    ctx = {d: DayContext(demand_hours=8.0, known_hours=24.0) for d, _, _ in with_stove}
+    fit = learn_heating_limit(with_stove, ctx)
+    assert fit.kinds["C"] == 3 and all(e["reason"] == "heat_demand_without_gas" for e in fit.excluded)
+    # more than a quarter of the days "off by choice": nothing is left out, confidence low
+    cold = [i for i, t in enumerate(temps) if t < 11.5]
+    ctx_off = {d: DayContext(demand_hours=0.0 if i in cold else 8.0, known_hours=24.0)
+               for i, (d, _, _) in enumerate(days)}
+    unclear = learn_heating_limit(days, ctx_off)
+    assert unclear.excluded_days == 0
+
+
+def test_robust_to_outliers_and_base_never_negative():
+    temps = [20 - 0.25 * i for i in range(60)]
+    days = _days(13.5, temps, noise=0.05)
+    spikes = [(d, g + (6.0 if i in (10, 30, 50) else 0.0), t) for i, (d, g, t) in enumerate(days)]
+    fit = learn_heating_limit(spikes)
+    assert abs(fit.limit.value - 13.5) <= 0.5 and abs(fit.m3_per_degree_day - 0.6) < 0.08
+    # a house without hot water on gas: base would come out slightly negative with plain least squares
+    no_base = _days(14.0, temps, base=0.0, noise=0.05)
+    fit0 = learn_heating_limit(no_base)
+    assert fit0.base_m3_per_day >= 0.0

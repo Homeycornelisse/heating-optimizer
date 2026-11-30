@@ -7,24 +7,48 @@ an old draughty house still heats at 17 °C.
 
 Gas per day plotted against the mean outdoor temperature shows it: below the
 limit use rises in a straight line as it gets colder, above it use is flat
-(hot water and cooking only). This is a change-point model::
+(hot water and cooking only). This is a change-point model (segmented
+regression with one break point)::
 
-    gas = base + slope · max(0, limit − T_out)
+    gas = base + slope · max(0, limit − T_out)        base ≥ 0, slope > 0
 
-For each candidate limit (10-20 °C in steps of 0.5) the best ``base`` and
-``slope`` follow from ordinary least squares; the candidate with the smallest
-error wins. The knee can only be seen with days on both sides of it, so the
-result stays unknown until there are enough warm and cold days. Then the
-season switch, degree days and the savings baseline use this house's own
-limit instead of a table value.
+For each candidate limit (10-20 °C in steps of 0.5) ``base`` and ``slope``
+are fitted; the candidate with the smallest loss wins. The fit is robust:
+a few iterations of Huber-weighted least squares, so one odd day (guests,
+a party, a broken meter reading) does not move the knee. ``base`` is kept
+at zero or above *during* the fit, not clipped afterwards.
+
+Days are first sorted into four kinds, so behaviour is not mistaken for
+physics:
+
+* **A** - warm enough: no heating needed (these form the flat part).
+* **B** - cold, but the thermostats asked for no heat all day: heating was
+  off by choice (not switched on yet, away). Left out.
+* **C** - cold, the thermostats asked for heat, but gas stayed at hot-water
+  level: heat came from somewhere else (heat pump, stove, the neighbours)
+  or the gas meter missed it. Left out.
+* **D** - cold, and heat demand is unknown that day: kept, because a low
+  gas reading alone is not proof that heating was off.
+* **H** - cold and heated: a normal heating day.
+
+Only facts about the day itself decide B and C (the measured heat demand),
+never how well the day fits the model; at most a quarter of the days may be
+left out. Every left-out day is listed with its reason.
+
+The knee can only be seen with days on both sides of it, so the result stays
+unknown until there are enough warm and cold days. A band shows every limit
+that fits almost as well, and the model is checked on days it has not seen
+(learned on the first 75 %, tested on the last 25 %, with the day sorting
+of the test days based only on the training days).
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 from ..models.results import Confidence, Provenance, Value
 
@@ -32,11 +56,26 @@ CANDIDATES = [10.0 + 0.5 * i for i in range(21)]  # 10.0 .. 20.0 °C
 MIN_DAYS = 14
 MIN_EACH_SIDE = 3
 MIN_R2 = 0.6
-DEFAULT_LIMIT = 15.5
-#: "Heating evidently off": a day below OFF_COLD_BELOW with gas at the level of
-#: days from OFF_WARM_FROM (hot water and cooking only).
-OFF_WARM_FROM = 16.0
-OFF_COLD_BELOW = 12.0  # midpoint of the fixed 14.5-16.5 band used without data
+DEFAULT_LIMIT = 15.5  # midpoint of the fixed 14.5-16.5 band used without data
+#: A day counts as cold this far below the (first estimate of the) limit.
+COLD_MARGIN = 2.0
+#: Heat demand counts as known for a day with at least this many hours known.
+MIN_KNOWN_HOURS = 20
+#: At most this share of the days may be left out.
+MAX_EXCLUDED_SHARE = 0.25
+#: "Hot-water level": warm days (no heating) set it; a day at or below
+#: median × 1.5 + 0.05 m³ used no gas for heating.
+WARM_FROM = 16.0
+HUBER_K = 1.345
+HUBER_ITERATIONS = 4
+
+
+@dataclass(slots=True)
+class DayContext:
+    """What is known about a day besides gas and outdoor temperature."""
+
+    demand_hours: float | None = None  # hours in which any room asked for heat
+    known_hours: float | None = None  # hours in which heat demand was known at all
 
 
 @dataclass(slots=True)
@@ -46,12 +85,14 @@ class HeatingLimitFit:
     m3_per_degree_day: float | None = None
     r_squared: float | None = None
     days: int = 0
-    #: cold days left out because the heating was evidently off (behaviour, not the house)
     excluded_days: int = 0
     #: out-of-sample check: model fitted on the first 75 % of the days,
     #: error on predicting the last 25 % (m³ per day, and % of their use)
     validation_mae: float | None = None
     validation_error_pct: float | None = None
+    #: days per kind (A/B/C/D) and every left-out day with its reason
+    kinds: dict[str, int] = field(default_factory=dict)
+    excluded: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {
@@ -63,26 +104,59 @@ class HeatingLimitFit:
             "excluded_days": self.excluded_days,
             "validation_mae": self.validation_mae,
             "validation_error_pct": self.validation_error_pct,
+            "kinds": self.kinds,
+            "excluded": self.excluded,
         }
 
 
+# ------------------------------------------------------------------ fitting
+
+
+def _wls(xs: list[float], ys: list[float], ws: list[float]) -> tuple[float, float]:
+    """Weighted least squares for y = base + slope·x with base ≥ 0."""
+    sw = sum(ws)
+    mx = sum(w * x for w, x in zip(ws, xs, strict=True)) / sw
+    my = sum(w * y for w, y in zip(ws, ys, strict=True)) / sw
+    sxx = sum(w * (x - mx) ** 2 for w, x in zip(ws, xs, strict=True))
+    if sxx == 0:
+        raise ZeroDivisionError
+    slope = sum(w * (x - mx) * (y - my) for w, x, y in zip(ws, xs, ys, strict=True)) / sxx
+    base = my - slope * mx
+    if base < 0:
+        # A negative base load is physically impossible: fit through zero.
+        sxx0 = sum(w * x * x for w, x in zip(ws, xs, strict=True))
+        slope = sum(w * x * y for w, x, y in zip(ws, xs, ys, strict=True)) / sxx0
+        base = 0.0
+    return base, slope
+
+
 def _fit(points: Sequence[tuple[float, float]], limit: float) -> tuple[float, float, float] | None:
-    """(base, slope, sse) of gas = base + slope·max(0, limit − T)."""
+    """(base, slope, loss) of gas = base + slope·max(0, limit − T), Huber-robust."""
     xs = [max(0.0, limit - t) for t, _ in points]
     ys = [g for _, g in points]
-    n = len(xs)
-    mx, my = sum(xs) / n, sum(ys) / n
-    sxx = sum((x - mx) ** 2 for x in xs)
-    if sxx == 0:
+    ws = [1.0] * len(xs)
+    try:
+        base, slope = _wls(xs, ys, ws)
+        for _ in range(HUBER_ITERATIONS):
+            res = [y - base - slope * x for x, y in zip(xs, ys, strict=True)]
+            mad = sorted(abs(r) for r in res)[len(res) // 2]
+            scale = mad / 0.6745 if mad > 0 else 0.0
+            if scale == 0:
+                break
+            k = HUBER_K * scale
+            ws = [1.0 if abs(r) <= k else k / abs(r) for r in res]
+            base, slope = _wls(xs, ys, ws)
+    except ZeroDivisionError:
         return None
-    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True)) / sxx
-    base = my - slope * mx
-    sse = sum((y - base - slope * x) ** 2 for x, y in zip(xs, ys, strict=True))
-    return base, slope, sse
+    res = [y - base - slope * x for x, y in zip(xs, ys, strict=True)]
+    mad = sorted(abs(r) for r in res)[len(res) // 2]
+    k = HUBER_K * (mad / 0.6745) if mad > 0 else math.inf
+    loss = sum(r * r / 2 if abs(r) <= k else k * (abs(r) - k / 2) for r in res)
+    return base, slope, loss
 
 
 def _grid(points: Sequence[tuple[float, float]]) -> list[tuple[float, float, float, float]]:
-    """(limit, base, slope, sse) for every candidate limit that can be fitted."""
+    """(limit, base, slope, loss) for every candidate limit that can be fitted."""
     out = []
     for limit in CANDIDATES:
         fit = _fit(points, limit)
@@ -91,98 +165,171 @@ def _grid(points: Sequence[tuple[float, float]]) -> list[tuple[float, float, flo
     return out
 
 
-def _heating_off_days(points: Sequence[tuple[float, float]]) -> set[int]:
-    """Cold days with gas at hot-water level: the heating was off by choice.
+def _robust_r2(points, limit, base, slope) -> float:
+    """R² with the Huber weights of the fit: how well the model explains the
+    bulk of the days, without a few odd days dominating it."""
+    res = [g - base - slope * max(0.0, limit - t) for t, g in points]
+    mad = sorted(abs(r) for r in res)[len(res) // 2]
+    k = HUBER_K * mad / 0.6745 if mad > 0 else math.inf
+    ws = [1.0 if abs(r) <= k else k / abs(r) for r in res]
+    sw = sum(ws)
+    my = sum(w * g for w, (_, g) in zip(ws, points, strict=True)) / sw
+    sst = sum(w * (g - my) ** 2 for w, (_, g) in zip(ws, points, strict=True))
+    sse = sum(w * r * r for w, r in zip(ws, res, strict=True))
+    return 1 - sse / sst if sst > 0 else 0.0
 
-    Example: mid October at 10 °C, but the heating was not switched on yet.
-    Such a day says something about behaviour, not about the house, and
-    would pull the limit down. Hot-water level is taken from warm days
-    (≥ 16 °C), independent of the model, so the check is not circular.
-    """
-    warm = sorted(g for t, g in points if t >= OFF_WARM_FROM)
+
+def _sse(points, limit, base, slope) -> float:
+    return sum((g - base - slope * max(0.0, limit - t)) ** 2 for t, g in points)
+
+
+# ------------------------------------------------------------------ day kinds
+
+
+def _hot_water_level(days: Sequence[tuple[date, float, float]]) -> float | None:
+    warm = sorted(g for _, g, t in days if t >= WARM_FROM)
     if len(warm) < MIN_EACH_SIDE:
-        return set()
-    hot_water = warm[len(warm) // 2]
-    return {i for i, (t, g) in enumerate(points) if t < OFF_COLD_BELOW and g <= hot_water * 1.5 + 0.05}
+        return None
+    return warm[len(warm) // 2] * 1.5 + 0.05
 
 
-def _validate(days: Sequence[tuple[date, float, float]]) -> tuple[float, float] | None:
+def classify(
+    days: Sequence[tuple[date, float, float]],
+    context: Mapping[date, DayContext] | None,
+    cold_below: float,
+    hot_water: float | None,
+) -> dict[date, tuple[str, str | None]]:
+    """Kind (A/B/C/D) of each day, and why it is left out (or None)."""
+    out: dict[date, tuple[str, str | None]] = {}
+    for d, g, t in days:
+        if t >= cold_below:
+            out[d] = ("A", None)
+            continue
+        ctx = (context or {}).get(d)
+        known = ctx is not None and ctx.known_hours is not None and ctx.known_hours >= MIN_KNOWN_HOURS
+        if not known:
+            out[d] = ("D", None)
+        elif not ctx.demand_hours:
+            out[d] = ("B", "no_heat_demand_while_cold")
+        elif hot_water is not None and g <= hot_water:
+            out[d] = ("C", "heat_demand_without_gas")
+        else:
+            out[d] = ("H", None)  # a normal heating day
+    return out
+
+
+def _select(days, context, hot_water):
+    """Days to fit on, the day kinds, and the left-out days with reasons."""
+    points = [(t, g) for _, g, t in days]
+    grid = _grid(points)
+    first = min(grid, key=lambda x: x[3])[0] if grid else DEFAULT_LIMIT
+    kinds = classify(days, context, first - COLD_MARGIN, hot_water)
+    out_days = [d for d in days if kinds[d[0]][1] is not None]
+    if len(out_days) > MAX_EXCLUDED_SHARE * len(days):
+        # Too many days look like behaviour: then the picture is unclear,
+        # and nothing is left out (better a visible poor fit than a
+        # flattering one built on dropped days).
+        return list(days), kinds, [], True
+    excluded = [{"date": d.isoformat(), "kind": kinds[d][0], "reason": kinds[d][1]} for d, _, _ in out_days]
+    keep = [x for x in days if kinds[x[0]][1] is None]
+    return keep, kinds, excluded, False
+
+
+# ------------------------------------------------------------------ validation
+
+
+def _validate(days, context) -> tuple[float, float] | None:
     """Fit on the first 75 % of the days, predict the last 25 %.
 
-    A good fit on the same days says little; predicting days the model has
-    not seen is the honest test. With autumn data this is also a test of
-    extrapolating to colder weather.
+    The day sorting of the test days uses only what was learned from the
+    training days (its first limit and hot-water level): nothing from the
+    test period leaks into the model.
     """
     ordered = sorted(days)
     cut = int(len(ordered) * 0.75)
-    train = [(t, g) for _, g, t in ordered[:cut] if g >= 0]
-    test = [(t, g) for _, g, t in ordered[cut:] if g >= 0]
+    train, test = ordered[:cut], ordered[cut:]
     if len(train) < MIN_DAYS or len(test) < 7:
         return None
-    grid = _grid(train)
+    hot_water = _hot_water_level(train)
+    keep, _, _, _ = _select(train, context, hot_water)
+    grid = _grid([(t, g) for _, g, t in keep])
     if not grid:
         return None
     limit, base, slope, _ = min(grid, key=lambda x: x[3])
-    errors = [abs(g - (base + slope * max(0.0, limit - t))) for t, g in test]
+    test_kinds = classify(test, context, limit - COLD_MARGIN, hot_water)
+    test_keep = [(t, g) for d, g, t in test if test_kinds[d][1] is None]
+    if not test_keep:
+        return None
+    errors = [abs(g - (base + slope * max(0.0, limit - t))) for t, g in test_keep]
     mae = sum(errors) / len(errors)
-    mean = sum(g for _, g in test) / len(test)
+    mean = sum(g for _, g in test_keep) / len(test_keep)
     return round(mae, 3), round(100 * mae / mean, 1) if mean > 0 else 0.0
 
 
-def learn_heating_limit(days: Sequence[tuple[date, float, float]]) -> HeatingLimitFit:
-    """Learn the heating limit from (day, gas m³, mean outdoor °C) of complete days."""
-    points = [(t, g) for _, g, t in days if g >= 0]
-    n = len(points)
+# ------------------------------------------------------------------ learning
+
+
+def learn_heating_limit(
+    days: Sequence[tuple[date, float, float]], context: Mapping[date, DayContext] | None = None
+) -> HeatingLimitFit:
+    """Learn the heating limit from (day, gas m³, mean outdoor °C) of complete days.
+
+    ``context``: per day the measured heat demand, used to tell behaviour
+    (heating off by choice, other heat source) from the house.
+    """
+    days = [d for d in days if d[1] >= 0]
+    n = len(days)
     if n < MIN_DAYS:
         return HeatingLimitFit(Value.unknown("°C", f"Needs {MIN_DAYS} complete days with gas and outdoor data"), days=n)
-    excluded = 0
-    off = _heating_off_days(points)
-    if off and n - len(off) >= MIN_DAYS:
-        points = [p for i, p in enumerate(points) if i not in off]
-        excluded = len(off)
+    hot_water = _hot_water_level(days)
+    keep, kinds, excluded, unclear = _select(days, context, hot_water)
+    counts: dict[str, int] = {}
+    for kind, _ in kinds.values():
+        counts[kind] = counts.get(kind, 0) + 1
+    points = [(t, g) for _, g, t in keep]
     n = len(points)
     grid = _grid(points)
     if not grid:
-        return HeatingLimitFit(Value.unknown("°C", "Outdoor temperature varied too little"), days=n)
-    limit, base, slope, _ = min(grid, key=lambda x: x[3])
-    sse = min(x[3] for x in grid)
-    my = sum(g for _, g in points) / n
-    sst = sum((g - my) ** 2 for _, g in points)
-    r2 = 1 - sse / sst if sst > 0 else 0.0
+        return HeatingLimitFit(Value.unknown("°C", "Outdoor temperature varied too little"), days=n, kinds=counts)
+    limit, base, slope, loss = min(grid, key=lambda x: x[3])
+    r2 = _robust_r2(points, limit, base, slope)
     warm = sum(1 for t, _ in points if t >= limit)
-    cold = sum(1 for t, _ in points if t < limit - 2)
+    cold = sum(1 for t, _ in points if t < limit - COLD_MARGIN)
+
+    def unknown(note: str) -> HeatingLimitFit:
+        return HeatingLimitFit(Value.unknown("°C", note), days=n, excluded_days=len(excluded), kinds=counts,
+                               excluded=excluded)
+
     if slope <= 0:
-        return HeatingLimitFit(Value.unknown("°C", "Gas use does not rise when it gets colder"), days=n)
+        return unknown("Gas use does not rise when it gets colder")
     if warm < MIN_EACH_SIDE or cold < MIN_EACH_SIDE or limit in (CANDIDATES[0], CANDIDATES[-1]):
-        return HeatingLimitFit(
-            Value.unknown("°C", "Needs warm days without heating as well as cold days to see where heating starts"),
-            days=n,
-        )
+        return unknown("Needs warm days without heating as well as cold days to see where heating starts")
     if r2 < MIN_R2:
-        return HeatingLimitFit(
-            Value.unknown("°C", f"Gas use follows the outdoor temperature too loosely (R² {r2:.2f})"), days=n
-        )
+        return unknown(f"Gas use follows the outdoor temperature too loosely (R² {r2:.2f})")
     # Band: every candidate limit that fits almost as well (profile
-    # likelihood, about 95 %: n·ln(SSE/SSEmin) ≤ 3.84).
-    near = [x[0] for x in grid if x[3] <= sse * math.exp(3.84 / n)] if sse > 0 else [limit]
-    low, high = min(near), max(near)
-    kept = [d for d in days if d[1] >= 0]
-    if excluded:
-        kept_set = set(points)
-        kept = [d for d in kept if (d[2], d[1]) in kept_set]
-    validation = _validate(kept)
+    # likelihood, about 95 %: n·ln(SSE/SSEmin) ≤ 3.84, on squared errors).
+    sses = [(lim, _sse(points, lim, b, s)) for lim, b, s, _ in grid]
+    best = min(x[1] for x in sses)
+    near = [lim for lim, e in sses if e <= best * math.exp(3.84 / n)] if best > 0 else [limit]
+    low, high = min(near + [limit]), max(near + [limit])
+    validation = _validate(days, context)
     conf = Confidence.MEDIUM if n >= 30 and warm >= 5 and cold >= 5 and r2 >= 0.75 else Confidence.LOW
     if validation is not None and validation[1] > 35:
         conf = Confidence.LOW
-    if high - low > 3:
+    if high - low > 3 or unclear:
         conf = Confidence.LOW
-    note = f"Change point of gas use against outdoor temperature over {n} days (R²={r2:.2f})"
+    note = f"Change point of gas use against outdoor temperature over {n} days (robust R²={r2:.2f})"
     if excluded:
-        note += f"; {excluded} cold days without heating left out"
+        note += f"; {len(excluded)} days left out (heating off by choice or another heat source)"
+    if unclear:
+        note += "; many cold days without heating: behaviour unclear, no days left out"
+    if counts.get("D"):
+        note += f"; {counts['D']} cold days without heat-demand data kept"
     if validation is not None:
         note += f"; predicting the last 25 % of the days: off by {validation[1]} % on average"
     value = Value(limit, "°C", Provenance.CALCULATED, conf, low=low, high=high, samples=n, note=note)
     return HeatingLimitFit(
-        value, round(max(0.0, base), 3), round(slope, 3), round(r2, 3), n, excluded,
+        value, round(max(0.0, base), 3), round(slope, 3), round(r2, 3), n, len(excluded),
         validation[0] if validation else None, validation[1] if validation else None,
+        counts, excluded,
     )

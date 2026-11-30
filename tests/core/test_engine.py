@@ -190,9 +190,17 @@ def test_reference_is_frozen_only_from_a_model_that_predicts_well():
     data.control_activated = date(2026, 12, 1)
     ref = _reference_candidate(data, raw)
     assert ref is not None and abs(ref["limit"] - 14.0) <= 0.5 and abs(ref["slope"] - 0.6) < 0.05
-    # use changed half way: the model does not predict the later days, so nothing is frozen
-    changed = [(d, g * (3 if i >= 40 else 1), o) for i, (d, g, o) in enumerate(raw)]
-    assert _reference_candidate(data, changed) is None
+    # use changed half way, with warm and cold days before and after the change (so a
+    # change in time cannot be mistaken for "colder means more"): the model does not
+    # predict the later days, so nothing is frozen
+    import math
+
+    mixed = []
+    for i in range(60):
+        t = 11 + 7 * math.sin(i / 2.5)
+        g = (0.8 + 0.6 * max(0.0, 14.0 - t)) * (3 if i >= 45 else 1)
+        mixed.append((date(2026, 10, 1) + timedelta(days=i), g, [t] * 24))
+    assert _reference_candidate(data, mixed) is None
 
 
 def test_waste_is_a_share_of_boiler_hours_and_never_above_100_percent():

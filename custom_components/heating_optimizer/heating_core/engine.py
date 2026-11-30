@@ -363,7 +363,8 @@ def analyze_home(data: HomeData) -> HomeResult:
     from .analytics.heating_limit import learn_heating_limit
 
     raw_days = _daily_gas_and_outdoor(data)
-    limit_fit = learn_heating_limit([(d, g, sum(o) / len(o)) for d, g, o in raw_days])
+    day_context = _day_context(data)
+    limit_fit = learn_heating_limit([(d, g, sum(o) / len(o)) for d, g, o in raw_days], day_context)
     dd_base = limit_fit.limit.value if limit_fit.limit.is_known else DD_BASE
     daily_rows = daily_gas_and_degree_days(data, dd_base)
     sav_pct, sav_gas, sav_cost = _measured_savings(data, gas_price_now, daily_rows)
@@ -435,6 +436,19 @@ def analyze_home(data: HomeData) -> HomeResult:
     )
 
 
+def _day_context(data: HomeData):
+    """Per local day: hours with heat demand, and hours in which demand was known."""
+    from .analytics.heating_limit import DayContext
+
+    out: dict[date, DayContext] = {}
+    for h in data.demand_known_hours:
+        ctx = out.setdefault(h.astimezone(data.tz).date(), DayContext(0.0, 0.0))
+        ctx.known_hours += 1
+        if h in data.heating_hours:
+            ctx.demand_hours += 1
+    return out
+
+
 def _reference_candidate(data: HomeData, raw_days) -> dict[str, Any] | None:
     """The house's gas model from before automatic control was switched on.
 
@@ -446,7 +460,7 @@ def _reference_candidate(data: HomeData, raw_days) -> dict[str, Any] | None:
     if data.control_activated is None:
         return None
     before = [(d, g, sum(o) / len(o)) for d, g, o in raw_days if d < data.control_activated]
-    fit = learn_heating_limit(before)
+    fit = learn_heating_limit(before, _day_context(data))
     if not fit.limit.is_known or not fit.m3_per_degree_day:
         return None
     if fit.validation_error_pct is None or fit.validation_error_pct > 35:
