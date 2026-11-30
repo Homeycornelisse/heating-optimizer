@@ -10,6 +10,7 @@
 
 const I18N = {
   nl: {
+    dhwDisabled: "Automatisch uitzetten van warm water staat in deze versie uit (audit HO-A-041): eerst moet vastliggen hoe lang het maximaal uit mag en of je installatie een voorraadvat heeft (legionella). Je instellingen blijven bewaard; er wordt niets geschakeld.",
     dhwTitle: "Warm water", dhwNow: "Nu", dhwMode_auto: "aan (Tado-schema)", dhwMode_heat: "aan", dhwMode_off: "uit",
     dhwOffWindow: "uit van {a} tot {b}", dhwNeedsActive: "Het warmwaterschema werkt alleen als de regeling op Actief staat.",
     dhwOverride: "Handmatig aangezet: blijft aan tot het einde van dit venster.",
@@ -87,7 +88,7 @@ const I18N = {
     why_control_off: "De automatische regeling staat uit.", why_rooms_without_comfort: "{n} ruimte(s) zonder comforttijd: die verwarmen op de eigen thermostaat.",
     why_use_up: "Deze week {pct}% meer gas dan normaal voor hetzelfde weer.", why_use_down: "Deze week {pct}% minder gas dan normaal voor hetzelfde weer.",
     why_use_same: "Je gasverbruik is normaal voor dit weer.",
-    why_use_physics_more: "Verbruik: {pct}% meer gas dan je huis volgens het opgegeven warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag, zonder warm water).",
+    why_use_physics_more: "Verbruik: {pct}% boven de berekende referentie uit je opgegeven warmteverlies ({week} tegen {expected} m³ per graaddag, zonder warm water). Dat zegt nog niet waardoor.",
     why_use_physics_less: "Verbruik: {pct}% minder gas dan je huis volgens zijn warmteverlies nodig heeft ({week} tegen {expected} m³ per graaddag).",
     why_use_physics_same: "Verbruik: precies wat je huis volgens zijn warmteverlies nodig heeft ({week} m³ per graaddag).",
     why_use_own_history_more: "Verbruik: deze week {pct}% meer gas per graaddag dan je huis eerder nodig had ({week} tegen {expected} m³, zonder warm water).",
@@ -96,11 +97,11 @@ const I18N = {
     why_use_reference_more: "Verbruik: {pct}% meer gas per graaddag dan je huis nodig had vóór de automatische regeling ({week} tegen {expected} m³, zonder warm water).",
     why_use_reference_less: "Verbruik: {pct}% minder gas per graaddag dan je huis nodig had vóór de automatische regeling ({week} tegen {expected} m³).",
     why_use_reference_same: "Verbruik: gelijk aan wat je huis vóór de automatische regeling per graaddag nodig had ({week} m³).",
-    why_waste: "Verspilling: {pct}% van de verwarmingsuren was verspild ({hours} van de {heat} uur per dag dat er warmte werd gevraagd: raam open, radiator zonder effect of meestoken).",
+    why_waste: "Mogelijke verspilling: bij {pct}% van de uren dat ruimtes warmte vroegen was er een teken van verspilling ({hours} van {heat} ruimte-uren per dag: raam of deur open, of verwarmen zonder effect). Dit zijn signalen, geen gemeten verloren energie.",
     why_comfort: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur.",
     why_comfort_cold: "Comfort: ruimtes zitten gemiddeld {dev} °C naast de ingestelde temperatuur; {cold}% van de comforturen was een ruimte meer dan 1 °C te koud.",
     why_learning: "Nog aan het leren: {parts}. Die tellen mee zodra er genoeg metingen zijn.",
-    part_use: "verbruik", part_waste: "verspilling", part_comfort: "comfort", part_installation: "installatie",
+    part_use: "verbruik", part_waste: "mogelijke verspilling", part_comfort: "comfort", part_installation: "installatie",
     why_installation: "Installatie: in {hours} van de {dhours} uur met warmtevraag pendelde de ketel (minstens 3 korte branderbeurten in een uur, met korte pauzes). {starts} starts in 24 uur, meestal {median} min. {method} Pendelen kost rendement en slijtage; vaak staat het cv-vermogen te hoog voor het huis. Laat dat beoordelen en instellen door een erkend installateur.",
     method_indirect: "Afgeleid uit het stroomverbruik van de ketel, dus minder zeker.", method_direct: "Gemeten met het brandersignaal.",
     miss_too_little_boiler_data: "minder dan 12 uur ketelgegevens", need_too_little_boiler_data: "Wacht een dag.",
@@ -111,7 +112,7 @@ const I18N = {
     change_heating_hours: "Er werd ook meer of minder uren per dag warmte gevraagd: waarschijnlijk andere schema's of meer verwarmde ruimtes.",
     change_unexplained: "De oorzaak is niet uit de metingen te halen (gedrag, temperaturen, installatie of een andere warmtebron). Dit telt niet vanzelf als besparing of verspilling.",
     limitRelearn: "Er zijn genoeg dagen na de verandering om opnieuw te leren.", why_summer: "Zomer: de verwarming rust.", why_no_rooms: "Voeg ruimtes toe voor een oordeel.",
-    verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Hier lekken warmte en geld weg",
+    verdict_good: "Je stookt slim", verdict_fair: "Redelijk, maar het kan slimmer", verdict_poor: "Duidelijke verbeterpunten gevonden", verdict_learning: "Nog in de leerfase",
     savTitle: "Sinds de referentie ({d} dagen)", savActual: "Werkelijk verbruikt", savExpected: "Verwacht volgens de referentie", savSaved: "Geschatte besparing", savPredicted: "Voorspelde extra besparing (adviezen)",
     savFew: "Nog minder dan 7 dagen sinds de referentie: nog geen vergelijking.",
     savNote_structural_change: "Je verbruik veranderde blijvend in deze periode: het verschil wordt niet als besparing geteld.",
@@ -128,6 +129,25 @@ const I18N = {
     refNone: "Nog geen referentiemodel: dat wordt vastgelegd zodra er genoeg dagen zijn en het model nieuwe dagen goed voorspelt.",
     refLearning: "Nieuw referentiemodel wordt geleerd vanaf {d}.", refReset: "Nieuwe referentie vastleggen",
     refResetAsk: "Waarom een nieuwe referentie? (bijvoorbeeld: andere ketel, meer ruimtes verwarmd, isolatie). Het huidige model blijft bewaard; het nieuwe wordt geleerd vanaf vandaag.",
+    verdictSub_learning: "Je energieverbruik is gemeten, maar de verwachte warmtebehoefte kan nog niet betrouwbaar worden vastgesteld. Daarom nog geen totaalscore; de onderdelen hieronder staan er los.",
+    why_bypass: "{hours} uur per dag werd een ruimte met een radiator zonder thermostaatkop meer dan 1 °C te warm terwijl andere ruimtes stookten. Telt niet als verspilling: de warmte blijft in huis en hoeveel er extra weglekt is niet te meten.",
+    why_use_band: "Waarschijnlijk tussen {lo}% en {hi}%; de referentie zelf is ±{tol}% onzeker.",
+    why_use_provisional: "Voorlopig: dit telt niet mee in een oordeel, want het model waarop de vergelijking rust is nog niet betrouwbaar genoeg.",
+    partScore: "deelscore {n}/100",
+    miss_model_provisional: "het model waarop de vergelijking rust is nog niet gevalideerd", need_model_provisional: "Wacht op meer dagen met en zonder stoken; de vergelijking staat er al, met een band, maar telt nog niet mee.",
+    howCalc: "Hoe is dit berekend?",
+    how_use_physics: "Verbruik: gas voor verwarming per graaddag over de laatste 7 dagen ({week} m³; warm water en koken eraf, graaddagen boven {base} °C), gedeeld door wat je opgegeven warmteverlies vraagt: warmteverlies (W/K) × 24 h ÷ (9,769 kWh/m³ × ketelrendement) = {expected} m³ per graaddag. Band {lo}% tot {hi}%: dezelfde week gerekend met de laagste en hoogste waarschijnlijke stookgrens. Onzekerheid van de referentie zelf: ±{tol}% (aanname voor een opgegeven warmteverlies en rendement).",
+    how_use_reference: "Verbruik: gas voor verwarming per graaddag over de laatste 7 dagen ({week} m³), gedeeld door de helling van het gasmodel van je huis vóór de automatische regeling ({expected} m³ per graaddag, bevroren). Toegestane afwijking ±{tol}%, afgeleid van de voorspelfout van dat model.",
+    how_use_own_history: "Verbruik: gas voor verwarming per graaddag over de laatste 7 dagen ({week} m³), gedeeld door de helling van het gasmodel uit de weken daarvoor ({expected} m³ per graaddag; schuift mee). Toegestane afwijking ±{tol}%, afgeleid van de voorspelfout van dat model.",
+    how_status: "Status van de vergelijking: {s}",
+    how_limit: "Stookgrens {t} °C (waarschijnlijk {lo}-{hi} °C) uit {d} dagen: knikpuntregressie van gas per dag tegen buitentemperatuur. Controle op dagen die het model niet kende: gemiddelde fout {err}% van het verbruik, CV(RMSE) {cv}%, gemiddelde afwijking (NMBE) {nmbe}%. Status: {s}.",
+    how_extrapolates: "Let op: die dagen waren kouder dan alle leerdagen, dus dit toetst ook doortrekken naar kouder weer.",
+    how_waste: "Mogelijke verspilling: per ruimte de uren met warmtevraag én raam of deur open, plus warmtevraag van 3 uur of langer zonder dat de kamer opwarmt; gedeeld door alle ruimte-uren met warmtevraag. Een signaal, geen gemeten hoeveelheid verloren energie.",
+    how_comfort: "Comfort: de slechtste van twee: gemiddeld hoeveel ruimtes te koud waren ten opzichte van de ingestelde temperatuur (tot 0,2 °C telt niet) en het deel van de comfortperiode dat een ruimte meer dan 1 °C te koud was (de eerste 2 uur na een verhoging tellen niet).",
+    how_installation: "Installatie: per uur met warmtevraag of de brander minstens drie korte beurten (< 10 min) met korte pauzes maakte; warm water en een enkele korte beurt tellen niet.",
+    status_not_configured: "niet ingesteld", status_insufficient_data: "onvoldoende gegevens", status_collecting: "gegevens verzamelen",
+    status_learning: "leerfase", status_provisional: "voorlopig", status_validated: "gevalideerd binnen het bekende bereik",
+    status_degraded: "verminderde betrouwbaarheid", status_relearning: "opnieuw leren", status_invalid: "ongeldig model",
     verdict_insufficient: "Te weinig gemeten voor een oordeel", verdictSub_insufficient: "Minder dan 40% van de stookscore is gemeten. Hieronder staat wat er al bekend is en wat nog ontbreekt.",
     why_insufficient_coverage: "Pas {pct}% van de score is gemeten: te weinig voor een eerlijk totaalcijfer.",
     why_comfort_gate: "Comfort te laag: zuinig zijn door het koud te hebben telt niet als slim stoken.",
@@ -145,14 +165,14 @@ const I18N = {
     verdict_summer: "Zomer: de verwarming rust", verdict_unknown: "Nog geen oordeel",
     verdictSub_good: "Verbruik, verspilling en comfort zitten goed.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "Het is warm genoeg buiten. Er worden nu geen stookkosten gemaakt.", verdictSub_unknown: "Voeg ruimtes toe en wacht op de eerste analyse.",
-    whyScore: "Waarom deze score?", scoreHelp: "De score komt alleen uit metingen: verbruik (40%), verspilling (20%), comfort (25%) en installatie (15%). Bij elk onderdeel staat waarmee vergeleken wordt. Adviezen en instellingen verklaren de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze met de metingen doen. Sensorproblemen tellen niet mee.",
+    whyScore: "Waarom deze score?", scoreHelp: "De stookscore is een eigen beoordelingsmethode van Heating Optimizer: geen norm, en niet onafhankelijk wetenschappelijk gevalideerd. Hij komt alleen uit metingen: verbruik (40%), mogelijke verspilling (20%), comfort (25%) en installatie (15%). Bij elk onderdeel staat waarmee vergeleken wordt. Een onderdeel telt pas mee als het model waarop het rust gevalideerd is, en alleen het deel van een afwijking dat de onzekerheid niet verklaart kost punten. Zonder betrouwbaar verbruiksonderdeel is er geen totaalscore. Adviezen en instellingen geven zelf geen punten. Sensorproblemen tellen niet mee.",
     dataShaky: "sommige sensoren onbetrouwbaar",
     kpiCostNow: "Warm huis kost nu", kpiCostNowSub: "Hele huis op 20 °C · ongeveer {day} per dag", hourShort: "uur",
     kpiDegree: "1 graad lager", kpiDegreeSub: "bespaart ongeveer zoveel bij dit weer", monthShort: "mnd",
-    kpiUse: "Gas voor verwarming deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseNoBaseShort: "nog geen vergelijking",
+    kpiUse: "Gas per graaddag deze week", kpiUseNoBase: "nog geen vergelijking (eerst meer data)", kpiUseNoBaseShort: "nog geen vergelijking",
     kpiUseMore: "{pct}% meer dan normaal", kpiUseLess: "{pct}% minder dan normaal", kpiUseSame: "net als normaal", ddShort: "graaddag",
     kpiUseSub: "Eerlijk vergeleken: rekening gehouden met hoe koud het was.", whatMeans: "Wat betekent dit?",
-    kpiUseExplain: "Als het kouder is, stook je meer. Dat is normaal en zegt niets over hoe slim je stookt. Daarom kijkt deze tegel niet naar hoeveel gas je gebruikte, maar naar hoeveel gas per beetje kou. Dat beetje kou heet een graaddag: elke graad dat het buiten een dag kouder is dan 18 °C. Voorbeeld: is het een dag gemiddeld 8 °C, dan is dat 10 graaddagen; gebruik je die dag 2 m³ gas, dan is dat 0,2 m³ per graaddag. Deze week was het bij jou {week} m³ per graaddag, normaal is {base}. Hoger dan normaal betekent: bij dezelfde kou meer gas, bijvoorbeeld door kamers warmer te stoken, een raam open of een verwarming die onnodig doorstookt.",
+    kpiUseExplain: "Als het kouder is, stook je meer. Dat is normaal en zegt niets over hoe slim je stookt. Daarom kijkt deze tegel niet naar hoeveel gas je gebruikte, maar naar hoeveel gas per beetje kou. Dat beetje kou heet een graaddag: elke graad dat het buiten een dag kouder is dan de stookgrens van je huis ({limit} °C; zolang die niet geleerd is 18 °C). Voorbeeld met 18 °C: is het een dag gemiddeld 8 °C, dan is dat 10 graaddagen; gebruik je die dag 2 m³ gas, dan is dat 0,2 m³ per graaddag. Deze week was het bij jou {week} m³ per graaddag, normaal is {base}. Hoger dan normaal betekent: bij dezelfde kou meer gas, bijvoorbeeld door kamers warmer te stoken, een raam open of een verwarming die onnodig doorstookt.",
     kpiMonth: "Stookkosten deze maand", kpiToday: "vandaag {v}", kpiSaved: "Gemeten besparing",
     reassureTitle: "Moet de verwarming uit om geld te besparen?",
     reassure1: "Nee. Je hele huis op 20 °C kost bij dit weer ongeveer {hour} per uur; een warme avond van vijf uur dus zo'n {evening}.",
@@ -285,6 +305,7 @@ const I18N = {
     homeValues: "Woning", exportHint: "Exporteren naar CSV of JSON kan met de actie heating_optimizer.export_report.",
   },
   en: {
+    dhwDisabled: "Automatically switching hot water off is disabled in this version (audit HO-A-041): a maximum off-time and whether your installation has a storage tank (legionella) must be settled first. Your settings are kept; nothing is switched.",
     dhwTitle: "Hot water", dhwNow: "Now", dhwMode_auto: "on (Tado schedule)", dhwMode_heat: "on", dhwMode_off: "off",
     dhwOffWindow: "off from {a} to {b}", dhwNeedsActive: "The hot water schedule only works when control is Active.",
     dhwOverride: "Switched on by hand: stays on until the end of this window.",
@@ -362,7 +383,7 @@ const I18N = {
     why_control_off: "Automatic control is off.", why_rooms_without_comfort: "{n} room(s) without a comfort time: they heat on their own thermostat.",
     why_use_up: "This week {pct}% more gas than usual for the same weather.", why_use_down: "This week {pct}% less gas than usual for the same weather.",
     why_use_same: "Your gas use is normal for this weather.",
-    why_use_physics_more: "Use: {pct}% more gas than your house needs for its heat loss ({week} vs {expected} m³ per degree day, without hot water).",
+    why_use_physics_more: "Use: {pct}% above the reference calculated from the heat loss you entered ({week} vs {expected} m³ per degree day, without hot water). That does not say why.",
     why_use_physics_less: "Use: {pct}% less gas than your house needs for its heat loss ({week} vs {expected} m³ per degree day).",
     why_use_physics_same: "Use: exactly what your house needs for its heat loss ({week} m³ per degree day).",
     why_use_own_history_more: "Use: this week {pct}% more gas per degree day than your house needed before ({week} vs {expected} m³, without hot water).",
@@ -371,11 +392,11 @@ const I18N = {
     why_use_reference_more: "Use: {pct}% more gas per degree day than your house needed before automatic control ({week} vs {expected} m³, without hot water).",
     why_use_reference_less: "Use: {pct}% less gas per degree day than your house needed before automatic control ({week} vs {expected} m³).",
     why_use_reference_same: "Use: the same per degree day as your house needed before automatic control ({week} m³).",
-    why_waste: "Waste: {pct}% of the heating hours were wasted ({hours} of the {heat} hours a day with a heat request: window open, radiator without effect or a radiator without thermostat head).",
+    why_waste: "Possible waste: in {pct}% of the hours rooms asked for heat there was a sign of waste ({hours} of {heat} room-hours a day: window or door open, or heating without effect). These are signs, not measured lost energy.",
     why_comfort: "Comfort: rooms are on average {dev} °C away from their set temperature.",
     why_comfort_cold: "Comfort: rooms are on average {dev} °C away from their set temperature; {cold}% of the comfort hours a room was more than 1 °C too cold.",
     why_learning: "Still learning: {parts}. They count once there are enough measurements.",
-    part_use: "use", part_waste: "waste", part_comfort: "comfort", part_installation: "installation",
+    part_use: "use", part_waste: "possible waste", part_comfort: "comfort", part_installation: "installation",
     why_installation: "Installation: in {hours} of the {dhours} hours with heat demand the boiler short-cycled (at least 3 short burner runs in an hour, with short pauses). {starts} starts in 24 hours, typically {median} min. {method} Short cycling costs efficiency and wear; often the heating power is set too high for the house. Have a qualified installer assess and set it.",
     method_indirect: "Inferred from the boiler's power use, so less certain.", method_direct: "Measured with the burner signal.",
     miss_too_little_boiler_data: "less than 12 hours of boiler data", need_too_little_boiler_data: "Wait a day.",
@@ -386,7 +407,7 @@ const I18N = {
     change_heating_hours: "Heat was also asked for more or fewer hours a day: probably other schedules or more heated rooms.",
     change_unexplained: "The cause cannot be read from the measurements (behaviour, temperatures, installation or another heat source). It is not counted as saving or waste by itself.",
     limitRelearn: "There are enough days after the change to learn again.", why_summer: "Summer: heating is resting.", why_no_rooms: "Add rooms to get a verdict.",
-    verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Heat and money are leaking here",
+    verdict_good: "You heat smartly", verdict_fair: "Fair, but it can be smarter", verdict_poor: "Clear points to improve found", verdict_learning: "Still learning",
     savTitle: "Since the reference ({d} days)", savActual: "Actually used", savExpected: "Expected from the reference", savSaved: "Estimated saving", savPredicted: "Predicted extra saving (advice)",
     savFew: "Less than 7 days since the reference: no comparison yet.",
     savNote_structural_change: "Your use changed for good in this period: the difference is not counted as a saving.",
@@ -403,6 +424,25 @@ const I18N = {
     refNone: "No reference model yet: it is set once there are enough days and the model predicts new days well.",
     refLearning: "A new reference model is learned from {d}.", refReset: "Set a new reference",
     refResetAsk: "Why a new reference? (for example: new boiler, more rooms heated, insulation). The current model is kept; the new one is learned from today.",
+    verdictSub_learning: "Your energy use is measured, but the heat your house is expected to need cannot be determined reliably yet. So no total score yet; the parts below stand on their own.",
+    why_bypass: "For {hours} hours a day a room with a radiator without thermostat head was more than 1 °C too warm while other rooms heated. Not counted as waste: the heat stays in the house and how much extra leaks out cannot be measured.",
+    why_use_band: "Probably between {lo}% and {hi}%; the reference itself is uncertain by ±{tol}%.",
+    why_use_provisional: "Provisional: this does not count towards a verdict, because the model the comparison rests on is not reliable enough yet.",
+    partScore: "part score {n}/100",
+    miss_model_provisional: "the model the comparison rests on is not validated yet", need_model_provisional: "Wait for more days with and without heating; the comparison is shown already, with a band, but does not count yet.",
+    howCalc: "How is this calculated?",
+    how_use_physics: "Use: heating gas per degree day over the last 7 days ({week} m³; hot water and cooking taken out, degree days above {base} °C), divided by what the heat loss you entered needs: heat loss (W/K) × 24 h ÷ (9.769 kWh/m³ × boiler efficiency) = {expected} m³ per degree day. Band {lo}% to {hi}%: the same week with the lowest and highest likely heating limit. Uncertainty of the reference itself: ±{tol}% (assumption for an entered heat loss and efficiency).",
+    how_use_reference: "Use: heating gas per degree day over the last 7 days ({week} m³), divided by the slope of your house's gas model before automatic control ({expected} m³ per degree day, frozen). Allowed deviation ±{tol}%, from that model's prediction error.",
+    how_use_own_history: "Use: heating gas per degree day over the last 7 days ({week} m³), divided by the slope of the gas model from the weeks before ({expected} m³ per degree day; moves along). Allowed deviation ±{tol}%, from that model's prediction error.",
+    how_status: "Status of the comparison: {s}",
+    how_limit: "Heating limit {t} °C (probably {lo}-{hi} °C) from {d} days: change-point regression of daily gas against outdoor temperature. Check on days the model had not seen: mean error {err}% of use, CV(RMSE) {cv}%, mean bias (NMBE) {nmbe}%. Status: {s}.",
+    how_extrapolates: "Note: those days were colder than all training days, so this also tests extrapolation to colder weather.",
+    how_waste: "Possible waste: per room the hours with a heat request and a window or door open, plus heat requests of 3 hours or more without the room warming; divided by all room-hours with a heat request. A sign, not a measured amount of lost energy.",
+    how_comfort: "Comfort: the worse of two: how much rooms were too cold on average against their set temperature (up to 0.2 °C does not count) and the share of comfort time a room was more than 1 °C too cold (the first 2 hours after a raise do not count).",
+    how_installation: "Installation: per hour with heat demand, whether the burner made at least three short runs (< 10 min) with short pauses; hot water and a single short run do not count.",
+    status_not_configured: "not configured", status_insufficient_data: "insufficient data", status_collecting: "collecting data",
+    status_learning: "learning", status_provisional: "provisional", status_validated: "validated within the known range",
+    status_degraded: "reduced reliability", status_relearning: "relearning", status_invalid: "invalid model",
     verdict_insufficient: "Too little measured for a verdict", verdictSub_insufficient: "Less than 40% of the heating score is measured. Below is what is known and what is still missing.",
     why_insufficient_coverage: "Only {pct}% of the score is measured: too little for a fair total.",
     why_comfort_gate: "Comfort too low: saving by being cold does not count as heating smartly.",
@@ -420,14 +460,14 @@ const I18N = {
     verdict_summer: "Summer: heating is resting", verdict_unknown: "No verdict yet",
     verdictSub_good: "Use, waste and comfort are good.", verdictSub_fair: "", verdictSub_poor: "",
     verdictSub_summer: "It is warm enough outside. There are no heating costs now.", verdictSub_unknown: "Add rooms and wait for the first analysis.",
-    whyScore: "Why this score?", scoreHelp: "The score comes only from measurements: use (40%), waste (20%), comfort (25%) and installation (15%). Each part says what it is compared with. Advice and settings explain the score but carry no points themselves: they only count through what they do to the measurements. Sensor problems do not count.",
+    whyScore: "Why this score?", scoreHelp: "The heating score is Heating Optimizer's own assessment method: not a standard, and not validated scientifically by anyone independent. It comes only from measurements: use (40%), possible waste (20%), comfort (25%) and installation (15%). Each part says what it is compared with. A part only counts once the model it rests on is validated, and only the part of a deviation the uncertainty cannot explain costs points. Without a reliable use part there is no total score. Advice and settings carry no points of their own. Sensor problems do not count.",
     dataShaky: "some sensors unreliable",
     kpiCostNow: "A warm house costs now", kpiCostNowSub: "Whole house at 20 °C · about {day} per day", hourShort: "h",
     kpiDegree: "1 degree lower", kpiDegreeSub: "saves about this much in this weather", monthShort: "mo",
-    kpiUse: "Heating gas this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseNoBaseShort: "no comparison yet",
+    kpiUse: "Gas per degree day this week", kpiUseNoBase: "no comparison yet (needs more data)", kpiUseNoBaseShort: "no comparison yet",
     kpiUseMore: "{pct}% more than usual", kpiUseLess: "{pct}% less than usual", kpiUseSame: "same as usual", ddShort: "degree day",
     kpiUseSub: "A fair comparison: corrected for how cold it was.", whatMeans: "What does this mean?",
-    kpiUseExplain: "When it is colder you heat more. That is normal and says nothing about how smartly you heat. So this tile does not look at how much gas you used, but at how much gas per bit of cold. That bit of cold is called a degree day: every degree that a day is colder than 18 °C outside. Example: a day averaging 8 °C is 10 degree days; if you use 2 m³ of gas that day, that is 0.2 m³ per degree day. This week you used {week} m³ per degree day, usually {base}. Higher than usual means: more gas for the same cold, for example from warmer rooms, an open window or heating that keeps running for nothing.",
+    kpiUseExplain: "When it is colder you heat more. That is normal and says nothing about how smartly you heat. So this tile does not look at how much gas you used, but at how much gas per bit of cold. That bit of cold is called a degree day: every degree that a day is colder outside than your house's heating limit ({limit} °C; 18 °C until it is learned). Example with 18 °C: a day averaging 8 °C is 10 degree days; if you use 2 m³ of gas that day, that is 0.2 m³ per degree day. This week you used {week} m³ per degree day, usually {base}. Higher than usual means: more gas for the same cold, for example from warmer rooms, an open window or heating that keeps running for nothing.",
     kpiMonth: "Heating cost this month", kpiToday: "today {v}", kpiSaved: "Measured saving",
     reassureTitle: "Do you need to switch the heating off to save money?",
     reassure1: "No. Your whole house at 20 °C costs about {hour} per hour in this weather; a warm five-hour evening about {evening}.",
@@ -2049,13 +2089,44 @@ class HeatingOptimizerPanel extends HTMLElement {
     const num = (v, d = 1) => (v == null ? "–" : this._fmtNumber(v, d));
     if (r.code === "use_physics" || r.code === "use_own_history" || r.code === "use_reference") {
       const key = r.pct > 2 ? "_more" : r.pct < -2 ? "_less" : "_same";
-      return t(r.code + key).replace("{pct}", Math.abs(r.pct)).replace("{week}", num(r.week, 2)).replace("{expected}", num(r.expected, 2));
+      let line = t(r.code + key).replace("{pct}", Math.abs(r.pct)).replace("{week}", num(r.week, 2)).replace("{expected}", num(r.expected, 2));
+      if (r.low_pct != null && r.high_pct != null && (r.low_pct !== r.high_pct || r.tolerance_pct)) {
+        line += " " + t("use_band").replace("{lo}", r.low_pct).replace("{hi}", r.high_pct).replace("{tol}", r.tolerance_pct ?? "–");
+      }
+      if (r.status && r.status !== "validated") line += " " + t("use_provisional");
+      return line;
     }
     if (r.code === "comfort" && r.cold_pct != null) return t("comfort_cold").replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct);
     if (r.code === "learning") return t("learning").replace("{parts}", (r.parts || []).map((p) => this._t("part_" + p)).join(", "));
     return t(r.code).replace("{n}", r.n ?? "").replace("{pct}", r.pct ?? "")
       .replace("{hours}", num(r.hours)).replace("{heat}", num(r.heat_hours)).replace("{dev}", num(r.dev, 1)).replace("{cold}", r.cold_pct ?? "–").replace("{starts}", r.starts ?? "–").replace("{median}", num(r.median, 1))
       .replace("{dhours}", r.demand_hours ?? "–").replace("{method}", r.method ? this._t("method_" + r.method) : "");
+  }
+
+  /** "How is this calculated?": inputs, formula, reference, band and model status per part (audit). */
+  _howCalc(entry, reasons) {
+    const num = (v, d = 2) => (v == null ? "–" : this._fmtNumber(v, d));
+    const lim = entry.result?.values?.heating_limit;
+    const det = entry.result?.heating_limit_details || {};
+    const rows = [];
+    const use = reasons.find((r) => String(r.code).startsWith("use_"));
+    if (use) {
+      rows.push(this._t("how_use_" + use.code.slice(4)).replace("{week}", num(use.week)).replace("{expected}", num(use.expected))
+        .replace("{base}", num(use.base, 1)).replace("{tol}", use.tolerance_pct ?? "–")
+        .replace("{lo}", use.low_pct ?? "–").replace("{hi}", use.high_pct ?? "–"));
+      rows.push(this._t("how_status").replace("{s}", this._t("status_" + (use.status || "validated"))));
+    }
+    if (lim?.value != null) {
+      rows.push(this._t("how_limit").replace("{t}", num(lim.value, 1)).replace("{lo}", num(lim.low, 1)).replace("{hi}", num(lim.high, 1))
+        .replace("{d}", lim.samples ?? "–").replace("{err}", num(det.validation_error_pct, 0)).replace("{cv}", num(det.validation_cv_rmse_pct, 0))
+        .replace("{nmbe}", num(det.validation_nmbe_pct, 0)).replace("{s}", this._t("status_" + (det.status || "provisional")))
+        + (det.validation_extrapolates ? " " + this._t("how_extrapolates") : ""));
+    }
+    if (reasons.some((r) => r.code === "waste")) rows.push(this._t("how_waste"));
+    if (reasons.some((r) => r.code === "comfort")) rows.push(this._t("how_comfort"));
+    if (reasons.some((r) => r.code === "installation")) rows.push(this._t("how_installation"));
+    if (!rows.length) return "";
+    return `<details class="hhow"><summary>${esc(this._t("howCalc"))}</summary><ul>${rows.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`;
   }
 
   _hero(entry, currency) {
@@ -2069,12 +2140,12 @@ class HeatingOptimizerPanel extends HTMLElement {
       : `<li><ha-icon icon="mdi:help-circle-outline"></ha-icon><span><b>${esc(this._t("part_" + p.part))}</b> (${p.weight}%) · ${esc(this._t("covMissing"))}: ${esc(this._t("miss_" + p.reason))}. ${esc(this._t("need_" + p.reason))}</span></li>`).join("")}</ul><p class="muted">${esc(this._t("covHelp"))}</p>` : "";
     const neg = reasons.filter((r) => r.sign < 0);
     const pos = reasons.filter((r) => r.sign > 0);
-    const sub = neg.length ? this._reasonLine(neg[0], entry) : pos.length ? this._reasonLine(pos[0], entry) : this._t("verdictSub_" + verdict);
+    const sub = verdict === "learning" || verdict === "insufficient" ? this._t("verdictSub_" + verdict) : neg.length ? this._reasonLine(neg[0], entry) : pos.length ? this._reasonLine(pos[0], entry) : this._t("verdictSub_" + verdict);
     const ring = score == null
       ? `<div class="ring ${verdict}"><ha-icon icon="${verdict === "summer" ? "mdi:weather-sunny" : "mdi:help-circle-outline"}"></ha-icon></div>`
       : `<div class="ring ${verdict}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" class="trk"/><circle cx="18" cy="18" r="15.9" class="val" stroke-dasharray="${score} 100"/></svg><span>${score}</span></div>`;
     const list = reasons.filter((r) => r.code !== "summer" && r.code !== "no_rooms").slice(0, 5)
-      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}${r.hidden ? ` <span class="muted">(${esc(this._t("hiddenWord"))})</span>` : ""}</span>${r.points ? `<em>−${r.points}</em>` : ""}</li>`).join("");
+      .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}${r.hidden ? ` <span class="muted">(${esc(this._t("hiddenWord"))})</span>` : ""}</span>${r.points ? `<em>−${r.points}</em>` : score == null && r.part_score != null ? `<em>${esc(this._t("partScore").replace("{n}", r.part_score))}</em>` : ""}</li>`).join("");
     const out = entry.result?.values?.outdoor_now;
     const quality = entry.result?.data_quality;
     const chips = [
@@ -2105,7 +2176,7 @@ class HeatingOptimizerPanel extends HTMLElement {
             <div class="hchips">${chips}</div>
           </div>
         </div>
-        ${list || covParts ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul>${covParts}<p class="muted">${esc(this._t("scoreHelp"))}</p></details>` : ""}
+        ${list || covParts ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul>${covParts}<p class="muted">${esc(this._t("scoreHelp"))}</p>${this._howCalc(entry, reasons)}</details>` : ""}
       </div>`;
   }
 
@@ -2134,7 +2205,8 @@ class HeatingOptimizerPanel extends HTMLElement {
       }
       const explain = this._t("kpiUseExplain")
         .replace("{week}", this._fmtNumber(w.value, 2))
-        .replace("{base}", b && b.value ? this._fmtNumber(b.value, 2) : "–");
+        .replace("{base}", b && b.value ? this._fmtNumber(b.value, 2) : "–")
+        .replace("{limit}", entry.result?.values?.heating_limit?.value != null ? this._fmtNumber(entry.result.values.heating_limit.value, 1) : "18");
       tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p></details>`);
     }
     if (this._known(v.heating_cost_month)) {
@@ -2514,6 +2586,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${row(this._t("dhwOffFrom"), ent("dhw_off_start", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
         ${row(this._t("dhwOffTo"), ent("dhw_off_end", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
         <label class="tgl frow"><input type="checkbox" data-be-bool="dhw_away_off" ${e.dhw_away_off ? "checked" : ""}><span>${esc(this._t("dhwAway"))}</span></label>
+        <p class="warnline">${esc(this._t("dhwDisabled"))}</p>
         <p class="muted">${esc(this._t("dhwHelp"))}</p>
         <label class="tgl frow"><input type="checkbox" data-be-bool="dhw_smart" ${e.dhw_smart ? "checked" : ""}><span>${esc(this._t("dhwSmart"))}</span></label>
         <p class="muted">${esc(this._t("dhwSmartHelp"))}</p>
@@ -2993,6 +3066,8 @@ const STYLE = `
   .ring ha-icon { --mdc-icon-size: 40px; color: var(--secondary-text-color); }
   .ring.summer ha-icon { color: #f9a825; }
   .htext { min-width: 0; }
+  .warnline { color: var(--warning-color, #ef6c00); font-size: 13px; margin: 4px 0; }
+  .hhow { margin-top: 8px; } .hhow summary { cursor: pointer; } .hhow li { margin: 4px 0; }
   .hverdict { font-size: 22px; font-weight: 600; line-height: 1.2; }
   .hsub { margin-top: 4px; font-size: 14px; color: var(--secondary-text-color); }
   .hchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

@@ -38,11 +38,11 @@ Risicoanalyse van de automatische regeling (`control.py`,
 | Omschakelen zomer ↔ stookseizoen | 72-uurs gemiddelde met hysterese | geen heen-en-weer schakelen door één warme dag | seizoen in het paneel | vanzelf | `test_season_hysteresis`, `test_season_band_follows_the_learned_limit` |
 | Ontbrekend of kapot schema | schema-entiteit ontbreekt of is onbeschikbaar | terugval op de tijd-entiteiten; zonder iets: geen opdracht ("niet ingesteld") | melding in de ruimtekaart | zodra er een schema is | `test_broken_schedule_falls_back_to_times`, `test_does_nothing_without_schedule_or_thermostat` |
 | Raam of deur open | contactsensor na de wachttijd | ruimte naar eco (vloer) | icoon en reden "raam of deur open" | direct bij sluiten | `test_window_or_door_delay`, `test_window_open_goes_to_floor` |
-| Radiator zonder effect | 3 uur volle warmtevraag zonder 0,3 °C stijging | 6 uur geen warmte vragen voor die ruimte | melding, reden "radiator geeft geen warmte" | na 6 uur | `test_radiator_without_effect_is_protected` |
+| Radiator zonder effect | 3 uur volle warmtevraag zonder 0,3 °C stijging | 6 uur geen warmte vragen voor die ruimte, **maar nooit onder de schimmelveilige temperatuur**; daaronder blijft warmte gevraagd, want de diagnose kan fout zijn (trage radiator bij vorst) (audit HO-A-040) | melding, reden "radiator geeft geen warmte" | na 6 uur | `test_radiator_without_effect_is_protected`, `test_radiator_without_effect_never_below_the_safe_floor` |
 | Regeling uitzetten | modus van actief naar uit of schaduw | thermostaten met de modus "auto" terug naar hun eigen schema | logregel "terug naar eigen schema" | n.v.t. | `test_switching_control_off_gives_thermostats_back_to_their_schedule` |
 | Integratie verwijderen | `async_remove_entry` | als regeling uitzetten (alleen als hij actief stuurde); een falende thermostaat stopt de rest niet | n.v.t. | n.v.t. | `test_removing_the_integration_hands_back_and_a_failing_thermostat_does_not_stop_it` |
 | Thermostaat-opdracht buiten de grenzen | `min_temp`/`max_temp` van de thermostaat | opdracht begrensd; eigen comfort van een ruimte mag boven het huismaximum, nooit boven het thermostaatmaximum | niets | n.v.t. | `test_compensation_is_limited`, `test_comfort_never_above_thermostat_max_or_below_floor`, `test_room_comfort_above_house_maximum_wins` |
-| Warm water | alleen `water_heater.set_operation_mode` naar uit en terug naar de eerdere stand | handmatig aan in het uit-venster wordt gerespecteerd; te weinig data of geen patroon: warm water aan | label "Warm water beschikbaar / uit" met reden | einde venster, of thuiskomst | `test_hot_water_schedule`, `test_smart_hot_water_and_linked_room`, `test_too_little_data_keeps_hot_water_on`, `test_no_pattern_means_keep_hot_water_on` |
+| Warm water | **automatisch schakelen uitgeschakeld sinds 0.18.0-beta.1** (`DHW_CONTROL_ENABLED = False`, audit HO-A-041). Warm water dat de integratie eerder uitzette, gaat terug naar de vorige stand, ook als de regeling uit staat | n.v.t.: er wordt niets uitgezet | instellingen en geleerde gewoontes blijven zichtbaar, er wordt niets geschakeld | n.v.t. | `test_hot_water_is_never_switched_while_disabled_and_is_restored`; de logica zelf blijft getest met de vlag aan: `test_hot_water_schedule`, `test_smart_hot_water_and_linked_room`, `test_too_little_data_keeps_hot_water_on` |
 
 ## Bekende grenzen
 
@@ -56,3 +56,31 @@ Risicoanalyse van de automatische regeling (`control.py`,
 - Warmwatertemperatuur, legionellaprogramma en ketelbeveiligingen worden
   nooit aangestuurd; daarvoor is de installatie (en de installateur) zelf
   verantwoordelijk.
+
+## Aanvullingen uit de engineering audit
+
+**Lagen.** De regeling bestaat uit een voorspelbare basisregeling (comfort in
+het comfortblok, eco erbuiten, raam/afwezig/zomer naar de ondergrens,
+begrenzing op [ondergrens, maximum]) en een modelgestuurde laag
+(voorverwarmen, uitlopen, sensorcompensatie, zomerstand op de geleerde
+stookgrens). Valt een model weg of is het niet regelwaardig, dan blijft de
+basisregeling werken met vaste standaardwaarden. Geen veiligheidsgrens hangt
+af van een statistisch model; de schimmelveilige ondergrens komt uit het
+vochtmodel en valt zonder dat model terug op eco.
+
+**Warm water (HO-A-041, open).** Automatisch uitzetten van warm water (venster,
+afwezigheid, slimme gewoontes) staat uit tot is vastgesteld:
+1. een maximale aaneengesloten uitduur;
+2. of de installatie een combiketel zonder voorraad is of een voorraadvat
+   (bij een vat kan langdurige stilstand een legionellarisico geven; dat
+   vraagt het oordeel van een installateur en de documentatie van de
+   fabrikant, die in deze audit niet is geraadpleegd);
+3. wat er gebeurt als de integratie wordt verwijderd of de regeling uit gaat
+   terwijl warm water uit staat (nu: bij uitgeschakelde functie wordt het bij
+   de volgende evaluatie hersteld).
+Pas daarna mag `DHW_CONTROL_ENABLED` terug naar `True`, met tests voor alle
+drie.
+
+**Nog open:** repair-melding na herhaald mislukte opdrachten aan dezelfde
+thermostaat (HO-A-043, deels: de lus stopt niet en een onbereikbare
+thermostaat herstelt, maar de gebruiker krijgt geen melding na lange uitval).

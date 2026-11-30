@@ -66,8 +66,8 @@ pendeldetectie, scenario's, aparte vensters 7/14/30/90 dagen per sensor.
 
 ## Richting 1.0 (verbeterplan)
 
-Zie `docs/IMPROVEMENT_PLAN.md`. Fase 1 (betrouwbaarheid, 0.18.0) en fase 2
-(validatie en veiligheid, 0.19.0) zijn gebouwd. Fase 3: Quality Scale en
+Zie `docs/IMPROVEMENT_PLAN.md`. Fase 1 (betrouwbaarheid) en fase 2
+(validatie en veiligheid) zijn gebouwd en samen met de engineering audit uitgebracht als 0.18.0-beta.1. Fase 3: Quality Scale en
 HACS-vereisten inhoudelijk controleren, mypy in CI, codekwaliteit,
 regressie- en migratietests, releasechecklist. Daarna praktijkonderzoek
 volgens `docs/RESEARCH_PROTOCOL.md`; 1.0.0 pas als dat voldoende is

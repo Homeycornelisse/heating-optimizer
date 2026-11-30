@@ -105,3 +105,29 @@ referentiemodel(len), verbruik en comfort per periode, geschatte besparing
 met marge of de reden waarom er geen conclusie is, ketelgedrag, en
 bijzonderheden (structurele veranderingen, storingen). Over woningen heen
 alleen beschrijvend zolang de aantallen klein zijn.
+
+## 7. Aanvullingen uit de engineering audit
+
+**Onderzoeksvragen** die de audit oplevert (`ENGINEERING_AUDIT.md`,
+`OPEN_AUDIT_FINDINGS.md`):
+
+1. Valideert de stookgrens binnen één stookseizoen, of blijft hij in de herfst
+   `provisional` omdat de validatie op de laatste 25 % altijd extrapolatie naar
+   kouder weer toetst? Vergelijk met blok-kruisvalidatie over weken.
+2. HO-A-002: komt de verhouding gas / fysische referentie dichter bij 1 als
+   de referentie wordt vergeleken met de helling van de energiesignatuur
+   (gas tegen binnen − buiten) in plaats van met graaddagen boven de geleerde
+   stookgrens? Per woning met een opgegeven warmteverlies.
+3. Hoe vaak is een signaal van mogelijke verspilling (raam open tijdens
+   warmtevraag, verwarmen zonder effect) bij navraag gewoon luchten of een
+   bewuste keuze? Steekproef van 20 signalen per woning met de bewoner.
+4. Dekking van de stookgrensband: hoe vaak ligt de stookgrens van een later,
+   langer seizoen binnen de band van een eerder seizoen?
+
+**Toestemming.** Geen praktijktest zonder schriftelijke toestemming van de
+bewoner. De audit las alleen de eigen installatie van de eigenaar, alleen-
+lezen, en publiceert geen ruwe verbruiksreeksen (openbare repository).
+
+**Afbreken.** Elke melding van comfort- of vochtproblemen die met de regeling
+samenhangt: regeling van die woning op "schaduw" en incident registreren
+(`RELEASE_CHECKLIST.md` §3).

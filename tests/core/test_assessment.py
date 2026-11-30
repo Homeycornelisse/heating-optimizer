@@ -204,3 +204,30 @@ def test_coverage_class_limits():
         == "mostly"  # 80
     assert coverage(ScoreInputs(use_ratio=1.0, comfort_deviation=0, waste_share=0,
                                 cycling_share=0))["cls"] == "high"
+
+
+def test_provisional_use_is_shown_with_band_but_carries_no_verdict():
+    """Audit HO-A-001/020, scenario of the owner's house (docs/MODEL_VALIDATION.md §4).
+
+    42 % above a physics reference whose degree-day base is not validated:
+    shown with its band; the total score and the negative verdict are withheld.
+    """
+    from heating_core.analytics.score import ScoreInputs
+
+    base = dict(rooms_total=5, rooms_without_comfort=0, season="heating")
+    inputs = ScoreInputs(
+        use_ratio=1.42, use_low=1.19, use_high=1.44, use_tolerance=0.16, use_reference="physics",
+        use_week=0.33, use_expected=0.23, use_status="provisional", use_status_reason="heating_limit_not_validated",
+        waste_share=0.1, waste_hours_per_day=0.7, heat_hours_per_day=7.2, comfort_deviation=0.3,
+    )
+    a = assess([], control_mode="active", inputs=inputs, **base)
+    assert a.score is None and a.verdict == "learning"
+    use = next(r for r in a.reasons if r["code"] == "use_physics")
+    assert use["status"] == "provisional" and use["points"] is None and (use["low_pct"], use["high_pct"]) == (19, 44)
+    assert next(r for r in a.reasons if r["code"] == "waste")["part_score"] == 70
+    # validated, the same band: only the excess the band cannot explain costs points
+    inputs.use_status = "validated"
+    a = assess([], control_mode="active", inputs=inputs, **base)
+    use = next(r for r in a.reasons if r["code"] == "use_physics")
+    assert use["part_score"] == 96  # 100 - 150 * (1.19 - 1 - 0.16)
+    assert a.score is not None and a.verdict in ("good", "fair", "poor")

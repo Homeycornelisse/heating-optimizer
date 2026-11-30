@@ -51,6 +51,7 @@ from datetime import date
 from typing import Any
 
 from ..models.results import Confidence, Provenance, Value
+from ..models.status import ModelStatus
 
 CANDIDATES = [10.0 + 0.5 * i for i in range(21)]  # 10.0 .. 20.0 °C
 MIN_DAYS = 14
@@ -206,6 +207,46 @@ class HeatingLimitFit:
     rmse: float | None = None
     #: kind of every day (A/B/C/D/H), for the research export
     day_kinds: dict[date, str] = field(default_factory=dict)
+    #: the same out-of-sample check in the metrics ASHRAE Guideline 14 uses
+    #: (CV(RMSE), NMBE: % of the mean of the unseen days), and whether the
+    #: unseen days were colder than every training day (extrapolation)
+    validation_cv_rmse_pct: float | None = None
+    validation_nmbe_pct: float | None = None
+    validation_extrapolates: bool | None = None
+    #: why the limit is unknown, for the life-cycle status
+    unknown_kind: str | None = None
+
+    @property
+    def status(self) -> ModelStatus:
+        """Life-cycle stage (models/status.py), derived from ``fitness``.
+
+        Only ``validated`` may carry a judgement (audit HO-A-006).
+        """
+        if not self.limit.is_known:
+            if self.unknown_kind == "invalid":
+                return ModelStatus.INVALID
+            if self.days == 0:
+                return ModelStatus.INSUFFICIENT_DATA
+            if self.days < MIN_DAYS:
+                return ModelStatus.COLLECTING
+            return ModelStatus.LEARNING
+        return ModelStatus.VALIDATED if self.fitness == "control" else ModelStatus.PROVISIONAL
+
+    @property
+    def status_reason(self) -> str | None:
+        if self.status != ModelStatus.PROVISIONAL:
+            return None
+        v = self.validation_error_pct
+        band = (self.limit.high or 0) - (self.limit.low or 0)
+        if v is None:
+            return "not yet validated on unseen days"
+        if v > CONTROL_MAX_VALIDATION_PCT:
+            return f"prediction error on unseen days {v} %"
+        if band > CONTROL_MAX_BAND:
+            return f"band {self.limit.low:g}-{self.limit.high:g} °C wider than {CONTROL_MAX_BAND:g} K"
+        if self.change is not None and self.change.days_after < CONTROL_QUIET_DAYS:
+            return "recent structural change in gas use"
+        return "too few days on either side of the limit"
 
     @property
     def fitness(self) -> str:
@@ -248,6 +289,11 @@ class HeatingLimitFit:
             "excluded": self.excluded,
             "change": self.change.as_dict() if self.change else None,
             "fitness": self.fitness,
+            "status": self.status.value,
+            "status_reason": self.status_reason,
+            "validation_cv_rmse_pct": self.validation_cv_rmse_pct,
+            "validation_nmbe_pct": self.validation_nmbe_pct,
+            "validation_extrapolates": self.validation_extrapolates,
             "relearn": self.relearn,
             "rmse": self.rmse,
         }
@@ -382,7 +428,7 @@ def _select(days, context, hot_water):
 # ------------------------------------------------------------------ validation
 
 
-def _validate(days, context) -> tuple[float, float] | None:
+def _validate(days, context) -> tuple[float, float, float, float, bool] | None:
     """Fit on the first 75 % of the days, predict the last 25 %.
 
     The day sorting of the test days uses only what was learned from the
@@ -404,10 +450,19 @@ def _validate(days, context) -> tuple[float, float] | None:
     test_keep = [(t, g) for d, g, t in test if test_kinds[d][1] is None]
     if not test_keep:
         return None
-    errors = [abs(g - (base + slope * max(0.0, limit - t))) for t, g in test_keep]
-    mae = sum(errors) / len(errors)
+    resid = [g - (base + slope * max(0.0, limit - t)) for t, g in test_keep]
+    mae = sum(abs(r) for r in resid) / len(resid)
     mean = sum(g for _, g in test_keep) / len(test_keep)
-    return round(mae, 3), round(100 * mae / mean, 1) if mean > 0 else 0.0
+    if mean <= 0:
+        return round(mae, 3), 0.0, 0.0, 0.0, False
+    rmse = math.sqrt(sum(r * r for r in resid) / len(resid))
+    # (MAE %, CV(RMSE) %, NMBE %): NMBE close to MAE % means every error has
+    # the same sign, a bias rather than noise (audit HO-A-007).
+    extrapolates = min(t for t, _ in test_keep) < min(t for _, g, t in keep) - 2.0
+    return (
+        round(mae, 3), round(100 * mae / mean, 1), round(100 * rmse / mean, 1),
+        round(100 * sum(resid) / len(resid) / mean, 1), extrapolates,
+    )
 
 
 # ------------------------------------------------------------------ learning
@@ -440,12 +495,12 @@ def learn_heating_limit(
     warm = sum(1 for t, _ in points if t >= limit)
     cold = sum(1 for t, _ in points if t < limit - COLD_MARGIN)
 
-    def unknown(note: str) -> HeatingLimitFit:
+    def unknown(note: str, kind: str | None = None) -> HeatingLimitFit:
         return HeatingLimitFit(Value.unknown("°C", note), days=n, excluded_days=len(excluded), kinds=counts,
-                               excluded=excluded)
+                               excluded=excluded, unknown_kind=kind)
 
     if slope <= 0:
-        return unknown("Gas use does not rise when it gets colder")
+        return unknown("Gas use does not rise when it gets colder", "invalid")
     if warm < MIN_EACH_SIDE or cold < MIN_EACH_SIDE or limit in (CANDIDATES[0], CANDIDATES[-1]):
         return unknown("Needs warm days without heating as well as cold days to see where heating starts")
     if r2 < MIN_R2:
@@ -480,4 +535,6 @@ def learn_heating_limit(
         value, round(max(0.0, base), 3), round(slope, 3), round(r2, 3), n, len(excluded),
         validation[0] if validation else None, validation[1] if validation else None,
         counts, excluded, change, round(rmse, 3), {d: k for d, (k, _) in kinds.items()},
+        validation[2] if validation else None, validation[3] if validation else None,
+        validation[4] if validation else None,
     )

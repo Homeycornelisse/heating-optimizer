@@ -98,7 +98,7 @@ Ruwe meetdata wordt niet geëxporteerd: die staat al in de recorder.
 
 ## Opslag (`.storage/heating_optimizer.<entry_id>`)
 
-Versie 1, minorversie 2 (sinds 0.19.0). Een oudere opslag wordt bij het
+Versie 1, minorversie 2 (sinds 0.18.0-beta.1, fase 2). Een oudere opslag wordt bij het
 laden automatisch omgezet (`storage.migrate_data`); niets gaat verloren.
 
 | Sleutel | Inhoud |

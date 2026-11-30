@@ -697,6 +697,36 @@ async def test_average_of_all_heads_and_sensors(hass: HomeAssistant, freezer) ->
     assert control.build_input(sub, rc, None).current_temperature == 18.1
 
 
+@pytest.fixture
+def dhw_enabled(monkeypatch):
+    """Automatic hot water is disabled by default (audit HO-A-041); these tests keep its logic covered."""
+    monkeypatch.setattr("custom_components.heating_optimizer.control.DHW_CONTROL_ENABLED", True)
+
+
+async def test_hot_water_is_never_switched_while_disabled_and_is_restored(hass: HomeAssistant, freezer) -> None:
+    """Audit HO-A-041: by default nothing is switched; hot water left off earlier comes back (SYNTHETIC)."""
+    freezer.move_to("2026-12-01 22:30:00+00:00")  # 23:30 in Amsterdam: inside the off window
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    entry, _calls, _ids, _sub = await setup(hass)
+    control = entry.runtime_data.control
+    hass.states.async_set("water_heater.dhw", "auto", {"operation_list": ["auto", "heat", "off"]})
+    modes = async_mock_service(hass, "water_heater", "set_operation_mode")
+    await control.store.async_set_boiler(
+        {"dhw_entity": "water_heater.dhw", "dhw_off_start": "23:00", "dhw_off_end": "07:00", "dhw_away_off": True}
+    )
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert modes == [] and control.dhw_status()["disabled"] and not control.dhw_status()["want_off"]
+    # left off by an earlier version: switched back, even with control off
+    control.store.data["dhw_prev"] = "auto"
+    hass.states.async_set("water_heater.dhw", "off", {"operation_list": ["auto", "heat", "off"]})
+    control.set_mode("off")
+    await control.async_evaluate()
+    assert modes[-1].data == {"entity_id": "water_heater.dhw", "operation_mode": "auto"}
+    assert control.store.data["dhw_prev"] is None
+
+
+@pytest.mark.usefixtures("dhw_enabled")
 async def test_hot_water_schedule(hass: HomeAssistant, freezer) -> None:
     """Hot water off from bedtime to wake-up, back to the previous mode after (SYNTHETIC)."""
     freezer.move_to("2026-12-01 22:30:00+00:00")  # 23:30 in Amsterdam
@@ -728,6 +758,7 @@ async def test_hot_water_schedule(hass: HomeAssistant, freezer) -> None:
     assert control.store.data["dhw_prev"] is None and not control.dhw_status()["override"]
 
 
+@pytest.mark.usefixtures("dhw_enabled")
 async def test_smart_hot_water_and_linked_room(hass: HomeAssistant, freezer) -> None:
     """Learned habits switch hot water off in quiet hours; a linked room in comfort keeps it on (SYNTHETIC)."""
     from unittest.mock import patch
@@ -764,6 +795,7 @@ async def test_smart_hot_water_and_linked_room(hass: HomeAssistant, freezer) -> 
     assert modes[-1].data["operation_mode"] == "auto"
 
 
+@pytest.mark.usefixtures("dhw_enabled")
 async def test_too_little_data_keeps_hot_water_on(hass: HomeAssistant) -> None:
     from unittest.mock import patch
 
@@ -828,6 +860,7 @@ async def test_thermostat_switched_off_while_away_resumes_when_home(hass: HomeAs
     assert calls[-1].data["temperature"] == 20.0
 
 
+@pytest.mark.usefixtures("dhw_enabled")
 async def test_hot_water_learning_from_recorder_statistics(hass: HomeAssistant) -> None:
     """Hourly statistics (m³ and W) become a weekday/hour profile; failures never stop control (SYNTHETIC)."""
     from datetime import datetime
@@ -978,3 +1011,35 @@ async def test_failed_command_does_not_stop_the_loop_and_unavailable_thermostat_
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
     await control.async_evaluate()
     assert calls and control.state.room(sub).decision.reason == "comfort"
+
+
+async def test_radiator_without_effect_never_below_the_safe_floor(hass: HomeAssistant, freezer) -> None:
+    """Audit HO-A-040: the no-effect pause respects the mould-safe temperature (SYNTHETIC)."""
+    from dataclasses import replace as _replace
+
+    hass.states.async_set("sensor.office_demand", "100", {"unit_of_measurement": "%"})
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.rooms[sub].heat_demand = "sensor.office_demand"
+    original = control.build_input
+    control.build_input = lambda *a, **k: _replace(original(*a, **k), safe_floor=15.0)
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=15.4))
+    control.set_mode("active")
+
+    async def tick(minutes: float) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set(
+            "schedule.bedroom", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=8)).isoformat()}
+        )
+        await control.async_evaluate()
+
+    await tick(0)
+    for _ in range(18):
+        await tick(10)
+    room = control.state.room(sub)
+    assert room.decision.reason == "no_effect"
+    assert calls[-1].data["temperature"] == 15.0  # not 14.0: the safe floor wins
+    # colder than the safe floor: keep asking heat, the diagnosis may be wrong
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=14.8))
+    await tick(10)
+    assert room.decision.reason != "no_effect"

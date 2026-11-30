@@ -15,6 +15,13 @@ erachter. Elke waarde draagt een **herkomst** (`provenance`) en een
 is de waarde altijd leeg (`unknown` in Home Assistant) en staat de reden in
 het attribuut `note`. Er wordt nooit een ontbrekende meting ingevuld.
 
+Geleerde modellen dragen daarnaast een **status** (`models/status.py`,
+uitgewerkt in `UNCERTAINTY_MODEL.md`): `collecting`, `learning`,
+`provisional`, `validated`, `invalid` en enkele andere. Alleen een
+`validated` model mag een oordeel dragen. Het register van alle
+berekeningen staat in `CALCULATION_REGISTER.md`; de auditbevindingen
+(HO-A-…) in `ENGINEERING_AUDIT.md` en `OPEN_AUDIT_FINDINGS.md`.
+
 ## 1. Datavalidatie (`validation/quality.py`)
 
 **Eenheden.** Alles wordt omgerekend naar °C, kWh, m³ en W. °F, K, Wh, MWh,
@@ -436,7 +443,7 @@ Gebruik:
 - De seizoensschatting met `season_degree_days` blijft de standaard
   (18 °C-)graaddagen gebruiken, omdat dat getal uit tabellen komt.
 
-**Gedrag apart van het huis (sinds 0.18.0).** Elke dag krijgt een soort:
+**Gedrag apart van het huis (sinds 0.18.0-beta.1).** Elke dag krijgt een soort:
 
 | Soort | Wanneer | Telt mee? |
 |---|---|---|
@@ -470,16 +477,31 @@ per dag en als percentage van het verbruik wordt getoond. Meer dan 35 %
 fout maakt de betrouwbaarheid "laag": het verbruik is dan veranderd
 (meer ruimtes verwarmd, ander gedrag) of het model past niet bij dit huis.
 
+Sinds de audit (HO-A-007) worden naast de gemiddelde fout ook CV(RMSE) en
+NMBE (zoals ASHRAE Guideline 14 ze definieert) getoond, en een melding als
+de testdagen meer dan 2 °C kouder waren dan alle trainingsdagen (dan toetst
+de controle extrapolatie). Een NMBE gelijk aan de gemiddelde fout betekent
+dat alle fouten hetzelfde teken hebben: een systematische afwijking. De
+status is `validated` als het model regelwaardig is (`fitness = control`:
+fout ≤ 25 %, band ≤ 2 K, geen recente structuurbreuk, betrouwbaarheid niet
+laag), anders `provisional`.
+
+**Bekende beperking (HO-A-005).** De band veronderstelt onafhankelijke
+dagfouten. In synthetische proeven bevatte de "95 %"-band de echte
+stookgrens bij autocorrelatie in 79 % en bij laat aanzetten van de
+verwarming plus autocorrelatie in 46 % van de seizoenen
+(`MODEL_VALIDATION.md`).
+
 ## 15. Stookscore (`analytics/score.py`, `analytics/assessment.py`)
 
 De score komt alleen uit metingen, elk met een genoemde referentie:
 
 | Onderdeel | Gewicht | Meting | Punten van het onderdeel |
 |---|---|---|---|
-| Verbruik | 40 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie | 100 − 150 × (verhouding − 1 − marge); de marge is de onzekerheid van de referentie: 15 % voor een opgegeven warmteverlies, 5 % voor het eigen huis |
-| Verspilling | 20 | Uren per dag verwarmen met raam/deur open, verwarmen zonder effect, en meestoken door een radiator zonder thermostaatkop, gedeeld door het aantal uren per dag dat er ergens warmte werd gevraagd (maximaal 100 %) | 100 − 300 × aandeel |
+| Verbruik | 40 | Verwarmingsgas per graaddag over de laatste 7 dagen (dagen met ≥ 1 graaddag, minimaal 4), na aftrek van het basisverbruik voor warm water en koken uit de stookgrens-fit, gedeeld door de referentie; met een band (zie onder) | 100 − 150 × (ondergrens van de band − 1 − marge); alleen als het onderliggende model `validated` is |
+| Mogelijke verspilling | 20 | Per ruimte: uren met warmtevraag én raam/deur open, plus warmtevraag zonder effect, begrensd op de eigen warmtevraag van die ruimte; opgeteld en gedeeld door alle ruimte-uren met warmtevraag (audit HO-A-012). Meestoken door een radiator zonder thermostaatkop telt niet mee, maar wordt apart getoond (HO-A-013) | 100 − 300 × aandeel |
 | Installatie | 15 | Alleen cv-ketels. Per uur met warmtevraag in de laatste 24 uur: pendelen als er ≥ 3 korte branderbeurten (< 10 min) in starten met een typische pauze < 15 min. Korte beurten voor warm water (water stroomt, geen warmtevraag) en een losse korte beurt aan het eind van een warmtevraag tellen niet. Direct gemeten (brandersignaal) of indirect (stroom van de ketel, minder zeker). Minder dan 12 uur gegevens: geen oordeel | 100 − 150 × (uren met pendelen / uren met warmtevraag) |
-| Comfort | 25 | Gemiddelde afwijking **onder** de ingestelde temperatuur (te warm telt hier niet: dat is verspilling, en wordt niet twee keer bestraft) (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
+| Comfort | 25 | Gemiddelde afwijking **onder** de ingestelde temperatuur (te warm telt hier niet: door meestoken wordt het apart getoond, door een hoger setpoint is het een keuze van de bewoner) (in perioden met een vast doel), én het deel van de comforturen (doel ≥ minimale comforttemperatuur, de eerste 2 uur na een verhoging niet meegeteld) waarin een ruimte meer dan 1 °C te koud was | het slechtste van: 100 − 40 × (afwijking − 0,2 °C) en 100 − 250 × deel te koud |
 
 Minder gas dan de referentie levert geen extra punten op (verbruik maximaal
 100), en te koude comforturen kosten punten. Zo wordt zuinig zijn door het
@@ -489,9 +511,22 @@ koud te hebben niet beloond.
 zelf opgeeft (energielabel, warmteverliesberekening) is dat de natuurkunde. Een
 warmteverlies gemeten uit de eigen gasmeter telt hier niet, want dan vergelijk
 je het huis met zichzelf. De formule: `UA × 24 / 1000 / (9,769 × rendement)` m³ per graaddag. Graaddagen
-tellen vanaf de stookgrens, en dat is precies waar UA × (stookgrens − T_buiten)
-het warmteverlies is dat de ketel moet leveren. Zonder UA is de referentie
-het eigen huis:
+tellen vanaf de stookgrens. Dat veronderstelt dat de geleerde stookgrens de
+fysische balanstemperatuur van het huis is. **Die aanname is in de audit
+niet houdbaar gebleken** (HO-A-002, zie `OPEN_AUDIT_FINDINGS.md`): de
+stookgrens wordt uit gedrag geleerd en kan lager liggen, en dan geeft deze
+vergelijking structureel "meerverbruik". Daarom, tot HO-A-002 is opgelost:
+
+- **Band.** De week wordt ook gerekend met de laagste en hoogste
+  waarschijnlijke stookgrens. Een lagere grens geeft minder graaddagen en
+  dus meer gas per graaddag; de referentie verandert niet.
+- **Marge.** 15 % voor een opgegeven warmteverlies (aanname), gecombineerd
+  met 0,05/rendement als het rendement niet is ingevuld:
+  √(0,15² + (0,05/η)²).
+- **Status.** Alleen met een `validated` (regelwaardige) stookgrens telt dit
+  onderdeel; anders staat het er met band als "voorlopig".
+
+Zonder UA is de referentie het eigen huis:
 
 1. **Vaste referentie**: het model (stookgrens, basis, helling) van de dagen
    vóór de automatische regeling aan ging. Dit wordt één keer bewaard en
@@ -502,9 +537,11 @@ het eigen huis:
 
 Week en referentie worden met hetzelfde model vergeleken: daggemiddelde
 buitentemperatuur, graaddagen vanaf de stookgrens van de referentie, en
-het eigen basisverbruik eraf.
+het eigen basisverbruik eraf. De marge is max(5 %, voorspelfout/√7). Het
+onderdeel telt alleen als dat model `validated` is (vaste referentie:
+opgeslagen voorspelfout ≤ 25 %).
 
-**Meetdekking en betrouwbaarheid (sinds 0.18.0).** Meetdekking = de som
+**Meetdekking en betrouwbaarheid (sinds 0.18.0-beta.1).** Meetdekking = de som
 van de oorspronkelijke gewichten van de onderdelen die gemeten zijn (alles
 behalve installatie: 85 %). Betrouwbaarheid = dezelfde som, maar elk gewicht
 maal de gegevenskwaliteit van dat onderdeel (0-1):
@@ -522,8 +559,14 @@ Betrouwbaarheid: < 40 laag, 40-69 middel, ≥ 70 hoog. Is het comfortonderdeel
 lager dan 50, dan wordt het oordeel nooit "Je stookt slim", hoe hoog de
 rest ook is. De meetdekking is ook een sensor ("Meetdekking stookscore").
 
-**Samenvoegen.** Onbekende onderdelen vallen weg en de rest wordt naar
-verhouding zwaarder; zonder enig onderdeel is er geen score. De verloren
+**Samenvoegen.** Zonder gescoord verbruiksonderdeel is er **geen
+totaalscore** (audit HO-A-020): bij minder dan 40 % meetdekking het oordeel
+"Te weinig gemeten", anders "Nog in de leerfase", met de andere onderdelen
+los en hun deelscore. Met verbruik vallen onbekende onderdelen weg en wordt
+de rest naar verhouding zwaarder (bekende beperking HO-A-024).
+
+De stookscore is een eigen beoordelingsmethode, geen norm en niet
+onafhankelijk gevalideerd (`SCORING_METHODOLOGY.md`). De verloren
 punten per onderdeel worden getoond en tellen op tot 100 − score.
 Regelstand, ruimtes zonder comforttijd en open adviezen staan als uitleg
 bij de score, maar geven zelf geen punten: ze tellen alleen mee via wat ze

@@ -46,6 +46,21 @@ numbers next to the score say how much that matters:
 
 Below 40 % coverage there is no total score at all. The class limits
 (40/70/90 %) are design choices of Heating Optimizer, not a standard.
+
+Uncertainty and status (audit, docs/UNCERTAINTY_MODEL.md):
+
+* The use part carries a band (low-high), not only a ratio: the band of the
+  learned heating limit (the base of the degree days) and the stated
+  uncertainty of the reference. Only use above the *lower* end of the band
+  plus the tolerance costs points.
+* The use part is scored only when the model it rests on is validated
+  (``ModelStatus.VALIDATED``); otherwise it is shown, with its band, as
+  provisional. Without a scored use part there is no total score.
+* Heat from a radiator without thermostat head is shown, not counted as
+  waste: it stays in the house, and how much extra is lost is not measured.
+
+This is the project's own assessment method, not a standard, and it has not
+been validated independently.
 """
 
 from __future__ import annotations
@@ -55,6 +70,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
+from ..models.status import ModelStatus
 from .heating_limit import learn_heating_limit
 
 GAS_KWH_PER_M3 = 9.769
@@ -68,7 +84,13 @@ USE_REFERENCE_QUALITY = {"physics": 0.8, "reference": 0.9, "own_history": 0.5}
 #: Comfort below this part score never gives the verdict "heating smartly".
 COMFORT_GATE = 50
 #: Uncertainty of each kind of reference for gas use (share of the reference).
+#: For "physics" the assumed uncertainty of a user-provided heat loss; for the
+#: house's own models the minimum, widened by their prediction error.
 USE_TOLERANCE = {"physics": 0.15, "reference": 0.05, "own_history": 0.05}
+#: Assumed absolute uncertainty of the boiler efficiency when none was entered.
+EFFICIENCY_UNCERTAINTY = 0.05
+#: A frozen reference counts as validated up to this prediction error (%).
+REFERENCE_VALIDATED_PCT = 25.0
 MIN_WEEK_DAYS = 4
 MIN_DD = 1.0
 
@@ -80,7 +102,20 @@ class ScoreInputs:
     use_reference: str | None = None  # "physics" or "own_history"
     use_week: float | None = None  # m³ per degree day, last 7 days, heating only
     use_expected: float | None = None
-    #: share (0-1) of heat-demand hours that was measured waste
+    #: band of use_ratio (heating-limit band, reference) and the tolerance;
+    #: points only above use_low + use_tolerance
+    use_low: float | None = None
+    use_high: float | None = None
+    use_tolerance: float | None = None
+    #: status of the model the comparison rests on (models/status.py)
+    use_status: str | None = None
+    use_status_reason: str | None = None
+    use_base_temperature: float | None = None
+    #: hours a day a room with a radiator without thermostat head was more
+    #: than 1 °C too warm while others heated: shown, not counted as waste
+    bypass_hours_per_day: float | None = None
+    #: share (0-1) of room heat-demand hours with a sign of possible waste
+    #: (window open while heating, heating without effect), in room-hours
     waste_share: float | None = None
     waste_hours_per_day: float | None = None
     heat_hours_per_day: float | None = None
@@ -122,6 +157,122 @@ def heating_per_degree_day(rows: Sequence[tuple[date, float, float]], base_load:
     return max(0.0, sum(g - base_load for g, _ in usable)) / dd
 
 
+@dataclass(slots=True)
+class UseComparison:
+    """Heating gas per degree day against a reference, with band and status."""
+
+    ratio: float | None = None
+    low: float | None = None
+    high: float | None = None
+    kind: str | None = None  # physics / reference / own_history
+    week: float | None = None
+    expected: float | None = None
+    tolerance: float | None = None
+    status: ModelStatus = ModelStatus.INSUFFICIENT_DATA
+    reason: str | None = None
+    base_temperature: float | None = None
+
+
+def _week_per_dd(raw_days, week_start: date, limit: float, base: float) -> float | None:
+    """Heating gas per degree day of the last week, degree days from the daily mean."""
+    rows = [(g, max(0.0, limit - t)) for d, g, t in raw_days if d >= week_start]
+    rows = [(g, dd) for g, dd in rows if dd >= MIN_DD]
+    dd = sum(x[1] for x in rows)
+    if len(rows) < MIN_WEEK_DAYS or dd <= 0:
+        return None
+    return max(0.0, sum(g - base for g, _ in rows)) / dd
+
+
+def _model_tolerance(error_pct: float | None) -> float:
+    """Tolerance of a reference learned from this house: max(5 %, daily error / √7).
+
+    A week averages seven days; with independent errors that divides the
+    error by √7. Neighbouring days are alike, so this is the minimum honest
+    widening, not an exact interval (docs/UNCERTAINTY_MODEL.md §4).
+    """
+    if error_pct is None:
+        return USE_TOLERANCE["own_history"]
+    return max(USE_TOLERANCE["own_history"], error_pct / 100.0 / 7**0.5)
+
+
+def use_comparison(
+    rows: Sequence[tuple[date, float, float]],
+    today: date,
+    *,
+    ua: float | None,
+    efficiency: float,
+    base_load: float | None,
+    raw_days: Sequence[tuple[date, float, float]] = (),
+    reference: dict | None = None,
+    limit: tuple[float, float, float] | None = None,
+    limit_status: ModelStatus | str | None = None,
+    efficiency_configured: bool = True,
+) -> UseComparison:
+    """Use against a reference, with band and status.
+
+    ``rows``: (day, gas, degree days at the learned limit, hourly). ``raw_days``:
+    (day, gas, daily mean outdoor °C). ``limit``: (low, value, high) of the
+    learned heating limit, ``limit_status`` its life-cycle status.
+
+    Reference, in order: physics (known heat loss), the frozen model of the
+    house before automatic control ("reference"), or the earlier weeks
+    ("own_history", which moves along and is labelled so).
+    """
+    week_start = today - timedelta(days=7)
+    if ua is not None and ua > 0 and efficiency > 0:
+        week = heating_per_degree_day([r for r in rows if r[0] >= week_start], base_load or 0.0)
+        if week is None:
+            return UseComparison(kind="physics", status=ModelStatus.COLLECTING, reason="too_few_heating_days")
+        expected = ua * 24 / 1000 / (GAS_KWH_PER_M3 * efficiency)
+        eff_u = 0.0 if efficiency_configured else EFFICIENCY_UNCERTAINTY / efficiency
+        tol = (USE_TOLERANCE["physics"] ** 2 + eff_u**2) ** 0.5
+        ratio = week / expected
+        low = high = ratio
+        if limit is not None and raw_days:
+            # A lower heating limit gives fewer degree days and so more gas
+            # per degree day; the physics reference does not depend on it,
+            # so the band of the limit goes straight into the ratio (HO-A-001).
+            lo_l, mid_l, hi_l = limit
+            base = base_load or 0.0
+            mid = _week_per_dd(raw_days, week_start, mid_l, base)
+            at_hi = _week_per_dd(raw_days, week_start, hi_l, base)
+            at_lo = _week_per_dd(raw_days, week_start, lo_l, base)
+            if mid and at_hi is not None and at_lo is not None:
+                low, high = ratio * at_hi / mid, ratio * at_lo / mid
+        validated = limit_status is not None and ModelStatus(limit_status) == ModelStatus.VALIDATED
+        return UseComparison(
+            ratio, min(low, high), max(low, high), "physics", round(week, 3), round(expected, 3), round(tol, 3),
+            ModelStatus.VALIDATED if validated else ModelStatus.PROVISIONAL,
+            None if validated else "heating_limit_not_validated", limit[1] if limit else None,
+        )
+    if reference and reference.get("slope"):
+        model, kind = (reference["limit"], reference["base"], reference["slope"]), "reference"
+        error_pct = reference.get("validation_error_pct")
+        fit_status = (
+            ModelStatus.VALIDATED
+            if error_pct is not None and error_pct <= REFERENCE_VALIDATED_PCT
+            else ModelStatus.PROVISIONAL
+        )
+    else:
+        fit = learn_heating_limit([d for d in raw_days if d[0] < week_start])
+        if not fit.limit.is_known or not fit.m3_per_degree_day:
+            return UseComparison(status=fit.status, reason="no_reference")
+        model, kind = (fit.limit.value, fit.base_m3_per_day, fit.m3_per_degree_day), "own_history"
+        error_pct, fit_status = fit.validation_error_pct, fit.status
+    lim, base, slope = model
+    actual = _week_per_dd(raw_days, week_start, lim, base)
+    if actual is None:
+        return UseComparison(kind=kind, status=ModelStatus.COLLECTING, reason="too_few_heating_days")
+    ratio = actual / slope
+    validated = fit_status == ModelStatus.VALIDATED
+    # the same model on both sides: daily mean outdoor temperature, its own base load
+    return UseComparison(
+        ratio, ratio, ratio, kind, round(actual, 3), round(slope, 3), round(_model_tolerance(error_pct), 3),
+        ModelStatus.VALIDATED if validated else ModelStatus.PROVISIONAL,
+        None if validated else "reference_not_validated", lim,
+    )
+
+
 def use_ratio(
     rows: Sequence[tuple[date, float, float]],
     today: date,
@@ -132,47 +283,31 @@ def use_ratio(
     raw_days: Sequence[tuple[date, float, float]] = (),
     reference: dict | None = None,
 ) -> tuple[float | None, str | None, float | None, float | None]:
-    """(ratio, reference kind, week m³/DD, expected m³/DD).
-
-    Reference, in order: physics (known heat loss), the frozen model of the
-    house before automatic control ("reference"), or the earlier weeks
-    ("own_history", which moves along and is labelled so).
-    """
-    week_start = today - timedelta(days=7)
-    if ua is not None and ua > 0 and efficiency > 0:
-        week = heating_per_degree_day([r for r in rows if r[0] >= week_start], base_load or 0.0)
-        if week is None:
-            return None, None, None, None
-        expected = ua * 24 / 1000 / (GAS_KWH_PER_M3 * efficiency)
-        return week / expected, "physics", round(week, 3), round(expected, 3)
-    if reference and reference.get("slope"):
-        model, kind = (reference["limit"], reference["base"], reference["slope"]), "reference"
-    else:
-        fit = learn_heating_limit([d for d in raw_days if d[0] < week_start])
-        if not fit.limit.is_known or not fit.m3_per_degree_day:
-            return None, None, None, None
-        model, kind = (fit.limit.value, fit.base_m3_per_day, fit.m3_per_degree_day), "own_history"
-    limit, base, slope = model
-    week_days = [(g, max(0.0, limit - t)) for d, g, t in raw_days if d >= week_start]
-    heating_days = [(g, dd) for g, dd in week_days if dd >= MIN_DD]
-    dd = sum(x[1] for x in heating_days)
-    if len(heating_days) < MIN_WEEK_DAYS or dd <= 0:
-        return None, None, None, None
-    # the same model on both sides: daily mean outdoor temperature, its own base load
-    actual = max(0.0, sum(g - base for g, _ in heating_days)) / dd
-    return actual / slope, kind, round(actual, 3), round(slope, 3)
+    """(ratio, reference kind, week m³/DD, expected m³/DD), without band or status."""
+    c = use_comparison(
+        rows, today, ua=ua, efficiency=efficiency, base_load=base_load, raw_days=raw_days, reference=reference
+    )
+    if c.ratio is None:
+        return None, None, c.week, c.expected
+    return c.ratio, c.kind, c.week, c.expected
 
 
 def part_scores(inputs: ScoreInputs) -> dict[str, int]:
     """0-100 per known part."""
     out: dict[str, int] = {}
-    if inputs.use_ratio is not None:
-        # Only use above the reference's own uncertainty costs points: a heat
-        # loss from a label or calculation is about ±15 % (U-values in
-        # practice, ventilation habits), a model of the house itself ±5 %.
-        # Beyond that, 10 % more costs 15 points of this part.
-        tolerance = USE_TOLERANCE.get(inputs.use_reference or "", 0.05)
-        out["use"] = _clamp(100 - 150 * max(0.0, inputs.use_ratio - 1.0 - tolerance))
+    if inputs.use_ratio is not None and inputs.use_status in (None, ModelStatus.VALIDATED):
+        # Only the part of the use above the reference's own uncertainty that
+        # the band cannot explain costs points: the lower end of the band
+        # against 1 + tolerance. Beyond that, 10 % more costs 15 points. A
+        # provisional comparison is shown but not scored (use_status None:
+        # callers without a status, as before the audit).
+        tolerance = (
+            inputs.use_tolerance
+            if inputs.use_tolerance is not None
+            else USE_TOLERANCE.get(inputs.use_reference or "", 0.05)
+        )
+        low = inputs.use_low if inputs.use_low is not None else inputs.use_ratio
+        out["use"] = _clamp(100 - 150 * max(0.0, low - 1.0 - tolerance))
     if inputs.waste_share is not None:
         # 10 % of the heating hours wasted costs 30 points of this part
         out["waste"] = _clamp(100 - 300 * inputs.waste_share)

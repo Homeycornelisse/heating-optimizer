@@ -80,6 +80,24 @@ function insufficient() {
   return d;
 }
 
+/* Audit HO-A-001/020: use above a reference whose model is not validated: no score, band, provisional. */
+function learning() {
+  const d = scored();
+  const a = d.entries[0].assessment;
+  a.score = null;
+  a.verdict = "learning";
+  a.reasons = [
+    { code: "use_physics", sign: 0, points: null, part_score: null, pct: 42, low_pct: 19, high_pct: 44, tolerance_pct: 16,
+      week: 0.33, expected: 0.23, base: 13.5, status: "provisional", status_reason: "heating_limit_not_validated" },
+    { code: "waste", sign: 0, points: null, part_score: 70, pct: 10, hours: 0.7, heat_hours: 7.2 },
+    { code: "bypass", sign: 0, hours: 3.1 },
+  ];
+  a.coverage.parts[0] = { ...a.coverage.parts[0], available: false, score: null, quality: null, reason: "model_provisional" };
+  d.entries[0].result.heating_limit_details = { ...(d.entries[0].result.heating_limit_details || {}),
+    status: "provisional", validation_error_pct: 57.7, validation_cv_rmse_pct: 67.2, validation_nmbe_pct: 57.5, validation_extrapolates: true };
+  return d;
+}
+
 function longTexts() {
   const d = scored();
   const e = d.entries[0];
@@ -196,6 +214,21 @@ async function shot(page, name) {
     const miss = await shadow(page, "return root.querySelector('.covlist')?.textContent || ''");
     check(`${vname}: structural change and missing heat demand explained`, /blijvend veranderd/.test(miss) && /warmtevraag/.test(miss), "");
     await shot(page, `${vname}-insufficient`);
+    await page.close();
+
+    // 2b. learning: use shown with band and provisional, no score, no "leaking" claim, how-calculated
+    ({ page, errors } = await open(browser, vp, learning()));
+    const lhero = await shadow(page, "return root.querySelector('.hero')?.textContent || ''");
+    check(`${vname}: learning verdict without a score`, /Nog in de leerfase/.test(lhero) && !/lekken/.test(lhero) && !/\b57\b/.test(lhero), "");
+    await shadow(page, "root.querySelector('details.hwhy').open = true; const h = root.querySelector('details.hhow'); if (h) h.open = true");
+    const why = await shadow(page, "return root.querySelector('details.hwhy')?.textContent || ''");
+    check(`${vname}: band, provisional and part score shown`, /tussen 19% en 44%/.test(why) && /Voorlopig/.test(why) && /deelscore 70\/100/.test(why), "");
+    check(`${vname}: 'Hoe is dit berekend?' with validation metrics`, /Hoe is dit berekend/.test(why) && /CV\(RMSE\) 67%/.test(why) && /kouder dan alle leerdagen/.test(why), "");
+    check(`${vname}: bypass heat not called waste`, /Telt niet als verspilling/.test(why), "");
+    check(`${vname}: no script errors (learning)`, errors.length === 0, errors.join("; "));
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (learning)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-learning`);
     await page.close();
 
     // 3. long texts must wrap, not push the page wider

@@ -71,6 +71,14 @@ DHW_LEARN_PERIOD = timedelta(days=28)
 
 BINARY_ON = {"on", "open"}
 
+#: Audit HO-A-041: automatic switching of hot water stays disabled until a
+#: maximum off-time and the kind of installation (combi boiler versus a
+#: storage tank, where long standstill is a legionella risk) are settled with
+#: an installer. Hot water this integration switched off earlier is switched
+#: back to its previous mode. The status, learning and settings stay
+#: available; nothing is switched. Tests enable it to keep the logic covered.
+DHW_CONTROL_ENABLED = False
+
 
 @dataclass
 class RoomControl:
@@ -733,7 +741,38 @@ class ControlManager:
             "override": bool(data.get("dhw_override")),
             "next_change": next_change,
             "active": self.state.mode == "active",
+            # automatic switching disabled (audit HO-A-041): never "want off"
+            "disabled": not DHW_CONTROL_ENABLED,
+        } if DHW_CONTROL_ENABLED else {
+            "off_window": [start.strftime("%H:%M"), end.strftime("%H:%M")] if start and end else None,
+            "in_window": in_window, "away": away, "smart": smart, "learned_need": learned,
+            "learned_days": profile.days if profile is not None else 0,
+            "learned_hours": profile.hours() if profile is not None else None,
+            "room_need": room_need, "idle": False, "want_off": False,
+            "switched_off": data.get("dhw_prev") is not None, "override": False,
+            "next_change": None, "active": self.state.mode == "active", "disabled": True,
         }
+
+    async def _dhw_restore(self) -> None:
+        """Hot water switched off by this integration goes back to its previous mode.
+
+        Whatever the control mode: with automatic hot water disabled nothing
+        may stay off because of an earlier decision. When the water heater is
+        unavailable it is tried again at the next evaluation.
+        """
+        data = self.store.data
+        prev = data.get("dhw_prev")
+        if prev is None:
+            return
+        entity = self.store.boiler.get("dhw_entity")
+        st = self.hass.states.get(entity) if entity else None
+        if entity and (st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)):
+            return
+        if st is not None and st.state == "off":
+            await self._set_dhw(entity, prev, "dhw_on")
+        data["dhw_prev"] = None
+        data["dhw_override"] = False
+        self.store.save()
 
     async def _dhw_control(self) -> None:
         """Switch hot water off in the chosen window (and when away), and back.
@@ -742,6 +781,9 @@ class ControlManager:
         restored afterwards. If someone switches hot water on during the
         window, that is respected until the window ends.
         """
+        if self.store is not None and not DHW_CONTROL_ENABLED:
+            await self._dhw_restore()
+            return
         if self.store is None or self.state.mode != "active":
             return
         cfg = self.store.boiler
@@ -1017,7 +1059,14 @@ class ControlManager:
             if now >= room.no_effect_until:
                 room.no_effect_until = room.full_since = None
             elif d.setpoint is not None and t is not None and d.reason not in ("window_open", "away", "summer"):
-                target = max(inp.thermostat_min, math.floor((t - 1.0) / inp.step) * inp.step)
+                # Never below the lowest safe temperature against damp and
+                # mould (audit HO-A-040): the diagnosis "no effect" can be
+                # wrong (a radiator that is only slow in hard frost), and
+                # then the room must not be left to cool past that limit.
+                safe = inp.safe_floor if inp.safe_floor is not None else inp.thermostat_min
+                target = max(inp.thermostat_min, safe, math.floor((t - 1.0) / inp.step) * inp.step)
+                if target >= t:
+                    return d  # at or below the safe limit: keep asking heat
                 return Decision(
                     round(target, 2), "no_effect", floor=d.floor, command=round(target, 2),
                     compensation="off", details={"until": room.no_effect_until.isoformat()},

@@ -2,11 +2,65 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
-## [0.19.0] - 2026-11-30
+## [0.18.0-beta.1] - 2026-11-30
+
+Eerste bèta na de engineering audit. Bevat de audit (`docs/ENGINEERING_AUDIT.md`)
+samen met fase 1 en fase 2 van het verbeterplan, die eerder intern als 0.18.0
+en 0.19.0 genummerd waren maar nooit zijn uitgebracht. Niet productiegereed:
+zie `docs/PRODUCTION_READINESS.md` en `docs/OPEN_AUDIT_FINDINGS.md`.
+
+### Engineering audit
+
+#### Gewijzigd
+- **Warm water wordt niet meer automatisch geschakeld** (audit HO-A-041):
+  zonder maximale uitduur en zonder onderscheid tussen combiketel en
+  voorraadvat (legionella) is dat niet verantwoord. Warm water dat de
+  integratie eerder uitzette, gaat terug naar de vorige stand. Instellingen
+  en geleerde gewoontes blijven bewaard.
+- Stookscore: zonder betrouwbaar (gevalideerd) verbruiksonderdeel geen
+  totaalscore, maar het oordeel "Nog in de leerfase" (of "Te weinig gemeten"
+  bij minder dan 40 % meetdekking); de andere onderdelen blijven zichtbaar
+  met een deelscore.
+- Verbruik: de vergelijking heeft een band uit de onzekerheid van de
+  stookgrens en de referentie. Alleen het deel boven de ondergrens van die
+  band plus de marge kost punten. De marge van modellen van het eigen huis
+  volgt hun voorspelfout.
+- Mogelijke verspilling (was: verspilling): signalen per ruimte in
+  ruimte-uren, gedeeld door ruimte-uren met warmtevraag. Meestoken door een
+  radiator zonder thermostaatkop telt niet meer als verspilling en staat er
+  apart bij.
+- Teksten: "Hier lekken warmte en geld weg" vervangen door "Duidelijke
+  verbeterpunten gevonden"; de uitleg van graaddagen noemt de geleerde
+  stookgrens; de KPI-tegel heet "Gas per graaddag" (inclusief warm water);
+  de score heet een eigen beoordelingsmethode, geen norm.
+
+#### Toegevoegd
+- Modelstatus voor de stookgrens (verzamelen, leren, voorlopig, gevalideerd,
+  ongeldig), afgeleid van de regelgeschiktheid.
+- Validatie van de stookgrens met CV(RMSE), NMBE en een melding als de
+  controle doortrekken naar kouder weer test.
+- "Hoe is dit berekend?" bij de score.
+- Onafhankelijke referentietests (`tests/reference`) en een browserscenario
+  voor de leerfase.
+- Documentatie: auditregister, normenregister, berekeningenregister,
+  modelvalidatie, onzekerheidsmodel, scoremethodiek, risico's,
+  productiegereedheid, releasechecklist en openstaande bevindingen.
+
+#### Opgelost
+- "Radiator zonder effect" kon een ruimte onder de schimmelveilige
+  temperatuur zetten.
+
+#### Bekend en open
+- HO-A-002: de vergelijking met een opgegeven warmteverlies gebruikt
+  graaddagen boven de geleerde stookgrens en kan daardoor structureel
+  meerverbruik tonen. Voorlopig opgevangen met band en statuspoort; de
+  oplossing staat in `docs/OPEN_AUDIT_FINDINGS.md`.
+
+### Fase 2: validatie en veiligheid (intern 0.19.0, niet uitgebracht)
 
 Fase 2 van het verbeterplan: validatie en veiligheid.
 
-### Toegevoegd
+#### Toegevoegd
 - **Structurele veranderingen** in gas per graaddag worden herkend, met
   datum, grootte en, waar meetbaar, de oorzaak (meer of minder uren
   warmtevraag). Een verandering telt nooit vanzelf als besparing of
@@ -31,15 +85,15 @@ Fase 2 van het verbeterplan: validatie en veiligheid.
 - Browsertests van het paneel (desktop en mobiel) en een CI-taak daarvoor.
 - Documenten: `CONTROL_SAFETY.md`, `VALIDATION.md`, `RESEARCH_PROTOCOL.md`.
 
-### Opgelost
+#### Opgelost
 - Keuzelijst "toevoegen" toonde een dubbel plusteken.
 
-## [0.18.0] - 2026-11-30
+### Fase 1: betrouwbaarheid (intern 0.18.0, niet uitgebracht)
 
 Fase 1 van het verbeterplan richting 1.0 (`docs/IMPROVEMENT_PLAN.md`):
 betrouwbaarheid.
 
-### Toegevoegd
+#### Toegevoegd
 - **Meetdekking en betrouwbaarheid** naast de stookscore. Meetdekking: welk
   deel van de oorspronkelijke gewichten echt gemeten is. Betrouwbaarheid: hoe
   goed die metingen zijn. Onder 40 % meetdekking geen totaalscore meer; het
@@ -53,7 +107,7 @@ betrouwbaarheid.
   gegevens. Optioneel een direct brandersignaal bij de ketel. Alleen voor
   cv-ketels.
 
-### Gewijzigd
+#### Gewijzigd
 - Stookgrens: robuuste regressie (Huber), basisverbruik ≥ 0 tijdens het
   fitten, validatie zonder informatie uit de testperiode, hooguit 25 % van
   de dagen weggelaten. Dagen worden niet meer weggelaten alleen omdat het

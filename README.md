@@ -42,12 +42,17 @@ regelt hij op het gemiddelde.
 
 **Het kijkt naar je ketel** (optioneel). Met een slimme stekker, watermeter
 of OpenTherm: branduren, pendelen, hoeveel tijd naar warm water gaat, en
-meten wat een lagere aanvoertemperatuur oplevert. Warm water kan slim: hij
-leert wanneer je het gebruikt, houdt het alleen dan warm, en zorgt dat het
-klaar is als bijvoorbeeld de badkamer op comfort gaat.
+meten wat een lagere aanvoertemperatuur oplevert. Hij leert ook wanneer je
+warm water gebruikt. **Automatisch uitzetten van warm water staat sinds
+0.18.0-beta.1 uit** (audit HO-A-041): eerst moet vastliggen hoe lang het
+maximaal uit mag en of jouw installatie een voorraadvat heeft (legionella).
 
 Ketel- en veiligheidsinstellingen raakt hij nooit aan. Hij zet alleen de
-doeltemperatuur van je thermostaten (en, als je dat kiest, het warme water).
+doeltemperatuur van je thermostaten.
+
+**Bèta.** 0.18.0-beta.1 is niet productiegereed. De stookscore is een eigen
+beoordelingsmethode, geen norm; zolang de modellen niet gevalideerd zijn,
+geeft hij geen totaalscore. Openstaande punten: `docs/OPEN_AUDIT_FINDINGS.md`.
 
 ## Werkt met
 
