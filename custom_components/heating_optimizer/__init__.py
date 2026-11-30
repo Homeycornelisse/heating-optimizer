@@ -24,7 +24,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -88,7 +88,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return entries
 
     async def _refresh(call: ServiceCall) -> None:
+        """Recalculate now: the analysis (incl. the boiler part of the score) and the hot water habits.
+
+        The coordinator's debouncer runs a first request at once. The learned
+        hot water habits are relearned from the recorder at the next control
+        cycle, so a new water sensor is used at once (audit HO-A-088).
+        """
         for entry in _select(call):
+            control = entry.runtime_data.control
+            if control is not None and hasattr(control, "_dhw_profile_at"):
+                control._dhw_profile_at = None
             await entry.runtime_data.coordinator.async_request_refresh()
 
     async def _export(call: ServiceCall) -> ServiceResponse:
@@ -272,6 +281,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
         entry.async_on_unload(async_call_later(hass, delay, _run))
 
     entry.async_on_unload(async_at_started(hass, _schedule_first))
+
+    # "Today" sensors (gas today, heating gas today) restart at local
+    # midnight. Without this they kept yesterday's value until the next
+    # scheduled update (up to the scan interval) after midnight: a delayed
+    # update, not a wrong calculation (audit HO-A-087). Refresh just after
+    # local midnight; the time is local, so DST changes are followed.
+    @callback
+    def _midnight(_now: datetime) -> None:
+        if coordinator.data is not None:
+            entry.async_create_background_task(hass, coordinator.async_refresh(), f"{DOMAIN}_midnight_refresh")
+
+    entry.async_on_unload(async_track_time_change(hass, _midnight, hour=0, minute=0, second=45))
     return True
 
 
