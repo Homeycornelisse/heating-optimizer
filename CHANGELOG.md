@@ -2,16 +2,7 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
-## [0.18.1] - 2026-11-30
-
-### Toegevoegd
-- Meerdere aanwezigheidssensoren per ruimte. De ruimte telt als bezet zodra
-  één van de sensoren iemand ziet, en pas als leeg als geen enkele sensor
-  iemand heeft gezien gedurende de afwezigheidstijd. Zo gaat de verwarming
-  niet uit omdat één sensor je even niet ziet (achter een kast, stil aan je
-  bureau). Een bestaande enkele sensor blijft gewoon werken.
-
-## [0.18.0] - 2026-11-30
+## [0.17.4] - 2026-11-30
 
 ### Gewijzigd
 - Stookscore, verbruik: de "natuurkundige" vergelijking gebruikt alleen nog
@@ -22,6 +13,13 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
   stroommeting van de ketel: hoeveel branderbeurten in 24 uur korter dan
   10 minuten waren (pendelen). Weging nu verbruik 40 %, verspilling 20 %,
   comfort 25 %, installatie 15 %.
+
+### Toegevoegd
+- Meerdere aanwezigheidssensoren per ruimte. De ruimte telt als bezet zodra
+  één van de sensoren iemand ziet, en pas als leeg als geen enkele sensor
+  iemand heeft gezien gedurende de afwezigheidstijd. Zo gaat de verwarming
+  niet uit omdat één sensor je even niet ziet (achter een kast, stil aan je
+  bureau). Een bestaande enkele sensor blijft gewoon werken.
 
 ## [0.17.3] - 2026-11-30
 
