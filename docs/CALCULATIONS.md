@@ -634,3 +634,59 @@ Zie `docs/VALIDATION.md` voor de volledige beschrijving. Kort:
   (*statistiek, met de aanname van onafhankelijke dagfouten; in werkelijkheid
   groter*). Geen claim bij een breuk, bij meer te koude comforturen (> 5 %),
   of binnen de marge.
+
+## 19. Comfortadvies per ruimte (`analytics/comfort_advice.py`)
+
+Doel: per ruimte één temperatuur met de beste verhouding tussen comfort en
+stookkosten. "Beste" betekent (keuze van de gebruiker): **de laagste
+temperatuur die comfortabel is voor wat je in de ruimte doet, en hoger alleen
+als een graad extra bijna niets kost.**
+
+**Dagboek.** Home Assistant bewaart warmtevraag (`hvac_action`) maar ~10
+dagen. De integratie schrijft daarom per afgeronde dag en per ruimte één
+regel weg: uren warmtevraag (`h`, geschaald naar 24 uur), gemiddelde
+kamertemperatuur (`t`, na de kwaliteitscontrole, uitgesloten stukken tellen
+niet) en gemiddelde buitentemperatuur (`o`). Per dag ook het verwarmingsgas
+van het huis (gas splitsen, § 5), alleen als de warmtevraag de hele dag bekend
+was. Een dag telt alleen met ≥ 20 uur temperatuur én warmtevraag. Opgeslagen
+dagen worden nooit overschreven; 400 dagen blijven bewaard.
+
+**Pas na 90 dagen** komt er een advies, en alleen met ≥ 30 stookdagen
+(buiten ≤ 15 °C). Daarvoor is de status "aan het meten".
+
+**Vrije temperatuur** `T_vrij(T_buiten)`: wat de ruimte haalt zonder eigen
+verwarming. Op vrije dagen (warmtevraag ≤ 0,25 uur) geldt
+`t = a + b·o` (kleinste kwadraten, minstens 14 vrije dagen met ≥ 4 K spreiding
+in buitentemperatuur, 0 ≤ b ≤ 1). Bij vrije dagen met weinig spreiding: de
+mediaan, alleen geldig als die dagen binnen 3 K van de typische
+stookdagtemperatuur liggen.
+
+**Uren per graad** `k`: op verwarmde dagen `h = k·(t − T_vrij(o))`
+(regressie door de oorsprong, minstens 14 dagen met `t − T_vrij > 0,3`).
+Is een ruimte (bijna) nooit vrij, dan volgen beide uit één regressie over
+≥ 30 verwarmde dagen: `h = c0 + c1·t + c2·o`, met `k = c1` en
+`T_vrij(o) = −(c0 + c2·o)/c1` (alleen als `c1 > 0,1` en `c2 < 0`).
+
+**Kosten per graad per maand** = `k × gas per ruimte-warmte-uur × gasprijs ×
+30,4`. Gas per ruimte-warmte-uur = Σ verwarmingsgas / Σ warmte-uren van alle
+ruimtes, over dagen waarop elke ruimte een regel heeft (toerekening naar
+warmtevraag-uren; een schatting).
+
+**Comfortgrenzen** (richtwaarden): verblijfsruimte (woonkamer, kantoor,
+keuken) minimaal 20, ideaal 21 °C (ontwerptemperatuur verblijfsruimte ISSO 51;
+ondergrens winter EN 16798-1 cat. II); slaapkamer 16 / 18 °C (gangbaar
+slaapadvies); badkamer 22 / 23 °C (ISSO 51); gang, hal, overloop en toilet
+16 / 18 °C, én minimaal comfort woonkamer − 3 °C (een grotere stap vanuit de
+woonkamer voelt koud). Het soort ruimte volgt uit de naam; is dat niet op te
+maken, dan geen advies.
+
+**Beslissing:**
+
+    als een graad < € 1 per maand kost:      advies = ideaal          ("cheap")
+    anders als T_vrij (typisch) ≥ minimum:   advies = T_vrij, omlaag
+                                             afgerond op 0,5, ≤ ideaal  ("free")
+    anders:                                  advies = minimum          ("minimum")
+
+Typisch = de mediane buitentemperatuur van de stookdagen. Is er na 90 dagen
+noch een vrije temperatuur noch een prijs per graad, dan geen advies
+("nog niet vast te stellen"): het advies is nooit een gok.

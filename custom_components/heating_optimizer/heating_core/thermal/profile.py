@@ -69,6 +69,9 @@ class RoomThermalProfile:
     long_term_issues: list[DataIssue] = field(default_factory=list)
     #: Periods of >= 3 h heat request in which the room did not warm up.
     ineffective_heating: list[dict[str, Any]] = field(default_factory=list)
+    #: Comfort advice from the long daily log (analytics/comfort_advice.py);
+    #: set by the engine, None when not calculated.
+    comfort_advice: Any = None
 
     def as_dict(self) -> dict[str, Any]:
         values = {
@@ -101,6 +104,7 @@ class RoomThermalProfile:
             "humidity": self.humidity_info,
             "issues": [i.as_dict() for i in self.quality.issues + self.long_term_issues],
             "ineffective_heating": self.ineffective_heating,
+            "comfort_advice": self.comfort_advice.as_dict() if self.comfort_advice is not None else None,
             "heating_segments": [
                 {
                     "start": s.start.isoformat(),

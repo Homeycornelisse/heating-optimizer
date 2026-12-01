@@ -322,8 +322,12 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
         "savings_breakdown": data.get("savings_breakdown"),
     }
     profiles = {r["room_id"]: r for r in data["rooms"]}
+    from .comfort_texts import advice_text
+
     for room in payload["rooms"]:
         room["profile"] = profiles.get(room["room_id"])
+        advice = room["profile"].get("comfort_advice") if room["profile"] else None
+        room["comfort_text"] = advice_text(advice, room["name"], hass.config.language)
     store = entry.runtime_data.control.store if entry.runtime_data.control else None
     now = dt_util.utcnow()
     findings: list[Finding] = []

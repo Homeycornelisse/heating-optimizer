@@ -185,6 +185,9 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             data.control_activated = self.store.activated if self.store is not None else None
             data.reference = self.store.reference if self.store is not None else None
             data.reference_from = self.store.reference_from if self.store is not None else None
+            if self.store is not None:
+                data.room_days, data.house_days = self.store.room_days, self.store.house_days
+            data.main_comfort = self._main_comfort()
         except Exception as err:  # recorder errors are not typed consistently
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="recorder_failed", translation_placeholders={"error": str(err)}
@@ -200,12 +203,28 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             await self._add_boiler(result)
         except Exception as err:  # noqa: BLE001 - boiler data is optional for the score
             _LOGGER.debug("Boiler data for the score not available: %s", err)
+        if self.store is not None and (result.new_room_days or result.new_house_days):
+            from homeassistant.util import dt as dt_util
+
+            self.store.add_days(result.new_room_days, result.new_house_days, dt_util.now().date())
         if self.store is not None and self.store.reference is None and result.reference_candidate:
             # Freeze the house's gas model from before automatic control.
             from homeassistant.util import dt as dt_util
 
             self.store.set_reference(result.reference_candidate, dt_util.utcnow())
         return result
+
+    def _main_comfort(self) -> float | None:
+        """Comfort temperature of the living room, for the step rule of the comfort advice."""
+        from .heating_core.analytics.comfort_advice import is_main_room
+
+        control = getattr(getattr(self.config_entry, "runtime_data", None), "control", None)
+        if control is None:
+            return None
+        for rc in self.home.rooms:
+            if is_main_room(rc.name):
+                return control.state.room(rc.room_id).comfort
+        return None
 
     async def _add_boiler(self, result: HomeResult) -> None:
         """Short cycling of the last 24 h, for the installation part of the score."""

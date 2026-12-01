@@ -286,6 +286,12 @@ ROOM_SENSORS: tuple[RoomSensorDescription, ...] = (
         value_fn=lambda p: p.min_safe_temperature,
     ),
     RoomSensorDescription(
+        key="comfort_advice",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda p: p.comfort_advice.advice if p.comfort_advice is not None else None,
+    ),
+    RoomSensorDescription(
         key="ventilation_effect",
         entity_registry_enabled_default=False,
         native_unit_of_measurement=PERCENTAGE,
@@ -412,6 +418,13 @@ class RoomSensor(RoomEntity, SensorEntity):
             return {"items": [localize(r, lang) for r in self._room_recs()]}
         if key == "data_quality":
             return {"issues": [i.as_dict() for i in (p.quality.issues + p.long_term_issues)][:20]}
+        if key == "comfort_advice":
+            if p.comfort_advice is None:
+                return None
+            from .comfort_texts import advice_text
+
+            adv = p.comfort_advice.as_dict()
+            return {"text": advice_text(adv, p.name, self.hass.config.language), **adv}
         if key == "heating_rate":
             return {
                 **_value_attrs(p.heating_rate),

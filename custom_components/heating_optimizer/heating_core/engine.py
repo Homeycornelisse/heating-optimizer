@@ -50,6 +50,12 @@ class HomeData:
     reference: dict[str, Any] | None = None
     #: After a deliberate reset: learn the next reference from this day on.
     reference_from: date | None = None
+    #: Daily log kept by the integration (see analytics/comfort_advice.py):
+    #: per room {iso day: record}, and per day the house's heating gas.
+    room_days: dict[str, dict[str, dict[str, float]]] = field(default_factory=dict)
+    house_days: dict[str, dict[str, float]] = field(default_factory=dict)
+    #: Comfort temperature of the main room (living room), for the step rule.
+    main_comfort: float | None = None
 
 
 @dataclass(slots=True)
@@ -98,6 +104,9 @@ class HomeResult:
     #: One row per complete day, for research exports: gas, weather, heat
     #: demand and how the day was used by the heating-limit model.
     daily_research: list[dict[str, Any]] = field(default_factory=list)
+    #: Complete days found in this run, for the integration's daily log.
+    new_room_days: dict[str, dict[str, dict[str, float]]] = field(default_factory=dict)
+    new_house_days: dict[str, dict[str, float]] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -416,7 +425,7 @@ def analyze_home(data: HomeData) -> HomeResult:
     if breakdown is not None and breakdown.get("saved_m3") is not None:
         sav_pct, sav_gas, sav_cost = _savings_values(breakdown, gas_price_now)
 
-    return HomeResult(
+    result = HomeResult(
         outdoor_mean_72h=out_mean,
         outdoor_now=out_now,
         gas_per_dd_week=dd_week,
@@ -450,6 +459,8 @@ def analyze_home(data: HomeData) -> HomeResult:
         issues=issues,
         any_heat_demand=any_demand,
     )
+    result.new_room_days, result.new_house_days = _comfort_advice(data, profiles, gas_price_now, baseline_pool)
+    return result
 
 
 def _daily_research(raw_days, context, limit_fit) -> list[dict[str, Any]]:
@@ -862,3 +873,70 @@ def _house_loss(data: HomeData, profiles: list[RoomThermalProfile]) -> HouseHeat
             "; indoor = mean of configured rooms; uses configured boiler efficiency"
         )
     return result
+
+
+def _comfort_advice(data: HomeData, profiles, gas_price_now, baseline_pool):
+    """Daily log records of this run, and the comfort advice per room.
+
+    The records of complete days in the recorder window are returned for the
+    integration to store; the advice uses the stored log merged with them.
+    """
+    from .analytics import comfort_advice as ca
+    from .models.config import HeatSourceType
+    from .validation.quality import clean_temperature_series
+
+    tz = data.tz
+    today = data.now.astimezone(tz).date()
+    day_start = local_day_start(data.now, tz)
+    outdoor_by_day: dict[date, float] = {}
+    if data.outdoor_hourly is not None:
+        by_day: dict[date, list[float]] = {}
+        for t, v in data.outdoor_hourly.numeric():
+            by_day.setdefault(t.astimezone(tz).date(), []).append(v)
+        outdoor_by_day = {d: sum(v) / len(v) for d, v in by_day.items() if len(v) >= 20}
+
+    new_rooms: dict[str, dict[str, dict[str, float]]] = {}
+    for room in data.rooms:
+        clean, report = clean_temperature_series(
+            room.temperature,
+            window_start=room.window_start,
+            window_end=room.window_end,
+            max_rate_per_hour=room.max_plausible_rate,
+            humidity=room.humidity,
+        )
+        days = ca.local_days(room.window_start, min(room.window_end, day_start), tz)
+        new_rooms[room.room_id] = ca.daily_room_records(
+            clean, room.heating_active, outdoor_by_day, days, excluded=report.is_excluded
+        )
+
+    gas_fired = data.config.heat_source.type in (HeatSourceType.GAS_BOILER, HeatSourceType.HYBRID)
+    new_house: dict[str, dict[str, float]] = {}
+    if gas_fired:
+        hours_by_day: dict[date, list[tuple[datetime, float]]] = {}
+        for t, v in data.gas_hourly:
+            hours_by_day.setdefault(t.astimezone(tz).date(), []).append((t, v))
+        for day, hours in hours_by_day.items():
+            if day >= today or len(hours) < 23:
+                continue
+            if sum(1 for t, _ in hours if t in data.demand_known_hours) < 23:
+                continue  # heat demand not known all day: no split
+            split = split_gas_heating(
+                hours, data.heating_hours, baseline_hours=baseline_pool or None, known_hours=data.demand_known_hours
+            )
+            if split.heating.value is not None:
+                new_house[day.isoformat()] = {"gas": round(split.heating.value, 3)}
+
+    rooms_log = {
+        rid: ca.merge_records(data.room_days.get(rid, {}), recs, today) for rid, recs in new_rooms.items()
+    }
+    house_log = ca.merge_records(data.house_days, new_house, today)
+    per_hour = ca.gas_per_room_hour(rooms_log, house_log) if gas_fired else None
+    for p in profiles:
+        p.comfort_advice = ca.comfort_advice(
+            rooms_log.get(p.room_id, {}),
+            ca.room_type_for(p.name),
+            main_comfort=data.main_comfort,
+            gas_m3_per_room_hour=per_hour,
+            gas_price=gas_price_now,
+        )
+    return new_rooms, new_house

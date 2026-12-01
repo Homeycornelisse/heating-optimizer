@@ -4,6 +4,16 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Toegevoegd
+- **Comfortadvies per ruimte**: na 90 dagen meten één zin per ruimte met de
+  temperatuur die de beste verhouding tussen comfort en stookkosten geeft
+  (de laagste die comfortabel is voor het soort ruimte, voor gang en overloop
+  hooguit 3 °C kouder dan de woonkamer; hoger alleen als een graad minder dan
+  € 1 per maand kost). Nieuwe sensor "Comfortadvies" per ruimte en een blok in
+  het paneel. De integratie houdt daarvoor een dagboek per ruimte bij, omdat
+  Home Assistant warmtevraag maar ~10 dagen bewaart; bij de eerste start
+  worden die dagen meteen meegenomen. Berekening: `docs/CALCULATIONS.md` § 19.
+
 ### Opgelost
 - **Regeling wisselde om de paar minuten tussen voorverwarmen en eco.** Een
   kamer die voorverwarmt, warmt op; de berekende voorverwarmtijd werd dan

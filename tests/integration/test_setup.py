@@ -126,6 +126,13 @@ async def test_setup_analysis_and_entities(hass: HomeAssistant, freezer: FrozenD
     demand = hass.states.get(ids[f"{entry.entry_id}_{sub_id}_heat_demand"])
     assert demand.state in ("on", "off")
 
+    # comfort advice: still learning, with a short text; the daily log is stored
+    advice = hass.states.get(ids[f"{entry.entry_id}_{sub_id}_comfort_advice"])
+    assert advice.state == "unknown" and advice.attributes["status"] in ("learning", "no_type")
+    assert advice.attributes["text"]
+    store = entry.runtime_data.store
+    assert set(store.room_days) == {sub_id}
+
     # entities attached to the room subentry
     room_entities = [e for e in entities if e.config_subentry_id == sub_id]
     assert len(room_entities) >= 10

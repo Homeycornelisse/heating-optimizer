@@ -231,6 +231,7 @@ const I18N = {
     heatingNow: "Verwarmt nu",
     notHeating: "Verwarmt niet",
     roomQuality: "Datakwaliteit ruimte",
+    comfortAdvice: "Comfortadvies",
     current: "Nu",
     target: "Ingesteld",
     off: "uit",
@@ -526,6 +527,7 @@ const I18N = {
     heatingNow: "Heating now",
     notHeating: "Not heating",
     roomQuality: "Room data quality",
+    comfortAdvice: "Comfort advice",
     current: "Now",
     target: "Setpoint",
     off: "off",
@@ -1737,6 +1739,7 @@ class HeatingOptimizerPanel extends HTMLElement {
           <div class="live" id="live-${esc(room.room_id)}">${this._liveHtml(room)}</div>
         </summary>
         <div class="rbody">
+          ${room.comfort_text ? `<div class="comfortadv"><ha-icon icon="mdi:thermometer-check"></ha-icon><div><strong>${esc(this._t("comfortAdvice"))}</strong><p>${esc(room.comfort_text)}</p></div></div>` : ""}
           <div class="chartbox" id="chart-${esc(room.room_id)}">${open ? this._chartHtml(room) : ""}</div>
           ${p ? this._groupedMetrics(p, currency) : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
           ${p ? `<div class="metric static"><span class="mlabel">${esc(this._t("roomQuality"))}</span><span class="mvalue">${esc(this._fmtNumber(p.data_quality, 0))} %</span></div>` : ""}
@@ -3016,6 +3019,9 @@ const STYLE = `
   .chip { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); }
   .chip.on { background: rgba(255,152,0,.2); color: var(--warning-color, #ef6c00); }
   .chip.adv { background: rgba(3,169,244,.15); color: var(--primary-color); }
+  .comfortadv { display: flex; gap: 10px; align-items: flex-start; background: rgba(76,175,80,.10); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+  .comfortadv p { margin: 2px 0 0; }
+  .comfortadv ha-icon { color: var(--success-color, #4caf50); flex: none; }
   .rbody { padding: 0 16px 12px; }
   .chartbox { margin: 4px 0 8px; }
   .charttitle { font-size: 13px; color: var(--secondary-text-color); margin-bottom: 4px; }

@@ -58,9 +58,37 @@ class HeatingStore:
             self.data.setdefault("schedules", {})
             self.data.setdefault("dismissed", {})
         self.data.setdefault("references", [])
+        self.data.setdefault("room_days", {})
+        self.data.setdefault("house_days", {})
 
     def save(self) -> None:
         self._store.async_delay_save(lambda: self.data, 5)
+
+    # ------------------------------------------------- daily log (comfort advice)
+
+    @property
+    def room_days(self) -> dict[str, dict[str, dict[str, float]]]:
+        return self.data.get("room_days") or {}
+
+    @property
+    def house_days(self) -> dict[str, dict[str, float]]:
+        return self.data.get("house_days") or {}
+
+    def add_days(self, rooms: dict[str, dict[str, dict]], house: dict[str, dict], today: date) -> bool:
+        """Add complete days to the log; stored days are never overwritten.
+
+        Rooms that no longer exist are dropped. Returns True when something changed.
+        """
+        from .heating_core.analytics.comfort_advice import merge_records
+
+        old_rooms, old_house = self.room_days, self.house_days
+        new_rooms = {rid: merge_records(old_rooms.get(rid, {}), recs, today) for rid, recs in rooms.items()}
+        new_house = merge_records(old_house, house, today)
+        if new_rooms == old_rooms and new_house == old_house:
+            return False
+        self.data["room_days"], self.data["house_days"] = new_rooms, new_house
+        self.save()
+        return True
 
     @property
     def activated(self) -> date | None:

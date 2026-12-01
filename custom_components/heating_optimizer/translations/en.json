@@ -424,6 +424,9 @@
       "room_mould_risk_hours": {
         "name": "Mould risk on cold surfaces"
       },
+      "room_comfort_advice": {
+        "name": "Comfort advice"
+      },
       "room_min_safe_temperature": {
         "name": "Lowest safe room temperature"
       },
