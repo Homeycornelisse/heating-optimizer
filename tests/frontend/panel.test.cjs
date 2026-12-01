@@ -13,6 +13,7 @@ const { chromium } = require("playwright");
 const ROOT = path.resolve(__dirname, "..", "..");
 const PANEL = fs.readFileSync(path.join(ROOT, "custom_components/heating_optimizer/frontend/heating-optimizer-panel.js"), "utf8");
 const BASE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/result.json"), "utf8"));
+const BOILER = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/boiler.json"), "utf8"));
 const SHOTS = process.argv[2] || null;
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -109,13 +110,13 @@ function longTexts() {
   return d;
 }
 
-async function open(browser, viewport, data, { fail = false } = {}) {
+async function open(browser, viewport, data, { fail = false, boiler = null, lang = "nl", extraStates = {} } = {}) {
   const page = await browser.newPage({ viewport });
   const errors = [];
   page.on("pageerror", (err) => errors.push(String(err)));
   await page.setContent("<!doctype html><html><head><meta name=viewport content='width=device-width'></head><body style='margin:0'></body></html>");
   await page.addScriptTag({ content: PANEL });
-  await page.evaluate(({ data, fail, rooms }) => {
+  await page.evaluate(({ data, fail, rooms, boiler, lang, extraStates }) => {
     const el = document.createElement("heating-optimizer-panel");
     document.body.appendChild(el);
     const states = {
@@ -124,19 +125,21 @@ async function open(browser, viewport, data, { fail = false } = {}) {
       "binary_sensor.bedroom_motion": { attributes: { friendly_name: "Bewegingssensor slaapkamer", device_class: "motion" } },
       "binary_sensor.desk": { attributes: { friendly_name: "Bureau aanwezigheid", device_class: "occupancy" } },
       "climate.bedroom": { attributes: { friendly_name: "Thermostaat slaapkamer" } },
+      ...extraStates,
     };
     el.hass = {
-      language: "nl", states, themes: {}, user: { is_admin: true },
+      language: lang, states, themes: {}, user: { is_admin: true },
       callWS: async (msg) => {
         if (fail) throw new Error("Verbinding met Home Assistant verbroken");
         if (msg.type === "heating_optimizer/result") return data;
         if (msg.type === "heating_optimizer/rooms") return rooms;
-        if (msg.type === "heating_optimizer/boiler") return { boiler: {}, now: null, day: null };
+        if (msg.type === "heating_optimizer/boiler") return boiler || { boiler: {}, now: null, day: null };
+        if (msg.type === "image/list") return [{ id: "abc123def", name: "ketel.jpg" }];
         return {};
       },
       callService: async () => {},
     };
-  }, { data, fail, rooms: { rooms: [{ room_id: data.entries[0].rooms[0].room_id, name: "Slaapkamer", data: { area_id: "slaapkamer", climate_entity: "climate.bedroom", presence_sensor: "binary_sensor.bedroom_motion" } }], areas: [{ area_id: "slaapkamer", name: "Slaapkamer" }] } });
+  }, { data, fail, boiler, lang, extraStates, rooms: { rooms: [{ room_id: data.entries[0].rooms[0].room_id, name: "Slaapkamer", data: { area_id: "slaapkamer", climate_entity: "climate.bedroom", presence_sensor: "binary_sensor.bedroom_motion" } }], areas: [{ area_id: "slaapkamer", name: "Slaapkamer" }] } });
   await page.waitForTimeout(400);
   return { page, errors };
 }
@@ -280,6 +283,113 @@ async function shot(page, name) {
     });
     check(`${vname}: save button reachable in the room editor`, reach, "");
     await shot(page, `${vname}-room-editor`);
+    await page.close();
+
+    // 6. boiler page, detection unreliable (threshold inside the pump band): no verdict, a suggestion
+    const toSettings = async (pg) => {
+      await shadow(pg, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Instellingen|Settings/.test(t.textContent))?.click()");
+      await pg.waitForTimeout(600);
+    };
+    ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.unreliable }));
+    await toSettings(page);
+    const bt = await shadow(page, "return root.querySelector('.card.boiler')?.textContent || ''");
+    check(`${vname}: boiler says the burner is estimated from power`, /Geschat op basis van elektrisch vermogen/.test(bt), "");
+    check(`${vname}: unreliable detection gives no cycling verdict`, /geen oordeel: detectie onbetrouwbaar/.test(bt) && !/herhaald vermoedelijk pendelen/.test(bt), "");
+    check(`${vname}: threshold in the pump band explained, gas rate impossible for this burner`, /ligt in een vast vermogensniveau/.test(bt) && /minder dan zijn laagste stand/.test(bt), "");
+    check(`${vname}: burner numbers of an unreliable detection are marked uncertain`, /onzeker: zie betrouwbaarheid/.test(bt) && /niet bruikbaar voor conclusies/.test(bt), "");
+    check(`${vname}: raw crossings shown next to filtered starts`, /ruw: \d+ drempelovergangen/.test(bt), "");
+    check(`${vname}: median labelled as median`, /Mediane brandduur/.test(bt) && !/Gemiddelde brandduur/.test(bt), "");
+    check(`${vname}: gas breakdown with categories and tariff`, /Gemeten gas \(totaal\)/.test(bt) && /niet apart te bepalen/.test(bt) && /Gebruikt tarief/.test(bt), "");
+    check(`${vname}: no script errors (boiler)`, errors.length === 0, errors.join(" | "));
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (boiler)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-boiler-unreliable`);
+    // the suggestion opens the editor with the value filled in, nothing saved yet
+    await shadow(page, "root.querySelector('[data-boiler-suggest]')?.click()");
+    await page.waitForTimeout(300);
+    const val = await shadow(page, "return root.querySelector('[data-be=\"burner_threshold\"]')?.value || ''");
+    check(`${vname}: suggestion fills the editor`, /^6\d$/.test(val), val);
+    const kinds = await shadow(page, "return [...(root.querySelector('select[data-be=\"water_kind\"]')?.options || [])].map((o) => o.value)");
+    check(`${vname}: water sensor type can be chosen`, kinds.includes("flow_l_min") && kinds.includes("meter_m3"), JSON.stringify(kinds));
+    await page.close();
+
+    // 7. boiler page, reliable detection: cycling with causes; English
+    ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable, lang: "en" }));
+    await toSettings(page);
+    const rt = await shadow(page, "return root.querySelector('.card.boiler')?.textContent || ''");
+    check(`${vname}: reliable detection, repeated cycling, installer`, /repeated suspected short cycling/.test(rt) && /qualified installer/.test(rt), "");
+    check(`${vname}: load below the burner minimum explained`, /cannot go below 8(\.0)? kW/.test(rt) && /lowest burner setting 8(\.0)? kW/.test(rt), "");
+    check(`${vname}: causes point at the boiler side`, /the boiler switches itself on and off/.test(rt) && /Shadow estimate/.test(rt), "");
+    check(`${vname}: possible hot water shown apart`, /min possible/.test(rt), "");
+    await shadow(page, "root.querySelectorAll('.card.boiler details.hhow').forEach((d) => { d.open = true; })");
+    const how = await shadow(page, "return [...root.querySelectorAll('.card.boiler details.hhow')].map((d) => d.textContent).join(' ')");
+    check(`${vname}: 'How is this calculated?' for detection, cycling and gas`, /hysteresis/.test(how) && /sliding window/.test(how) && /Burner time is not turned into gas/.test(how), "");
+    check(`${vname}: no script errors (boiler en)`, errors.length === 0, errors.join(" | "));
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (boiler en)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-boiler-reliable`);
+    await page.close();
+
+    // 8. rooms tab: traffic light for humidity, heating in red, ventilation without class letter
+    const roomy = scored();
+    const rr = roomy.entries[0].rooms[0];
+    rr.sources = { ...rr.sources, humidity: "sensor.bedroom_rh", heat_demand: "sensor.bedroom_demand" };
+    rr.ventilation_type = "natural";
+    const extraStates = {
+      "climate.bedroom": { state: "heat", attributes: { friendly_name: "Thermostaat slaapkamer", current_temperature: 17.0, temperature: 20.0 } },
+      "sensor.bedroom_rh": { state: "72", attributes: { unit_of_measurement: "%" } },
+      "sensor.bedroom_demand": { state: "80", attributes: { unit_of_measurement: "%" } },
+    };
+    ({ page, errors } = await open(browser, vp, roomy, { extraStates }));
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Ruimtes/.test(t.textContent))?.click()");
+    await page.waitForTimeout(300);
+    const tiles = await shadow(page, `return [...root.querySelectorAll('details.room .live .stat')].map((t) => ({ cls: t.className, text: t.textContent.replace(/\\s+/g, ' ').trim() }))`);
+    const find = (re) => tiles.find((t) => re.test(t.text)) || { cls: "", text: "" };
+    const hum = find(/Luchtvochtigheid/i), heat = find(/Verwarming/i), now = find(/^Nu/i), vent = find(/Ventilatie/i);
+    check(`${vname}: humidity 72 % is red with a word`, /tone-bad/.test(hum.cls) && /Te vochtig/.test(hum.text), JSON.stringify(hum));
+    check(`${vname}: heating is red`, /tone-bad/.test(heat.cls) && /Verwarmt/.test(heat.text) && /80 %/.test(heat.text), JSON.stringify(heat));
+    check(`${vname}: 3 degrees too cold while warming up is orange, not red`, /tone-warn/.test(now.cls) && /Warmt op/.test(now.text), JSON.stringify(now));
+    check(`${vname}: ventilation without class letter`, /Natuurlijk/.test(vent.text) && !/\(A\)/.test(vent.text), vent.text);
+    const head = await shadow(page, "return root.querySelector('details.room .rtitle .pill')?.className + ' ' + root.querySelector('details.room .rtitle .pill')?.textContent");
+    check(`${vname}: room header shows one calm status label`, /tone-bad/.test(head) && /Verwarmt/.test(head), head);
+    check(`${vname}: no script errors (rooms)`, errors.length === 0, errors.join(" | "));
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (rooms)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-rooms`);
+    await page.close();
+
+    // 8b. overview: a boiler tile, the saving question folded, no side border
+    ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable }));
+    await page.waitForTimeout(500);
+    const kb = await shadow(page, "return root.querySelector('.kpi.kboiler')?.textContent.replace(/\\s+/g, ' ') || ''");
+    check(`${vname}: boiler tile says flow/return are not measured instead of hiding them`, /aanvoer\/retour: niet gemeten/.test(kb), kb);
+    check(`${vname}: overview shows a boiler tile with state and cycling`, /Ketel/.test(kb) && /(Pomp|Brander aan|Stand-by)/.test(kb) && /Pendelen: Herhaald/.test(kb), kb);
+    const rs = await shadow(page, "const d = root.querySelector('details.reassure'); return d ? { open: d.open, border: getComputedStyle(d).borderLeftWidth } : null");
+    check(`${vname}: saving question is folded and has no side border`, !!rs && !rs.open && rs.border !== "4px", JSON.stringify(rs));
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (overview with boiler)`, ov.ok, ov.wide.join(", "));
+    await shot(page, `${vname}-overview-boiler`);
+    await page.close();
+
+    // 9. boiler photo: choose an image uploaded in Home Assistant
+    ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable }));
+    await toSettings(page);
+    await shadow(page, "root.querySelector('[data-boiler-edit]')?.click()");
+    await page.waitForTimeout(500);
+    const opts = await shadow(page, "return [...(root.querySelector('select[data-be-img]')?.options || [])].map((o) => o.value)");
+    check(`${vname}: uploaded images can be chosen`, opts.includes("/api/image/serve/abc123def/512x512"), JSON.stringify(opts));
+    await page.evaluate(() => {
+      const root = document.querySelector("heating-optimizer-panel").shadowRoot;
+      const sel = root.querySelector("select[data-be-img]");
+      sel.value = "/api/image/serve/abc123def/512x512";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+    const prev = await shadow(page, "return root.querySelector('img.bprev')?.getAttribute('src') || ''");
+    check(`${vname}: chosen image is previewed`, prev === "/api/image/serve/abc123def/512x512", prev);
+    check(`${vname}: upload button present`, await shadow(page, "return !!root.querySelector('input[type=file][data-be-upload]')"), "");
+    ov = await noOverflow(page);
+    check(`${vname}: no horizontal overflow (photo editor)`, ov.ok, ov.wide.join(", "));
     await page.close();
   }
   await browser.close();

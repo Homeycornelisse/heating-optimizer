@@ -19,3 +19,7 @@ auditregister (`ENGINEERING_AUDIT.md`).
 | R-12 | Gebruiker voert rendement op onderwaarde in ("107 %") | M | M | Invoerhulp, grens (HO-A-055) | Ontwikkelaar | Open |
 | R-13 | Product wordt gepresenteerd als vervanging voor energielabel of keuring | L | H | Expliciete afbakening in README en UI | Eigenaar | Open |
 | R-14 | Dashboard faalt in een HA-versie zonder dat tests het zien (HO-A-070) | M | M | Browsertests | Ontwikkelaar | Open |
+| R-15 | Onterecht pendeloordeel door brandergrens in de pompband (HO-A-081) | H | M | Hysterese, betrouwbaarheid, gascheck, typeplaatje; geen oordeel bij laag | Ontwikkelaar | Verminderd |
+| R-16 | Gebruiker leest "mogelijk warm water" als zeker | M | L | Aparte klasse en tekst "water bewijst geen warm water" | Ontwikkelaar | Verminderd |
+| R-17 | Gebruiker past op basis van de ketelpagina zelf ketelparameters aan | L | H | Tekst: alleen een erkend installateur; integratie wijzigt geen ketelinstellingen | Eigenaar | Open |
+| R-18 | Voorgestelde drempel past niet bij een andere ketel of stekker | M | L | Alleen voorstel, nooit automatisch; gascheck laat zien of het klopt | Ontwikkelaar | Verminderd |

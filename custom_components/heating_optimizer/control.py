@@ -887,6 +887,12 @@ class ControlManager:
         if not cfg.get("dhw_smart") or not cfg.get("water_entity"):
             self._dhw_profile = None
             return
+        # A different water sensor (or type) means a different history:
+        # relearn at once instead of waiting an hour (audit HO-A-088).
+        key = (cfg.get("water_entity"), cfg.get("water_kind"), cfg.get("power_entity"))
+        if key != getattr(self, "_dhw_profile_key", None):
+            self._dhw_profile_key = key
+            self._dhw_profile_at = None
         if self._dhw_profile_at is not None and now - self._dhw_profile_at < timedelta(hours=1):
             return
         self._dhw_profile_at = now
@@ -898,7 +904,9 @@ class ControlManager:
     async def _dhw_learn(self, cfg: dict[str, Any], now: datetime):
         from homeassistant.components.recorder import get_instance, statistics
 
+        from .boiler_data import water_kind
         from .heating_core.analytics.boiler import hot_water_profile
+        from .heating_core.analytics.water import hourly_liters
 
         water, power = cfg["water_entity"], cfg.get("power_entity")
         ids = {water} | ({power} if power else set())
@@ -906,22 +914,19 @@ class ControlManager:
         stats = await get_instance(self.hass).async_add_executor_job(
             statistics.statistics_during_period, self.hass, start, now, ids, "hour", None, {"change", "mean"}
         )
-        st = self.hass.states.get(water)
-        unit = (st.attributes.get("unit_of_measurement") if st is not None else None) or "m³"
-        factor = 1000.0 if unit.lower() in ("m³", "m3") else 1.0
+        # one reading of the water sensor for every analysis: a meter has an
+        # hourly change, a flow sensor an hourly mean rate (audit HO-A-080)
+        kind, _source = water_kind(self.hass, water, cfg.get("water_kind"))
         watts = {r["start"]: r.get("mean") for r in stats.get(power, [])} if power else {}
 
         def as_dt(v):
             return dt_util.utc_from_timestamp(v) if isinstance(v, (int, float)) else v
 
-        rows = []
-        for r in stats.get(water, []):
-            change = r.get("change")
-            rows.append((
-                dt_util.as_local(as_dt(r["start"])),
-                None if change is None else change * factor,
-                watts.get(r["start"]),
-            ))
+        raw = [(r["start"], r.get("change"), r.get("mean")) for r in stats.get(water, [])]
+        rows = [
+            (dt_util.as_local(as_dt(t)), liters, watts.get(t))
+            for t, liters in hourly_liters(raw, kind)
+        ]
         return hot_water_profile(rows)
 
     async def _set_dhw(self, entity: str, mode: str, reason: str) -> None:

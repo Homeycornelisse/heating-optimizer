@@ -399,6 +399,176 @@ minder dan 7 dagen data blijft het aan. Gekoppelde ruimtes (bijvoorbeeld de
 badkamer) winnen altijd: vanaf 30 minuten voor hun comforttijd tot het eind
 staat warm water aan.
 
+### 12a. Eén ketelanalyse (0.18.0-beta.2, `analytics/boiler_analysis.py`)
+
+De ketelpagina en het installatieonderdeel van de stookscore gebruiken
+dezelfde functie (`boiler_data.async_boiler_analysis` → `analyze`) over
+hetzelfde venster (laatste 24 uur) met dezelfde instellingen. Vóór deze
+versie waren dat twee rekenpaden met verschillende waterverwerking en
+drempels (HO-A-084).
+
+**Soorten uren** (`analytics/intervals.py`). *Klokuren*: de wandtijd van het
+venster. *Installatie-uren*: tijd waarin minstens één ruimte warmte vroeg
+(vereniging van de ruimteperiodes, nooit meer dan de klokuren). *Ruimte-uren*:
+som per ruimte van haar eigen vraagtijd (twee ruimtes tegelijk een uur = 2
+ruimte-uren, 1 installatie-uur). *Branderuren* en *pompuren*: tijd dat brander
+of pomp draaide. Perioden uit meerdere bronnen worden altijd eerst
+samengevoegd; daardoor kan een duur niet negatief worden of boven 100 % uitkomen
+(HO-A-083).
+
+**Branderdetectie** (`analytics/burner.py`).
+
+| Bron | Uitkomst | Benaming |
+|---|---|---|
+| Direct brandersignaal (OpenTherm-vlam, ketelintegratie) | starts en brandertijd | *bevestigd* |
+| Elektrisch vermogen (slimme stekker) | starts en brandertijd | *geschat op basis van elektrisch vermogen* |
+| Alleen een "draait"-grens, geen brandergrens | ketel actief (pomp en/of brander) | *activiteit*, geen branderstarts |
+| Geen geldige meting | onbekend | nooit "uit" of 0 |
+
+Een gasbrander gebruikt zelf geen stroom: de stekker ziet de ventilator (alleen
+bij branden), de pomp (ook vóór en na) en de elektronica. Een vermogensniveau
+*wijst op* branden, het bewijst het niet. Stappen bij indirecte detectie:
+
+1. *Hysterese*: brander aan vanaf `burner_threshold`, uit pas onder
+   `burner_off_threshold` (standaard 3 W lager). Idem voor "ketel actief"
+   (`run_threshold`, `run_off_threshold`).
+2. *Bevestigingstijd* (`confirm_seconds`, standaard 30 s): een nieuwe toestand
+   moet zo lang aanhouden. Kortere pieken heten *rejected blips* en worden geteld.
+3. *Overbrugging* (`bridge_seconds`, standaard 60 s): een uit-dip korter dan
+   dit tussen twee brandperiodes maakt er één beurt van (modulatiedip); geteld
+   als *bridged dips*. Nooit over onbekende tijd heen.
+4. *Onregelmatige intervallen*: de reeks is stapsgewijs (een waarde geldt tot
+   de volgende, zoals Home Assistant registreert); er wordt niet per sample maar
+   per tijdsduur gerekend.
+5. *Meetonderbreking*: `unavailable`/`unknown`/geen getal = onbekende tijd.
+
+Onderbouwing standaardwaarden: 30 s is korter dan een echte branderbeurt
+(ontsteking plus vlambewaking duren al ~10-20 s, beurten < 1 min zijn zeldzaam)
+en langer dan een losse meetpiek van een stekker die elke 5-15 s rapporteert.
+60 s ligt ruim onder de gangbare anti-pendeltijd van ketels (enkele minuten),
+zodat een echte herstart zelden wordt samengevoegd. 3 W hysterese ligt boven de
+ruis van een stekker (±0,5 W) en onder het verschil tussen pomp en ventilator
+(10-30 W). Het zijn detectie-instellingen, geen eigenschappen van ketels.
+
+Altijd zichtbaar: *ruwe drempelovergangen* (zoals de oude methode telde), het
+aantal *gefilterde starts*, en de aantallen genegeerde pieken en overbrugde dips.
+
+**Betrouwbaarheid** (0-1, `_reliability`). Direct signaal 0,9. Indirect: basis
+0,6; brandergrens in een vast vermogensniveau (> 15 % van de actieve tijd
+binnen de hysteresebreedte van de grens) → max 0,3; vermogen schommelt rond de
+grens (≥ 2 ruwe overgangen per gefilterde start) −0,1; geen apart pomp- en
+brandersniveau → max 0,45; gas bevestigt → +0,2 (max 0,8), twijfelachtig →
+max 0,45, tegengesproken of fysiek onmogelijk debiet → max 0,25; < 90 %
+gemeten −0,1; < 50 % gemeten → onvoldoende. Zonder brandergrens 0,35.
+Niveaus: hoog ≥ 0,75, redelijk ≥ 0,5, laag ≥ 0,3, anders onvoldoende.
+
+**Vermogensniveaus** (`power_levels`): tijdgewogen histogram in stappen van
+2 W, afgevlakt over 3 stappen; pieken met ≥ 1 % van de tijd zijn niveaus. Bij
+twee actieve niveaus met een dal ertussen (dichtheid ≤ 35 % van de kleinste
+piek) is de *voorgestelde brandergrens* het stilste punt van dat dal. Een
+voorstel wordt getoond, nooit automatisch toegepast.
+
+**Controle met de gasmeter** (`gas_consistency`). Per klokuur: brandertijd *x*
+(uur) en gasverbruik *y* (m³, toegekend aan het uur waarin de nieuwe stand
+binnenkwam). Debiet = Σy / Σx. Voorspelfout NRMSE = √(gemiddelde (y − debiet·x)²)
+/ gemiddeld y, over uren met gas of brander. *Consistent*: NRMSE ≤ 0,35, ≤ 10 %
+gas in uren zonder brander, debiet plausibel; *twijfelachtig*: NRMSE ≤ 0,6;
+anders *tegengesproken*; < 8 actieve uren: onvoldoende. Correlatie r staat
+erbij ter informatie (bij een gelijkmatig patroon zegt die niets). Grens: als
+pomp- en brandertijd evenredig oplopen, past het gas bij beide; daarom kan gas
+een drempel in de pompband niet bevestigen (`gas_not_decisive`).
+
+**Typeplaatje.** Met de minimale CV-belasting en de maximale belasting (kW,
+bovenwaarde) is het mogelijke debiet [Qmin/9,769 × 0,85; Qmax/9,769 × 1,1]
+m³/u. Valt het berekende debiet erbuiten, dan zijn de branderuren fout
+(`rate_below_minimum` / `rate_above_maximum`). *Gemiddelde belasting* = gas ×
+9,769 / installatie-uren; onder Qmin moet de ketel aan/uit schakelen.
+
+**Classificatie van brandertijd.** Elke brandminuut valt in precies één klasse
+(de klassen tellen op tot de brandertijd):
+
+| Klasse | Regel |
+|---|---|
+| warm water, waarschijnlijk | direct warmwatersignaal aan; of water loopt en geen ruimte vraagt warmte |
+| mogelijk warm water | water loopt terwijl een ruimte warmte vraagt (combiketel onderbreekt CV voor de kraan, maar koud water loopt ook) |
+| ruimteverwarming | geen water, een ruimte vraagt warmte |
+| warmhouden | hele beurt ≤ 10 min zonder warmtevraag en zonder water |
+| niet toe te wijzen | de rest |
+| onvoldoende gegevens | brandertijd zonder geldige watermeting |
+
+Vóór deze versie werd overlappende warmtevraag van de warmwatertijd
+afgetrokken: douchen tijdens warmtevraag gaf 0 minuten (HO-A-082). Zonder
+watersensor, met een onduidelijk sensortype of zonder watergegevens is warm
+water *onbekend*, nooit 0.
+
+**Watersensoren** (`analytics/water.py`). Type uit de eenheid (m³, L → meterstand;
+L/min, L/h, m³/h → debiet) of door de gebruiker gekozen (`water_kind`); zonder
+eenheid onbekend. Debiet: perioden ≥ 0,5 l/min, liters = debiet × tijd, negatief
+of > 60 l/min genegeerd, een niet-nul waarde > 60 min zonder update afgekapt.
+Meterstand: elke stijging vóór de nieuwe stand geplaatst (volume / 6 l/min,
+30 s-15 min), daling naar < 50 % = tellerreset, kleinere daling genegeerd,
+sprong > 2000 l uitschieter; tijdstip en duur zijn dan *geschat*. Uurwaarden voor
+het leren van warmwatergewoontes: meterstand → uurverschil, debiet → uurgemiddelde
+× 60 (HO-A-080).
+
+### 12b. Pendelen in context (`assess_cycling`)
+
+Kort = < 10 min. *Pendelreeks*: ≥ 3 korte verwarmingsbeurten die binnen 60
+minuten starten (schuivend venster, dus ook over een klokuurgrens) met een
+typische pauze < 15 min. Beurten voor warm water tellen niet; een korte beurt
+die binnen 5 min van het einde van een warmtevraag eindigt is een normale
+laatste beurt (`end_of_demand`). *Pendeluren*: klokuren waarin een
+pendelbeurt start; aandeel = pendeluren / klokuren met warmtevraag (max 100 %).
+Status: ok / vermoedelijk / herhaald (≥ 3 uur) / onvoldoende (< 12 uur
+*gemeten*, onbekende tijd telt niet mee) / **onbetrouwbaar** (detectie laag of
+onvoldoende: geen oordeel) / niet van toepassing (geen gasketel). Bij een direct
+signaal zijn het *bevestigde* cycli.
+
+In de stookscore telt het installatieonderdeel alleen bij betrouwbaarheid hoog
+of redelijk; de betrouwbaarheid is dan de datakwaliteit van dat onderdeel.
+Anders ontbreekt het met reden `boiler_detection_unreliable` (HO-A-085).
+
+### 12c. Mogelijke oorzaken van korte cycli (advies, `analytics/cycling_causes.py`)
+
+Per branderstart: *tijdens lopende warmtevraag* (de ruimtes vroegen al ≥ 10 min
+warmte: de ketel schakelt zelf), *bij het begin van een warmtevraag*, *zonder
+warmtevraag*, *na een hogere doeltemperatuur* (≤ 10 min ervoor; door Heating
+Optimizer of anders, via de context van de wijziging), *één ruimte*. Bijdragen:
+≥ 60 % tijdens lopende vraag → ketel/installatie; ≥ 30 % na setpointverhoging →
+regeling; ≥ 50 % één ruimte en ≥ 5 korte pauzes → gespreide vraag; > 12
+wijzigingen per ruimte per dag; gemiddelde belasting onder Qmin → ketel/huis.
+*Schaduwschatting*: hoeveel warmtevraag-starts overblijven als pauzes < 15 min
+tussen twee vragen overbrugd worden. Het effect op branderstarts, comfort, gas,
+opwarmtijd en doorverwarmen is uit deze gegevens niet te bepalen en wordt zo
+vermeld. Alleen bij betrouwbare detectie. Er wordt niets aan de regeling of de
+ketel veranderd.
+
+### 12d. Gas en kosten per maand (`engine._gas_breakdown`)
+
+Periode: vanaf de 1e van de maand 00:00 lokale tijd (tijdzone van Home
+Assistant, zomer/wintertijd via de tijdzone). Totaal: uurstatistiek van de
+gasmeter (plus de nog niet geaggregeerde standen van vandaag). Verwarming: de
+gassplitsing hierboven (uren met warmtevraag, boven de mediaan van uren zonder
+vraag), met band. Rest = totaal − verwarming: warm water, koken en niet
+toegewezen. Warm water apart wordt **niet** gegeven: één gasmeter scheidt warm
+water niet van koken. Branderduur wordt niet omgerekend naar gas. Kosten: m³ ×
+tarief; bij een prijsentiteit per uur geprijsd, nu ook voor het totaal
+(HO-A-089). Andere apps (Tado) rekenen met een eigen model en dekking.
+
+Praktijkvoorbeeld (november, tot de 30e): Energy-dashboard 70,3 m³ / € 89,00
+(€ 1,266/m³); sensor "Totale gaskosten deze maand" 89,18; "Stookkosten deze
+maand" € 78,71 ⇒ ≈ 62,2 m³ verwarming en ≈ 8 m³ (≈ 0,27 m³/dag) warm water en
+koken. Dat is plausibel voor een gezin met een combiketel. Tado's € 33,37 /
+158,2 kWh (≈ 16 m³) is een schatting met een andere methode; geen fout in
+Heating Optimizer aangetoond.
+
+**Vandaag en middernacht.** Een stijging van de meter wordt toegekend aan het
+uur waarin de nieuwe stand binnenkwam, niet aan het uur van de vorige stand
+(die kan gisteravond zijn; dan miste "Verwarmingsgas vandaag" de ochtend tot de
+uurstatistiek bijliep, HO-A-087). De analyse draait om 00:00:45 lokale tijd
+opnieuw; daarvoor bleef de dagwaarde tot de volgende geplande update (standaard
+30 min) op gisteren staan: een vertraagde update, geen rekenfout.
+
 ## 13. Adviezen (`recommendations/rules.py`)
 
 | Code | Regel | Installateur |

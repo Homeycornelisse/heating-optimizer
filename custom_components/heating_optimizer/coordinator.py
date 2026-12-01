@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import statistics
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -175,6 +176,8 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
         )
         self.season_degree_days = float(settings.get(CONF_SEASON_DEGREE_DAYS, DEFAULT_SEASON_DEGREE_DAYS))
         self.store = None  # HeatingStore, set in async_setup_entry
+        #: the last boiler analysis (same one the boiler page shows)
+        self.boiler_analysis = None
         self.room_areas = {
             sub.subentry_id: sub.data.get(CONF_AREA) for sub in entry.subentries.values()
         }
@@ -227,18 +230,14 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
         return None
 
     async def _add_boiler(self, result: HomeResult) -> None:
-        """Short cycling of the last 24 h, for the installation part of the score."""
-        from datetime import timedelta as _td
+        """Boiler behaviour of the last 24 h for the installation part of the score.
 
-        from homeassistant.components.recorder import get_instance, history
-        from homeassistant.util import dt as dt_util
-
-        from .heating_core.analytics.boiler import (
-            analyze_boiler,
-            assess_cycling,
-            running_periods,
-            water_periods_from_meter,
-        )
+        Uses the same analysis as the boiler page (``boiler_data``). The part
+        is scored only when the burner detection is reliable (high or
+        medium); otherwise it is left out with the reason, never scored on a
+        guess (audit HO-A-085).
+        """
+        from .boiler_data import async_boiler_analysis
         from .heating_core.models.config import HeatSourceType
 
         cfg = self.store.boiler if self.store is not None else {}
@@ -248,73 +247,35 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
         if self.home.heat_source.type not in (HeatSourceType.GAS_BOILER, HeatSourceType.HYBRID):
             si.set_missing("installation", "not_gas_boiler")
             return
-        power, burner_entity = cfg.get("power_entity"), cfg.get("burner_entity")
-        if not power and not burner_entity:
-            return
-        end = dt_util.utcnow()
-        start = end - _td(hours=24)
-        demand_ids = sorted({rc.heat_demand for rc in self.home.rooms if rc.heat_demand})
-        water_id = cfg.get("water_entity")
-        ids = [e for e in (power, burner_entity, water_id, *demand_ids) if e]
-        states = await get_instance(self.hass).async_add_executor_job(
-            lambda: history.get_significant_states(
-                self.hass, start, end, entity_ids=ids, significant_changes_only=False,
-                minimal_response=False, no_attributes=True, include_start_time_state=True,
-            )
+        price = entry_settings(self.config_entry).get(CONF_ELECTRICITY_PRICE)
+        analysis = await async_boiler_analysis(
+            self.hass, self.home, cfg, electricity_price=price if isinstance(price, (int, float)) else None
         )
-
-        def series(eid: str) -> list:
-            pts = []
-            for s in states.get(eid, []):
-                if s.state in ("on", "off"):
-                    v: Any = s.state == "on"
-                else:
-                    try:
-                        v = float(s.state)
-                    except ValueError:
-                        v = None
-                pts.append((max(s.last_changed, start), v))
-            return pts
-
-        data_start = None
-        if burner_entity and states.get(burner_entity):
-            pts = series(burner_entity)
-            burner = running_periods(pts, 0.0, end)
-            method, quality = "direct", 0.9
-        else:
-            pts = series(power) if power else []
-            if not pts:
-                return
-            burner = running_periods(pts, float(cfg.get("burner_threshold") or cfg.get("run_threshold") or 20.0), end)
-            method, quality = "indirect", 0.6
-        data_start = pts[0][0] if pts else end
-        pump = None
-        if power and cfg.get("burner_threshold"):
-            pump = running_periods(series(power), float(cfg.get("run_threshold") or 20.0), end)
-        demand = None
-        if demand_ids:
-            demand = []
-            for eid in demand_ids:
-                demand += running_periods(series(eid), 0.0, end)
-        water = None
-        if water_id and states.get(water_id):
-            wst = self.hass.states.get(water_id)
-            unit = str((wst.attributes.get("unit_of_measurement") if wst else None) or "m³").lower()
-            water = water_periods_from_meter(series(water_id), 1.0 if unit in ("l", "liter", "litre") else 1000.0)
-        report = assess_cycling(burner, start=data_start, end=end, method=method, demand=demand, water=water,
-                                pump=pump)
-        old = analyze_boiler(burner)
-        si.boiler_starts = old.starts
-        si.boiler_short_share = round(old.short_runs / old.starts, 3) if old.starts else 0.0
-        si.boiler_median_minutes = old.median_run_minutes
+        self.boiler_analysis = analysis
+        if analysis is None:
+            return
+        det, report = analysis.detection, analysis.cycle
+        durations = [(e - s).total_seconds() / 60 for s, e in det.burner]
+        if det.burner_known:
+            si.boiler_starts = len(durations)
+            si.boiler_short_share = round(sum(1 for d in durations if d < 10) / len(durations), 3) if durations else 0.0
+            si.boiler_median_minutes = round(statistics.median(durations), 1) if durations else None
         si.cycling_status = report.status
         si.cycling_share = report.share
         si.cycling_hours = report.cycling_hours
         si.cycling_demand_hours = report.demand_hours
-        si.cycling_method = method
+        si.cycling_method = det.method
+        si.boiler_reliability = analysis.reliability
+        si.boiler_reliability_reasons = list(analysis.reliability_reasons)
+        if report.status == "insufficient":
+            si.set_missing("installation", "too_little_boiler_data")
+            return
+        if report.status == "unreliable":
+            si.set_missing("installation", "boiler_detection_unreliable")
+            return
         if report.share is None:
             si.set_missing("installation", "too_little_boiler_data")
             return
-        si.set_quality("installation", quality)
+        si.set_quality("installation", round(analysis.reliability_score, 2))
         if si.missing:
             si.missing.pop("installation", None)

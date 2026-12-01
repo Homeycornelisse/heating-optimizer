@@ -2,7 +2,7 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
-## [Unreleased]
+## [0.18.0-beta.5] - 2026-12-01
 
 ### Toegevoegd
 - **Comfortadvies per ruimte**: na 90 dagen meten één zin per ruimte met de
@@ -33,6 +33,104 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
 - Een thermostaat die een eigen commando van de laatste 10 minuten te laat
   meldt, telt niet meer als handmatige wijziging (en pauzeert de ruimte
   niet meer).
+
+## [0.18.0-beta.4] - 2026-11-30
+
+### Toegevoegd
+- Overzicht als dashboard: een keteltegel met wat de ketel nu doet (brander
+  aan, pomp, stand-by), vermogen, aanvoer en retour (als die er zijn), starts
+  in 24 uur en het pendeloordeel. Klikken opent de ketel. Zonder aanvoer- en
+  retoursensor staat er "aanvoer/retour: niet gemeten".
+
+### Gewijzigd
+- Minder tekst in beeld: uitleg staat achter "Uitleg" of in inklapbare
+  secties. Regeling: één statusregel (seizoen, buitentemperatuur, stookgrens),
+  de rest onder "Uitleg". Ketelpagina: betrouwbaarheid, brandertijd, warm
+  water, pendelen, gas en kosten en aanvoertemperatuur zijn inklapbaar, met
+  de kern (statuslabel of getal) in de kop.
+- "Moet de verwarming uit om geld te besparen?" is een inklapbare kaart in
+  dezelfde stijl, zonder zijrand.
+- Statuslabels ook in de ruimtekaarten van overzicht en regeling.
+- Kamer boven het doel terwijl er niet verwarmd wordt: "Koelt af" (neutraal),
+  niet meer "Te warm" in rood.
+- Kortere teksten in de keteltegels ("Brander aan", "Pomp", "Herhaald").
+
+### Opgelost
+- Woorden werden midden in het woord afgebroken ("Luchtvochtighe id",
+  "bran-der"); afbreken gebeurt nu alleen tussen woorden.
+
+## [0.18.0-beta.3] - 2026-11-30
+
+### Toegevoegd
+- Ketelfoto: kiezen uit afbeeldingen die al in Home Assistant zijn geüpload,
+  of direct uploaden vanuit de editor. Een geplakt pad als
+  `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
+  adres waarop Home Assistant het serveert.
+
+### Gewijzigd
+- Rustiger, moderner ontwerp van ruimte- en keteltegels: neutrale tegels,
+  kleur alleen op een statuslabel met één woord (groen goed, oranje let op,
+  rood fout; verwarmen in rood). Stoplicht voor luchtvochtigheid (40-60 %
+  gezond, 30-40/60-70 % let op, daarbuiten fout) en temperatuur ten opzichte
+  van het doel ("warmt op" in plaats van rood zolang er verwarmd wordt).
+  Ventilatie zonder klasseletter (A-D).
+
+### Opgelost
+- Lange teksten liepen buiten tegels (ketel, KPI, meetregels met zekerheid).
+- Een foto uit Home Assistant's image upload werd geweigerd (alleen `/local/` toegestaan).
+
+## [0.18.0-beta.2] - 2026-11-30
+
+Ketelanalyse, warmwaterdetectie en pendelbeoordeling. Eerst betrouwbaar
+vaststellen wat de installatie doet, dan pas conclusies.
+
+### Toegevoegd
+- Eén ketelanalyse voor ketelpagina en stookscore (`boiler_analysis.py`,
+  `boiler_data.py`): zelfde venster, instellingen en gegevens ⇒ zelfde uitkomst.
+- Indirecte branderdetectie met hysterese, bevestigingstijd, overbrugging van
+  korte dips en onbekende tijd bij meetonderbrekingen; ruwe en gefilterde starts
+  naast elkaar; aantallen genegeerde pieken en overbrugde dips.
+- Betrouwbaarheid van de detectie (hoog/redelijk/laag/onvoldoende) met redenen:
+  dekking, drempel in een vast vermogensniveau, schommelingen, vermogensniveaus,
+  controle met de gasmeter uur voor uur, typeplaatje (minimale/maximale belasting).
+- Voorgestelde brandergrens uit het vermogenshistogram (en de gasmeter); nooit
+  automatisch toegepast.
+- Classificatie van brandertijd: ruimteverwarming, warm water (waarschijnlijk),
+  mogelijk warm water, warmhouden, niet toe te wijzen, onvoldoende gegevens.
+- Centrale verwerking van watersensoren (meterstand m³/l, debiet l/min, l/u,
+  m³/u; type kiezen als de eenheid onduidelijk is), met resets, dalingen,
+  uitschieters en onregelmatige intervallen.
+- Adviserend oorzakenmodel voor korte cycli met schaduwschatting; vergelijkt de
+  gemiddelde belasting met het minimum van de brander.
+- Ketelpagina: status, vermogen, stroom, starts, brandduur (mediaan en
+  gemiddelde), pomp, warm water, pendelen, betrouwbaarheid, oorzaken, gas en
+  kosten per categorie, "Hoe is dit berekend?"; NL en EN; mobiel getest.
+- Gas- en kostenoverzicht van de maand (`gas_breakdown`), volledig herleidbaar.
+- Verversen kort na lokale middernacht.
+
+### Gewijzigd
+- Installatieonderdeel van de stookscore alleen bij betrouwbare detectie; de
+  betrouwbaarheid is de datakwaliteit. Anders: ontbreekt, reden
+  `boiler_detection_unreliable`.
+- Pendelen met een schuivend venster van 60 minuten (ook over een klokuurgrens),
+  alleen over gemeten tijd; korte laatste beurt van een warmtevraag apart.
+- Opslaan van ketelinstellingen rekent de score direct opnieuw uit; een andere
+  watersensor laat de warmwatergewoontes direct opnieuw leren.
+
+### Opgelost
+- Debietsensor als meterstand gelezen in de stookscore en bij het leren van
+  warmwatergewoontes (HO-A-080).
+- Douchen tijdens warmtevraag telde als 0 minuten warm water (HO-A-082).
+- Overlappende warmtevraag van meerdere ruimtes dubbel geteld (HO-A-083).
+- "Gemiddelde brandduur" toonde de mediaan (HO-A-086).
+- Meterstijging in het uur van de vorige stand geplaatst; verwarmingsgas
+  vandaag te laag tot de uurstatistiek bijliep (HO-A-087).
+- Totale gaskosten bij een prijsentiteit tegen de huidige in plaats van de
+  uurprijs (HO-A-089).
+
+### Ongewijzigd (veiligheid)
+- Automatisch warm water schakelen blijft uit (HO-A-041). De analyse leest
+  alleen; er worden geen ketel- of veiligheidsinstellingen gewijzigd.
 
 ## [0.18.0-beta.1] - 2026-11-30
 

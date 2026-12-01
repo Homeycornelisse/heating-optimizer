@@ -575,11 +575,27 @@ BOILER_SCHEMA = vol.Schema(
         vol.Optional("model"): vol.All(str, vol.Length(max=80)),
         vol.Optional("year"): vol.Any(None, vol.All(int, vol.Range(min=1970, max=2100))),
         vol.Optional("last_service"): vol.Any(None, "", vol.Match(r"^\d{4}-\d{2}-\d{2}$")),
-        # a picture the user put in Home Assistant's www folder: /local/...
-        vol.Optional("photo"): vol.Any(None, "", vol.Match(r"^/local/[^\s<>\"']+$")),
+        # a picture in Home Assistant's www folder (/local/...) or one uploaded
+        # with Home Assistant's image upload (/api/image/serve/<id>/<size>)
+        vol.Optional("photo"): vol.Any(None, "", vol.Match(r"^/local/[^\s<>\"']+$"),
+                                       vol.Match(r"^/api/image/serve/[A-Za-z0-9]+/(original|256x256|512x512)$")),
         vol.Optional("power_entity"): _ENTITY,
         vol.Optional("run_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
         vol.Optional("burner_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        # hysteresis: off below these (default: 3 W under the on-threshold)
+        vol.Optional("burner_off_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        vol.Optional("run_off_threshold"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=5000))),
+        # a new state must hold this long; shorter off-dips between burns are bridged
+        vol.Optional("confirm_seconds"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=600))),
+        vol.Optional("bridge_seconds"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=900))),
+        # what the water sensor measures when its unit does not say it
+        vol.Optional("water_kind"): vol.Any(None, vol.In(
+            ["auto", "meter_m3", "meter_l", "flow_l_min", "flow_l_h", "flow_m3_h"])),
+        # a direct "hot water active" signal (e.g. OpenTherm DHW), better than water flow
+        vol.Optional("dhw_signal_entity"): _ENTITY,
+        # rating plate (gross value, kW): minimum heating input and maximum input
+        vol.Optional("min_input_kw"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.5, max=200))),
+        vol.Optional("max_input_kw"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.5, max=200))),
         vol.Optional("flow_entity"): _ENTITY,
         vol.Optional("return_entity"): _ENTITY,
         vol.Optional("water_entity"): _ENTITY,
@@ -603,6 +619,28 @@ BOILER_SCHEMA = vol.Schema(
 )
 
 
+def normalize_photo(value: str) -> str:
+    """Turn what a user may paste for an uploaded image into the address Home Assistant serves it at.
+
+    Home Assistant keeps uploaded images in ``/config/image/<id>/`` and
+    serves them at ``/api/image/serve/<id>/<size>``; that folder is not
+    reachable as ``/local``. ``www/x.jpg`` becomes ``/local/x.jpg``.
+    """
+    import re
+
+    v = value.strip()
+    if v.startswith("http://") or v.startswith("https://"):
+        m = re.search(r"(/api/image/serve/[A-Za-z0-9]+/[A-Za-z0-9x]+)$", v) or re.search(r"(/local/\S+)$", v)
+        return m.group(1) if m else v
+    m = re.match(r"^/?(?:config/)?image/([A-Za-z0-9]+)(?:/.*)?$", v)
+    if m:
+        return f"/api/image/serve/{m.group(1)}/512x512"
+    m = re.match(r"^/?(?:config/)?www/(.+)$", v)
+    if m:
+        return f"/local/{m.group(1)}"
+    return v
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler_save", vol.Required("boiler"): dict})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -612,28 +650,35 @@ async def ws_boiler_save(hass: HomeAssistant, connection: websocket_api.ActiveCo
     if store is None:
         connection.send_error(msg["id"], "not_found", "No Heating Optimizer entry")
         return
+    raw = dict(msg["boiler"])
+    if isinstance(raw.get("photo"), str):
+        raw["photo"] = normalize_photo(raw["photo"])
     try:
-        boiler = BOILER_SCHEMA(msg["boiler"])
+        boiler = BOILER_SCHEMA(raw)
     except vol.Invalid as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
     await store.async_set_boiler({k: v for k, v in boiler.items() if v not in (None, "", [])})
+    # A new sensor or threshold changes the analysis of the past 24 h too:
+    # recalculate the score now instead of at the next scheduled update.
+    coordinator = getattr(entry.runtime_data, "coordinator", None)
+    if coordinator is not None and coordinator.data is not None:
+        entry.async_create_background_task(hass, coordinator.async_request_refresh(), f"{DOMAIN}_boiler_saved")
     connection.send_result(msg["id"], {"boiler": store.boiler})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/boiler"})
 @websocket_api.async_response
 async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Boiler details and what it did in the last 24 hours."""
-    from homeassistant.components.recorder import get_instance, history
+    """Boiler details and what it did in the last 24 hours.
 
-    from .heating_core.analytics.boiler import (
-        analyze_boiler,
-        condensing,
-        energy_kwh,
-        running_periods,
-        water_periods_from_meter,
-    )
+    ``analysis`` is the one boiler analysis (``boiler_data``), the same the
+    heating score uses. ``day`` and ``burner`` are kept for older panels:
+    boiler activity and burner runs from that same analysis.
+    """
+    from .boiler_data import async_boiler_analysis, async_cycling_causes
+    from .heating_core.analytics import intervals as iv
+    from .heating_core.analytics.boiler import analyze_boiler, condensing
 
     entry = _entry(hass)
     store = getattr(getattr(entry, "runtime_data", None), "store", None) if entry else None
@@ -642,7 +687,7 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         return
     boiler = store.boiler
     out: dict[str, Any] = {"boiler": boiler, "now": None, "day": None, "burner": None,
-                           "flow": None, "return": None, "condensing": None}
+                           "flow": None, "return": None, "condensing": None, "analysis": None}
 
     def value(eid: str | None) -> float | None:
         st = hass.states.get(eid) if eid else None
@@ -661,59 +706,31 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         out["now"] = (st_now.state == "on") if st_now is not None and p_now is None else (
             p_now is not None and p_now > run_t
         )
-        end = dt_util.utcnow()
-        start = end - timedelta(hours=24)
-        control = entry.runtime_data.control
-        demand_ids = sorted({rc.heat_demand for rc in control.rooms.values() if rc.heat_demand}) if control else []
-        water_id = boiler.get("water_entity")
-        ids = [power, *demand_ids, *([water_id] if water_id else [])]
-        states = await get_instance(hass).async_add_executor_job(
-            lambda: history.get_significant_states(
-                hass, start, end, entity_ids=ids, significant_changes_only=False,
-                minimal_response=False, no_attributes=True, include_start_time_state=True,
-            )
-        )
-
-        def series(eid: str) -> list[tuple[Any, Any]]:
-            pts = []
-            for s in states.get(eid, []):
-                if s.state in ("on", "off"):
-                    v: Any = s.state == "on"
-                else:
-                    try:
-                        v = float(s.state)
-                    except ValueError:
-                        v = None
-                pts.append((max(s.last_changed, start), v))
-            return pts
-
-        power_pts = series(power)
         out["power_now"] = p_now
-        kwh = energy_kwh(power_pts, end)
-        out["kwh_24h"] = kwh
-        price = entry_settings(entry).get("electricity_price")
-        out["cost_24h"] = round(kwh * float(price), 2) if kwh is not None and isinstance(price, (int, float)) else None
-        runs = running_periods(power_pts, run_t, end)
-        demand = None
-        if demand_ids:
-            demand = []
-            for eid in demand_ids:
-                demand += running_periods(series(eid), 0.0, end)
-        water = None
-        if water_id:
-            pts = series(water_id)
-            wst = hass.states.get(water_id)
-            if wst is not None and wst.attributes.get("state_class") in ("total", "total_increasing"):
-                # a meter reading: place each increase just before the new reading
-                unit = str(wst.attributes.get("unit_of_measurement") or "m³").lower()
-                per_unit = 1.0 if unit in ("l", "liter", "litre") else 1000.0
-                water = water_periods_from_meter(pts, per_unit)
-            else:
-                water = running_periods(pts, 0.0, end)
-        out["day"] = analyze_boiler(runs, demand, water).as_dict()
-        if boiler.get("burner_threshold"):
-            burn = running_periods(series(power), float(boiler["burner_threshold"]), end)
-            out["burner"] = analyze_boiler(burn, demand, water).as_dict()
+        burn_t = boiler.get("burner_threshold")
+        out["burner_now"] = (p_now > float(burn_t)) if p_now is not None and burn_t else None
+    price = entry_settings(entry).get("electricity_price")
+    home = entry.runtime_data.home
+    analysis = await async_boiler_analysis(
+        hass, home, boiler, electricity_price=price if isinstance(price, (int, float)) else None
+    )
+    if analysis is not None:
+        a = analysis.as_dict()
+        out["analysis"] = a
+        out["kwh_24h"], out["cost_24h"] = a["kwh"], a["cost"]
+        det = analysis.detection
+        demand = analysis.demand_installation
+        water = analysis.water.periods if analysis.water is not None and analysis.water.known else None
+        if det.method == "indirect":
+            out["day"] = analyze_boiler(iv.merge(det.active), demand, water).as_dict()
+        if det.burner_known:
+            out["burner"] = analyze_boiler(det.burner, demand, water).as_dict()
+        try:
+            out["causes"] = await async_cycling_causes(hass, home, analysis, entry.runtime_data.control)
+        except Exception:  # noqa: BLE001 - advice is optional
+            out["causes"] = None
+    result = getattr(entry.runtime_data.coordinator, "data", None)
+    out["gas"] = getattr(result, "gas_breakdown", None)
     dhw = boiler.get("dhw_entity")
     if dhw:
         st = hass.states.get(dhw)
@@ -729,7 +746,7 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 
         from .heating_core.analytics.boiler import compare_settings
 
-        rows = getattr(entry.runtime_data.coordinator.data, "daily_rows", []) or []
+        rows = getattr(result, "daily_rows", []) or []
         out["max_flow"] = compare_settings(
             rows, [(_date.fromisoformat(h["date"]), float(h["value"])) for h in history_]
         )

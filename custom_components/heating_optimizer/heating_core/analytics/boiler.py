@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from . import intervals as iv
+
 SHORT_RUN = timedelta(minutes=10)
 CONDENSING_RETURN_MAX = 55.0  # °C
 #: Short cycling: at least this many starts, most runs short, and many starts per run hour.
@@ -52,12 +54,8 @@ def running_periods(
 
 
 def _overlap(a: tuple[datetime, datetime], spans: list[tuple[datetime, datetime]]) -> timedelta:
-    total = timedelta()
-    for s, e in spans:
-        lo, hi = max(a[0], s), min(a[1], e)
-        if hi > lo:
-            total += hi - lo
-    return total
+    """Time of ``a`` covered by ``spans``; overlapping spans count once (audit HO-A-083)."""
+    return iv.overlap(a, spans)
 
 
 @dataclass(slots=True)
@@ -71,6 +69,9 @@ class BoilerReport:
     short_cycling: bool
     hot_water_minutes: float | None = None  # runs while water flows and no room asks heat
     findings: list[str] = field(default_factory=list)
+    #: runs while water flows *and* a room asks heat: may be hot water, may be heating
+    hot_water_possible_minutes: float | None = None
+    mean_run_minutes: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -82,6 +83,8 @@ class BoilerReport:
             "no_demand_minutes": self.no_demand_minutes,
             "short_cycling": self.short_cycling,
             "hot_water_minutes": self.hot_water_minutes,
+            "hot_water_possible_minutes": self.hot_water_possible_minutes,
+            "mean_run_minutes": self.mean_run_minutes,
             "findings": self.findings,
         }
 
@@ -93,10 +96,17 @@ def analyze_boiler(
 ) -> BoilerReport:
     """Summarise boiler runs.
 
-    ``demand``: periods in which any room asked for heat. ``water``: periods
-    in which a water meter saw water flowing. Boiler time with water flowing
-    and no room asking heat is hot water (shower, tap).
+    ``demand``: periods in which any room asked for heat (several rooms may
+    overlap: they are merged first, so a minute counts once). ``water``:
+    periods in which water flowed. Boiler time with water flowing and no
+    room asking heat is hot water (shower, tap); with water flowing *while*
+    a room asks heat it is *possibly* hot water (a combi boiler interrupts
+    heating for the tap), reported apart instead of dropped (audit
+    HO-A-082). Each minute lands in at most one of the two, so neither can
+    be negative or exceed the run time.
     """
+    demand = iv.merge(demand) if demand is not None else None
+    water = iv.merge(water) if water is not None else None
     durations = [(e - s) for s, e in runs]
     total = sum(durations, timedelta())
     hours = round(total.total_seconds() / 3600, 1)
@@ -106,8 +116,7 @@ def analyze_boiler(
     per_hour = round(starts / (total.total_seconds() / 3600), 1) if total.total_seconds() >= 600 else None
     no_demand = None
     if demand is not None:
-        without = sum(((e - s) - _overlap((s, e), demand) for s, e in runs), timedelta())
-        no_demand = round(without.total_seconds() / 60)
+        no_demand = round(iv.minutes(iv.total(iv.subtract(runs, demand))))
     cycling = (
         starts >= SHORT_CYCLING_MIN_STARTS
         and short > starts / 2
@@ -119,18 +128,15 @@ def analyze_boiler(
         findings.append("short_cycling")
     if no_demand is not None and no_demand >= 60:
         findings.append("runs_without_demand")
-    hot_water = None
+    hot_water = possible = None
     if water is not None:
-        dhw = timedelta()
-        for s, e in runs:
-            for ws, we in water:
-                lo, hi = max(s, ws), min(e, we)
-                if hi > lo:
-                    seg = hi - lo
-                    dhw += seg - (_overlap((lo, hi), demand) if demand else timedelta())
-        hot_water = round(dhw.total_seconds() / 60)
+        with_water = iv.intersect(runs, water)
+        hot_water = round(iv.minutes(iv.total(iv.subtract(with_water, demand or []))))
+        possible = round(iv.minutes(iv.total(iv.intersect(with_water, demand)))) if demand else 0
+    mean = round(sum(d.total_seconds() for d in durations) / 60 / len(durations), 1) if durations else None
     return BoilerReport(
-        hours, starts, short, median, per_hour, no_demand, cycling, hot_water_minutes=hot_water, findings=findings
+        hours, starts, short, median, per_hour, no_demand, cycling, hot_water_minutes=hot_water, findings=findings,
+        hot_water_possible_minutes=possible, mean_run_minutes=mean,
     )
 
 
@@ -289,24 +295,31 @@ def hot_water_profile(rows: list[tuple[datetime, float | None, float | None]]) -
 
 #: A burner run shorter than this is "short".
 CYCLE_SHORT = timedelta(minutes=10)
-#: An hour counts as short cycling with this many short runs that start in it
-#: while heat is asked, and a typical pause between them shorter than CYCLE_REST.
+#: Short cycling: at least this many short heating runs starting within any
+#: 60 minutes (a sliding window, so a series split by a clock hour still
+#: counts), with a typical pause between them shorter than CYCLE_REST.
 CYCLE_MIN_RUNS_PER_HOUR = 3
+CYCLE_WINDOW = timedelta(hours=1)
 CYCLE_REST = timedelta(minutes=15)
-#: Short cycling in this many hours of a day is "repeated".
+#: Short cycling in this many clock hours of a day is "repeated".
 CYCLE_REPEATED_HOURS = 3
-#: Less than this much measured time: not enough to judge.
+#: Less than this much *measured* time: not enough to judge.
 CYCLE_MIN_DATA = timedelta(hours=12)
+#: A short run ending this close to the end of a heat request is the normal
+#: last run of that request.
+CYCLE_END_MARGIN = timedelta(minutes=5)
 
 
 @dataclass(slots=True)
 class CycleReport:
     """Burner behaviour of a period, judged in context.
 
-    ``status``: ok / suspected / repeated / insufficient / not_applicable.
-    ``method``: direct (a burner on/off signal) or indirect (inferred from
-    the power of a smart plug: then a fan modulating below the threshold can
-    look like a stop, so the result is less certain).
+    ``status``: ok / suspected / repeated / insufficient / unreliable /
+    not_applicable. ``unreliable``: the burner detection itself is not
+    reliable enough to judge (for example a power threshold inside the
+    pump's band); no verdict then, in either direction.
+    ``method``: direct (a burner on/off signal: *confirmed* cycles) or
+    indirect (inferred from the power of a smart plug: *estimated*).
     """
 
     status: str
@@ -317,18 +330,24 @@ class CycleReport:
     demand_hours: int = 0
     pump_only_minutes: float | None = None
     median_rest_minutes: float | None = None
+    measured_hours: float | None = None
+
+    @property
+    def confirmed(self) -> bool:
+        return self.method == "direct"
 
     @property
     def share(self) -> float | None:
-        if self.status in ("insufficient", "not_applicable") or not self.demand_hours:
+        if self.status in ("insufficient", "not_applicable", "unreliable") or not self.demand_hours:
             return None
-        return round(self.cycling_hours / self.demand_hours, 3)
+        return round(min(1.0, self.cycling_hours / self.demand_hours), 3)
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "status": self.status, "method": self.method, "runs": self.runs, "counts": self.counts,
-            "cycling_hours": self.cycling_hours, "demand_hours": self.demand_hours, "share": self.share,
-            "pump_only_minutes": self.pump_only_minutes, "median_rest_minutes": self.median_rest_minutes,
+            "status": self.status, "method": self.method, "confirmed": self.confirmed, "runs": self.runs,
+            "counts": self.counts, "cycling_hours": self.cycling_hours, "demand_hours": self.demand_hours,
+            "share": self.share, "pump_only_minutes": self.pump_only_minutes,
+            "median_rest_minutes": self.median_rest_minutes, "measured_hours": self.measured_hours,
         }
 
 
@@ -346,25 +365,42 @@ def assess_cycling(
     water: list[tuple[datetime, datetime]] | None = None,
     pump: list[tuple[datetime, datetime]] | None = None,
     applicable: bool = True,
+    unknown: list[tuple[datetime, datetime]] | None = None,
+    reliable: bool = True,
 ) -> CycleReport:
     """Tell short cycling from normal short runs, hot water and pump time.
 
-    Per clock hour: short cycling when at least three short heating runs
-    start in it and the typical pause between runs is under 15 minutes. A
-    short run while water flows and no room asks heat is hot water; a short
-    run at the end of a heat request, alone in its hour, is a normal short
-    cycle. Pump time without the burner is reported apart. Without heat
-    demand data every hour with burner activity counts as a demand hour.
+    Kinds of runs: *hot water* (water flows, no room asks heat); *normal*
+    (≥ 10 min); *short* heating runs. A short run is *short cycling* when at
+    least three short heating runs start within 60 minutes (sliding window,
+    not per clock hour) with a typical pause under 15 minutes. Other short
+    runs are normal short runs; ``end_of_demand`` counts those that end
+    within 5 minutes of the end of a heat request (the last run of a
+    request). ``cycling_hours``: clock hours in which a short-cycling run
+    starts; ``demand_hours``: clock hours with heat demand (without demand
+    data: hours with burner activity). Pump time without the burner is
+    reported apart.
+
+    Only measured time counts: ``unknown`` (no valid measurement) is taken
+    off the window before the 12-hour minimum is checked. With
+    ``reliable`` False the detection is too uncertain for any verdict.
     """
     if not applicable:
         return CycleReport("not_applicable", method)
-    if end - start < CYCLE_MIN_DATA:
-        return CycleReport("insufficient", method)
-    counts = {"normal": 0, "short_normal": 0, "short_cycling": 0, "hot_water": 0}
+    measured = max(timedelta(), (end - start) - iv.total(iv.clip(unknown or [], start, end)))
+    mh = round(measured.total_seconds() / 3600, 1)
+    if measured < CYCLE_MIN_DATA:
+        return CycleReport("insufficient", method, measured_hours=mh)
+    if not reliable:
+        return CycleReport("unreliable", method, len(burner), measured_hours=mh)
+    burner = sorted(burner)
+    demand = iv.merge(demand) if demand is not None else None
+    water = iv.merge(water) if water is not None else None
+    counts = {"normal": 0, "short_normal": 0, "end_of_demand": 0, "short_cycling": 0, "hot_water": 0}
     heating_short: list[tuple[datetime, datetime]] = []
     for s, e in burner:
-        in_water = bool(water) and _overlap((s, e), water) > timedelta()
-        in_demand = demand is None or _overlap((s, e), demand) > timedelta()
+        in_water = bool(water) and iv.overlap((s, e), water) > timedelta()
+        in_demand = demand is None or iv.overlap((s, e), demand) > timedelta()
         if in_water and not in_demand:
             counts["hot_water"] += 1
         elif e - s >= CYCLE_SHORT:
@@ -374,18 +410,24 @@ def assess_cycling(
     rests = [
         (b[0] - a[1]).total_seconds() / 60 for a, b in zip(burner, burner[1:], strict=False) if b[0] > a[1]
     ]
-    by_hour: dict[datetime, list[tuple[datetime, datetime]]] = {}
-    for run in heating_short:
-        by_hour.setdefault(_hour(run[0]), []).append(run)
-    cycling_hours = 0
-    for runs in by_hour.values():
-        gaps = [(b[0] - a[1]) for a, b in zip(runs, runs[1:], strict=False)]
-        typical = sorted(gaps)[len(gaps) // 2] if gaps else None
-        if len(runs) >= CYCLE_MIN_RUNS_PER_HOUR and typical is not None and typical < CYCLE_REST:
-            cycling_hours += 1
-            counts["short_cycling"] += len(runs)
-        else:
-            counts["short_normal"] += len(runs)
+    cycling: set[int] = set()
+    for i, (s, _e) in enumerate(heating_short):
+        group = [j for j in range(i, len(heating_short)) if heating_short[j][0] < s + CYCLE_WINDOW]
+        if len(group) < CYCLE_MIN_RUNS_PER_HOUR:
+            continue
+        runs = [heating_short[j] for j in group]
+        gaps = sorted(b[0] - a[1] for a, b in zip(runs, runs[1:], strict=False))
+        if gaps[len(gaps) // 2] < CYCLE_REST:
+            cycling.update(group)
+    hours_cycling = {_hour(heating_short[j][0]) for j in cycling}
+    counts["short_cycling"] = len(cycling)
+    ends = [e for _s, e in demand] if demand else []
+    for j, (_s, e) in enumerate(heating_short):
+        if j in cycling:
+            continue
+        counts["short_normal"] += 1
+        if any(abs(e - de) <= CYCLE_END_MARGIN for de in ends):
+            counts["end_of_demand"] += 1
     if demand is not None:
         hours = set()
         for s, e in demand:
@@ -398,13 +440,13 @@ def assess_cycling(
         demand_hours = len({_hour(s) for s, _ in burner})
     pump_only = None
     if pump is not None:
-        pump_only = round(sum(((e - s) - _overlap((s, e), burner)).total_seconds() for s, e in pump) / 60)
+        pump_only = round(iv.minutes(iv.total(iv.subtract(pump, burner))))
     status = "ok"
-    if cycling_hours >= CYCLE_REPEATED_HOURS:
+    if len(hours_cycling) >= CYCLE_REPEATED_HOURS:
         status = "repeated"
-    elif cycling_hours:
+    elif hours_cycling:
         status = "suspected"
     return CycleReport(
-        status, method, len(burner), counts, cycling_hours, demand_hours, pump_only,
-        round(statistics.median(rests), 1) if rests else None,
+        status, method, len(burner), counts, len(hours_cycling), demand_hours, pump_only,
+        round(statistics.median(rests), 1) if rests else None, mh,
     )
