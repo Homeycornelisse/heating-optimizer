@@ -95,6 +95,17 @@ class ControlInput:
     max_offset: float = 3.0
     thermostat_min: float = 5.0
     thermostat_max: float = 25.0
+    # --- hysteresis (state kept by the caller) ---
+    #: Start of the comfort block this room is already preheating for. Once
+    #: preheating has started it keeps going until that block starts: the
+    #: room warming up shortens the computed preheat time, and without this
+    #: the decision would flip back to eco and to preheat again every few
+    #: minutes (each flip is a short heat request and a boiler start).
+    preheat_for: datetime | None = None
+    #: End of the comfort block this room is already coasting through. Once
+    #: coasting it stays coasting: a new cooling-rate estimate must not
+    #: switch the heat back on for the last minutes of the block.
+    coast_for: datetime | None = None
 
 
 @dataclass(slots=True)
@@ -270,6 +281,10 @@ def _decide_room(inp: ControlInput) -> Decision:
             if 0 <= remaining <= coast:
                 return make(floor, "coast", coast_minutes=coast, learned=True,
                             details={"minutes_left": round(remaining)})
+        if _latched(inp.coast_for, inp):
+            remaining = (inp.next_change - inp.now).total_seconds() / 60.0
+            return make(floor, "coast", coast_minutes=coast, learned=coast is not None,
+                        details={"minutes_left": round(remaining), "held": True})
         return make(comfort, "comfort", coast_minutes=coast, learned=coast is not None)
 
     minutes, learned = preheat_minutes(replace_comfort(inp, comfort))
@@ -278,7 +293,26 @@ def _decide_room(inp: ControlInput) -> Decision:
         if 0 <= until <= minutes:
             return make(comfort, "preheat", preheat_minutes=minutes, learned=learned,
                         details={"minutes_to_comfort": round(until)})
+        if _latched(inp.preheat_for, inp):
+            return make(comfort, "preheat", preheat_minutes=minutes, learned=learned,
+                        details={"minutes_to_comfort": round(until), "held": True})
     return make(floor, "eco", preheat_minutes=minutes, learned=learned)
+
+
+#: Two schedule moments closer than this are the same moment (a schedule
+#: entity may report its next event with slightly different seconds).
+_SAME_MOMENT = timedelta(minutes=1)
+
+
+def _latched(moment: datetime | None, inp: ControlInput) -> bool:
+    """True while the room keeps doing what it started for ``moment``.
+
+    Only for the same schedule change that is still ahead: a changed
+    schedule, or a block that has started, ends the hold.
+    """
+    if moment is None or inp.next_change is None:
+        return False
+    return abs(inp.next_change - moment) <= _SAME_MOMENT and inp.next_change >= inp.now
 
 
 def replace_comfort(inp: ControlInput, comfort: float) -> ControlInput:

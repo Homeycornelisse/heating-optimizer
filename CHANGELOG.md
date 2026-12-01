@@ -2,6 +2,28 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [Unreleased]
+
+### Opgelost
+- **Regeling wisselde om de paar minuten tussen voorverwarmen en eco.** Een
+  kamer die voorverwarmt, warmt op; de berekende voorverwarmtijd werd dan
+  korter dan de tijd tot het comfortblok, de kamer ging terug naar eco,
+  koelde af en begon opnieuw. Elke wissel was een korte warmtevraag en een
+  extra start van de ketel. Voorverwarmen houdt nu vast tot het comfortblok
+  begint (of het schema verandert); uitlopen aan het eind van een blok net
+  zo. Geldt voor alle ruimtes.
+- Een wissel tussen comfort, voorverwarmen, eco en uitlopen gaat meteen naar
+  de thermostaat, maar hooguit één keer per minimale tijd tussen
+  wijzigingen. Eerder sloeg elke wissel die tijd over. Raam open, afwezig,
+  zomer en een radiator zonder effect blijven direct.
+- Evaluaties lopen niet meer door elkaar. Elke sensorupdate startte er een,
+  ook terwijl een vorige nog op een (cloud)thermostaat wachtte; zo konden
+  twee tegenstrijdige setpoints in dezelfde seconde vertrekken en in de
+  verkeerde volgorde aankomen.
+- Een thermostaat die een eigen commando van de laatste 10 minuten te laat
+  meldt, telt niet meer als handmatige wijziging (en pauzeert de ruimte
+  niet meer).
+
 ## [0.18.0-beta.1] - 2026-11-30
 
 Eerste bèta na de engineering audit. Bevat de audit (`docs/ENGINEERING_AUDIT.md`)

@@ -17,6 +17,7 @@ setpoint pauses that room until the next schedule change.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections import deque
@@ -79,6 +80,11 @@ BINARY_ON = {"on", "open"}
 #: available; nothing is switched. Tests enable it to keep the logic covered.
 DHW_CONTROL_ENABLED = False
 
+#: Reasons of the normal daily rhythm; changes between them are rate limited.
+EVERYDAY_REASONS = frozenset({"comfort", "preheat", "eco", "coast"})
+#: A thermostat reporting one of our own commands this late is still an echo.
+ECHO_WINDOW = timedelta(minutes=10)
+
 
 @dataclass
 class RoomControl:
@@ -94,6 +100,16 @@ class RoomControl:
     last_reason: str | None = None
     last_command: float | None = None
     last_command_at: datetime | None = None
+    #: commands sent recently (value, time): a cloud thermostat may report an
+    #: older one of these late, which is not a manual change
+    recent_commands: deque = field(default_factory=lambda: deque(maxlen=6))
+    #: when the reason last changed between the everyday reasons (comfort,
+    #: preheat, eco, coast): such a change acts at once only once per
+    #: minimum interval, so a decision on the edge cannot flip back and forth
+    reason_changed_at: datetime | None = None
+    #: hysteresis for the controller (see ControlInput.preheat_for/coast_for)
+    preheat_for: datetime | None = None
+    coast_for: datetime | None = None
     paused_until: datetime | None = None
     pause_reason: str | None = None
     #: the pause started while nobody was home (e.g. an "away" automation
@@ -202,6 +218,11 @@ class ControlManager:
         self._dhw_profile_at: datetime | None = None
         self._window_since: dict[str, datetime] = {}
         self._contexts: deque[str] = deque(maxlen=100)
+        #: one evaluation at a time: every sensor update starts one, and an
+        #: evaluation waits on (cloud) thermostats; overlapping runs sent
+        #: contradicting commands that arrived in the wrong order
+        self._eval_lock = asyncio.Lock()
+        self._eval_again = False
         self._listeners: list = []
         self._entity_listeners: list = []
 
@@ -267,6 +288,9 @@ class ControlManager:
             return
         if abs(new_sp - room.last_command) < 0.05:
             return
+        now = dt_util.utcnow()
+        if any(abs(new_sp - value) < 0.05 and now - at <= ECHO_WINDOW for value, at in room.recent_commands):
+            return  # a late report of one of our own recent commands
         # Someone changed the setpoint by hand (HA, app or the device itself),
         # or another automation did.
         from .issues import async_report_conflict, automation_for_context
@@ -577,6 +601,8 @@ class ControlManager:
             max_offset=self.state.max_offset,
             thermostat_min=(_float(climate.attributes.get("min_temp")) or 5.0) if climate else 5.0,
             thermostat_max=(_float(climate.attributes.get("max_temp")) or 25.0) if climate else 25.0,
+            preheat_for=room.preheat_for,
+            coast_for=room.coast_for,
         )
 
     def _profile(self, room_id: str):
@@ -617,7 +643,24 @@ class ControlManager:
 
     async def async_evaluate(self, urgent_room: str | None = None) -> None:
         """Decide for every room. ``urgent_room`` skips the minimum interval
-        for that room, for an explicit user action such as a schedule edit."""
+        for that room, for an explicit user action such as a schedule edit.
+
+        Runs one at a time. A request while one is running is not queued
+        once per sensor update: it makes the running one go round once more,
+        with the newest states.
+        """
+        if self._eval_lock.locked() and urgent_room is None:
+            self._eval_again = True
+            return
+        async with self._eval_lock:
+            while True:
+                self._eval_again = False
+                await self._evaluate(urgent_room)
+                urgent_room = None
+                if not self._eval_again:
+                    break
+
+    async def _evaluate(self, urgent_room: str | None) -> None:
         now = dt_util.utcnow()
         today = dt_util.as_local(now).date()
         if self.state.changes_day != today:
@@ -657,6 +700,28 @@ class ControlManager:
                 need.append(rc.name)
             previous = room.decision.reason if room.decision else None
             room.decision = decision
+            # Hysteresis state for the next decision: what the room started
+            # for. Anything else (window, away, a pause, ...) ends it.
+            room.preheat_for = (
+                (room.preheat_for if decision.details.get("held") else inp.next_change)
+                if decision.reason == "preheat"
+                else None
+            )
+            room.coast_for = (
+                (room.coast_for if decision.details.get("held") else inp.next_change)
+                if decision.reason == "coast"
+                else None
+            )
+            soft_change = previous is not None and decision.reason != previous and {
+                decision.reason, previous
+            } <= EVERYDAY_REASONS
+            if soft_change:
+                recently = room.reason_changed_at is not None and now - room.reason_changed_at < timedelta(
+                    minutes=self.state.min_interval_min
+                )
+                room.reason_changed_at = now
+            else:
+                recently = False
             self._check_window_alert(room_id, rc, inp)
             self._check_airing(room_id, rc, room, inp)
             if room.paused_until and (
@@ -681,7 +746,12 @@ class ControlManager:
             # Also when the reason changes (e.g. eco -> comfort because a
             # comfort time was just set): that is a new decision, not a
             # small correction the minimum interval is meant to slow down.
-            urgent = room_id == urgent_room or (previous is not None and decision.reason != previous) or bool(
+            # An everyday change (eco -> comfort at the start of a block) acts
+            # at once, but only once per minimum interval: a second change
+            # within it (comfort -> eco -> comfort) waits like any other.
+            urgent = room_id == urgent_room or (
+                previous is not None and decision.reason != previous and not recently
+            ) or bool(
                 {"window_open", "away", "presence", "absent", "summer", "summer_cold", "no_effect"} & {decision.reason, previous}
             )
             await self._apply(room_id, rc, room, inp, decision, urgent)
@@ -908,6 +978,7 @@ class ControlManager:
         context = Context()
         self._contexts.append(context.id)
         room.last_command, room.last_command_at = command, now
+        room.recent_commands.append((command, now))
         room.last_target, room.last_reason = d.setpoint, d.reason
         self.state.changes_today += 1
         try:
