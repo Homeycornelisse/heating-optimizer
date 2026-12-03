@@ -52,6 +52,8 @@ class BuildingInfo:
     construction_year: int | None = None
     insulation: str | None = None
     heating_system: str | None = None
+    #: CBS household profile to compare yearly gas use with (analytics/benchmark.py)
+    comparison_profile: str | None = None
 
 
 @dataclass(slots=True)

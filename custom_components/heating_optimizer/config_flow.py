@@ -29,6 +29,7 @@ from .const import (
     CONF_CLIMATE,
     CONF_COMFORT_END,
     CONF_COMFORT_START,
+    CONF_COMPARISON_PROFILE,
     CONF_CONSTRUCTION_YEAR,
     CONF_EFFICIENCY,
     CONF_ELECTRICITY_METER,
@@ -82,6 +83,7 @@ from .const import (
     SUBENTRY_ROOM,
     VENTILATION_TYPES,
 )
+from .heating_core.analytics.benchmark import COMPARISON_PROFILES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,6 +130,7 @@ BUILDING_SCHEMA = vol.Schema(
         vol.Optional(CONF_CONSTRUCTION_YEAR): _num(1500, 2100, 1),
         vol.Optional(CONF_INSULATION): _select(INSULATION_LEVELS, "insulation"),
         vol.Optional(CONF_HEATING_SYSTEM): _select(HEATING_SYSTEMS, "heating_system"),
+        vol.Optional(CONF_COMPARISON_PROFILE): _select(COMPARISON_PROFILES, "comparison_profile"),
     }
 )
 

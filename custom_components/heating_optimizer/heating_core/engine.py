@@ -104,6 +104,8 @@ class HomeResult:
     #: One row per complete day, for research exports: gas, weather, heat
     #: demand and how the day was used by the heating-limit model.
     daily_research: list[dict[str, Any]] = field(default_factory=list)
+    #: This home in a normal year next to similar households (CBS); see analytics/benchmark.py.
+    benchmark: dict[str, Any] = field(default_factory=dict)
     #: Complete days found in this run, for the integration's daily log.
     new_room_days: dict[str, dict[str, dict[str, float]]] = field(default_factory=dict)
     new_house_days: dict[str, dict[str, float]] = field(default_factory=dict)
@@ -145,6 +147,7 @@ class HomeResult:
             "heating_limit_details": self.heating_limit_details,
             "savings_breakdown": self.savings_breakdown,
             "daily_research": self.daily_research,
+            "benchmark": self.benchmark,
             "gas_breakdown": self.gas_breakdown,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
@@ -474,6 +477,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         gas_breakdown=gas_breakdown,
     )
     result.new_room_days, result.new_house_days = _comfort_advice(data, profiles, gas_price_now, baseline_pool)
+    result.benchmark = _benchmark(data, limit_fit) if gas_source else {"status": "not_gas"}
     return result
 
 
@@ -1024,3 +1028,31 @@ def _gas_breakdown(
         "method": "baseline_split",
     }
 
+
+
+def _benchmark(data: HomeData, limit_fit) -> dict[str, Any]:
+    """This home in a normal year next to the CBS average of the chosen profile."""
+    from .analytics.benchmark import compare_with_households
+
+    now_model = (
+        {"base": limit_fit.base_m3_per_day, "slope": limit_fit.m3_per_degree_day, "limit": limit_fit.limit.value}
+        if limit_fit.limit.is_known and limit_fit.m3_per_degree_day
+        else None
+    )
+    ref = data.reference or {}
+    before_model = (
+        {"base": ref.get("base"), "slope": ref.get("slope"), "limit": ref.get("limit")}
+        if ref.get("slope") is not None
+        else None
+    )
+    out = compare_with_households(
+        data.config.building.comparison_profile,
+        now_model=now_model,
+        before_model=before_model,
+        season_degree_days_18=data.season_degree_days,
+        confidence=limit_fit.limit.confidence.value if limit_fit.limit.is_known else None,
+    )
+    if now_model:
+        out["model_days"] = limit_fit.days
+        out["validation_error_pct"] = limit_fit.validation_error_pct
+    return out

@@ -2,6 +2,22 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.8] - 2026-12-03
+
+### Toegevoegd
+- **Vergelijkbare huishoudens** op de detailpagina: het verbruik van jouw
+  woning in een normaal jaar (uit je eigen gasmodel, vanaf je eigen
+  stookgrens) naast het CBS-gemiddelde van een profiel dat je zelf kiest
+  (Configureren → Woning → Vergelijk met; tien profielen uit "De
+  energierekening januari 2026"). Met bron, jaar, "voorlopig" en een
+  waarschuwing zolang het gasmodel nog onzeker is. Berekening:
+  `docs/CALCULATIONS.md` § 20.
+
+### Gewijzigd
+- De geruststellende zin op het overzicht vergelijkt met het CBS-getal van
+  het gekozen profiel in plaats van een vast landelijk gemiddelde van
+  1.100 m³ (dat blijft alleen zonder gekozen profiel).
+
 ## [0.18.0-beta.7] - 2026-12-03
 
 Bevat ook alles van 0.18.0-beta.6 (bediening vanuit het paneel), dat niet

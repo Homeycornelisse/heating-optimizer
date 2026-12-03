@@ -348,6 +348,7 @@ def entry_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> di
         "reference_from": store.data.get("reference_from") if store is not None else None,
         "heating_limit_details": data.get("heating_limit_details"),
         "savings_breakdown": data.get("savings_breakdown"),
+        "benchmark": data.get("benchmark"),
     }
     profiles = {r["room_id"]: r for r in data["rooms"]}
     from .comfort_texts import advice_text

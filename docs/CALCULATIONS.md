@@ -860,3 +860,37 @@ maken, dan geen advies.
 Typisch = de mediane buitentemperatuur van de stookdagen. Is er na 90 dagen
 noch een vrije temperatuur noch een prijs per graad, dan geen advies
 ("nog niet vast te stellen"): het advies is nooit een gok.
+
+## 20. Vergelijkbare huishoudens (`analytics/benchmark.py`)
+
+Vraag: gebruikt deze woning met dit huishouden veel of weinig gas, vergeleken
+met vergelijkbare huishoudens? Dat hangt vooral af van de woning (isolatie,
+grootte, bouwjaar), daarom staat het als context op de detailpagina en telt
+het nergens mee in een score. Of je slimmer stookt dan voorheen, staat in de
+tegel op het overzicht (§ 10).
+
+**Vergelijkbare huishoudens**: CBS, *De energierekening januari 2026*,
+gemiddeld aardgasverbruik per profielgroep (m³ per jaar, woningen die
+hoofdzakelijk met aardgas worden verwarmd; 2024 voorlopig). Tien profielen,
+bijvoorbeeld "Een bewoner in nieuw, klein appartement" (2024: 550 m³). De
+gebruiker kiest het profiel zelf (Configureren → Woning → Vergelijk met); de
+app raadt het niet uit woningtype of bouwjaar, omdat de grenzen van
+klein/groot en oud/nieuw niet in de tabel staan. Er wordt het nieuwste jaar
+getoond, met "voorlopig" waar het CBS dat zegt.
+
+**Deze woning in een normaal jaar** = `vast gebruik per dag × 365 + gas per
+graaddag × graaddagen van een normaal jaar`, met het gasmodel uit § 14 (vast
+gebruik = warm water en koken, de rest boven de stookgrens). Graaddagen tellen
+vanaf de eigen stookgrens. Een normaal jaar: per maand de KNMI-normaal van De
+Bilt (1991–2020) met de gebruikelijke spreiding van daggemiddelden
+(normaalverdeling), opgeteld als Σ max(0, grens − T). Dat wordt geschaald
+zodat het totaal bij 18 °C gelijk is aan de instelling `season_degree_days`
+(standaard 2.900, het gangbare Nederlandse getal); ongeschaald geeft de
+methode 2.855 bij 18 °C. Buiten Nederland past de gebruiker dat ene getal aan.
+Is er een bevroren referentie (§ 18), dan staat ook "vóór de automatische
+regeling" erbij.
+
+Beide getallen zijn inclusief warm water en koken. Het CBS-getal is het
+werkelijke gemiddelde verbruik in dat jaar, niet omgerekend naar een normaal
+jaar. Voorspelt het gasmodel nieuwe dagen meer dan 35 % verkeerd, dan staat
+er "nog onzeker" bij. Verschil binnen 5 %: "ongeveer evenveel".

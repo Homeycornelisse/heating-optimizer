@@ -395,6 +395,19 @@ const I18N = {
     notHeating: "Verwarmt niet",
     roomQuality: "Datakwaliteit ruimte",
     comfortAdvice: "Comfortadvies",
+    bmTitle: "Vergelijkbare huishoudens",
+    bmNoProfile: "Kies met welk soort huishouden je wilt vergelijken: Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Woning → Vergelijk met.",
+    bmNoModel: "Nog te weinig stookdagen om je verbruik in een normaal jaar te schatten.",
+    bmHome: "Jouw woning in een normaal jaar",
+    bmHomeNote: "uit je verbruik van de afgelopen {d} dagen",
+    bmBefore: "Vóór de automatische regeling",
+    bmCbs: "{profile} (CBS {year}{prov})",
+    bmProv: ", voorlopig",
+    bmLess: "Je gebruikt ongeveer {p} % minder gas dan vergelijkbare huishoudens.",
+    bmMore: "Je gebruikt ongeveer {p} % meer gas dan vergelijkbare huishoudens.",
+    bmSame: "Je gebruikt ongeveer evenveel gas als vergelijkbare huishoudens.",
+    bmUncertain: "Nog onzeker: het gasmodel voorspelt nieuwe dagen gemiddeld {v} % verkeerd. Dit wordt beter met meer koude dagen.",
+    bmExplain: "Allebei inclusief warm water en koken. Een normaal jaar telt hier {dd} graaddagen vanaf jouw stookgrens. Het CBS-cijfer is het gemiddelde werkelijke verbruik van zulke huishoudens in dat jaar. Dit zegt vooral iets over je woning (isolatie, grootte) en je huishouden; of je slimmer stookt dan voorheen staat in de tegel op het overzicht.",
     warmer: "Warmer",
     cooler: "Kouder",
     overrideFailed: "Instellen mislukt",
@@ -857,6 +870,19 @@ const I18N = {
     notHeating: "Not heating",
     roomQuality: "Room data quality",
     comfortAdvice: "Comfort advice",
+    bmTitle: "Similar households",
+    bmNoProfile: "Choose which kind of household to compare with: Settings → Devices & services → Heating Optimizer → Configure → Home → Compare with.",
+    bmNoModel: "Not enough heating days yet to estimate your use in a normal year.",
+    bmHome: "Your home in a normal year",
+    bmHomeNote: "from your use over the last {d} days",
+    bmBefore: "Before automatic control",
+    bmCbs: "{profile} (CBS {year}{prov})",
+    bmProv: ", provisional",
+    bmLess: "You use about {p} % less gas than similar households.",
+    bmMore: "You use about {p} % more gas than similar households.",
+    bmSame: "You use about as much gas as similar households.",
+    bmUncertain: "Still uncertain: the gas model predicts new days {v} % off on average. This improves with more cold days.",
+    bmExplain: "Both include hot water and cooking. A normal year counts {dd} degree days from your heating limit here. The CBS figure is the average actual use of such households in that year. This says most about your home (insulation, size) and household; whether you heat smarter than before is in the tile on the overview.",
     warmer: "Warmer",
     cooler: "Cooler",
     overrideFailed: "Setting failed",
@@ -1172,6 +1198,7 @@ const ISSUE_TEXT = {
   en: {},
 };
 
+const BM_PROFILES = {"nl": {"single_new_small_apartment": "Een bewoner in nieuw, klein appartement", "single_old_small_apartment": "Een bewoner in oud, klein appartement", "multi_old_small_apartment": "Twee of meer bewoners in oud, klein appartement", "single_old_small_terraced": "Een bewoner in oude, kleine rijwoning", "single_old_medium_terraced": "Een bewoner in oude, middelgrote rijwoning", "multi_old_small_terraced": "Twee of meer bewoners in oude, kleine rijwoning", "multi_new_medium_terraced": "Twee of meer bewoners in nieuwe, middelgrote rijwoning", "multi_old_medium_terraced": "Twee of meer bewoners in oude, middelgrote rijwoning", "multi_old_large_terraced": "Twee of meer bewoners in oude, grote rijwoning", "multi_old_large_detached": "Twee of meer bewoners in oude, grote vrijstaande woning"}, "en": {"single_new_small_apartment": "One occupant, new small apartment", "single_old_small_apartment": "One occupant, old small apartment", "multi_old_small_apartment": "Two or more occupants, old small apartment", "single_old_small_terraced": "One occupant, old small terraced house", "single_old_medium_terraced": "One occupant, old medium terraced house", "multi_old_small_terraced": "Two or more occupants, old small terraced house", "multi_new_medium_terraced": "Two or more occupants, new medium terraced house", "multi_old_medium_terraced": "Two or more occupants, old medium terraced house", "multi_old_large_terraced": "Two or more occupants, old large terraced house", "multi_old_large_detached": "Two or more occupants, old large detached house"}};
 const GLOSSARY = {
   nl: [
     ["°C bij verschillen", "Waar een verschil tussen twee temperaturen staat (stabiliteit, doorschieting, afwijking), betekent bijvoorbeeld 0,3 °C: drie tiende graad verschil. In oudere versies stond hier K (kelvin); een verschil van 1 K is precies 1 °C."],
@@ -2681,7 +2708,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     parts.push(this._t("reassure2"));
     if (this._known(v.annual_heating_gas)) {
-      parts.push(this._t("reassure3").replace("{m3}", this._fmtNumber(v.annual_heating_gas.value, 0)).replace("{ref}", this._fmtNumber(entry.assessment?.reference_household_gas || 1100, 0)));
+      parts.push(this._t("reassure3").replace("{m3}", this._fmtNumber(v.annual_heating_gas.value, 0)).replace("{ref}", this._fmtNumber(entry.result?.benchmark?.cbs_m3 || entry.assessment?.reference_household_gas || 1100, 0)));
     }
     return `<details class="card fold reassure"><summary><span class="sicon tone-info"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon></span><span class="ftitle">${esc(this._t("reassureTitle"))}</span></summary><div class="fbody">${parts.map((t) => `<p>${esc(t)}</p>`).join("")}</div></details>`;
   }
@@ -3341,6 +3368,31 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`;
   }
 
+  /** This home in a normal year next to similar households (CBS). */
+  _benchmarkBlock(entry) {
+    const b = entry.result?.benchmark;
+    if (!b || b.status === "not_gas") return "";
+    const head = `<h2>${esc(this._t("bmTitle"))}</h2>`;
+    if (b.status === "no_profile") return `${head}<div class="card"><p class="muted">${esc(this._t("bmNoProfile"))}</p></div>`;
+    if (b.status === "no_model") return `${head}<div class="card"><p class="muted">${esc(this._t("bmNoModel"))}</p></div>`;
+    const m3 = (v) => `${this._fmtNumber(v, 0)} m³`;
+    const label = (BM_PROFILES[this._lang] || BM_PROFILES.en)[b.profile] || b.profile;
+    const rows = [];
+    if (b.home_now_m3 != null) rows.push([this._t("bmHome"), m3(b.home_now_m3), b.model_days ? this._t("bmHomeNote").replace("{d}", b.model_days) : ""]);
+    if (b.home_before_m3 != null) rows.push([this._t("bmBefore"), m3(b.home_before_m3), ""]);
+    rows.push([this._t("bmCbs").replace("{profile}", label).replace("{year}", b.cbs_year).replace("{prov}", b.cbs_provisional ? this._t("bmProv") : ""), m3(b.cbs_m3), ""]);
+    const p = b.difference_pct ?? b.difference_before_pct;
+    const verdict = p == null ? "" : Math.abs(p) < 5 ? this._t("bmSame") : this._t(p < 0 ? "bmLess" : "bmMore").replace("{p}", Math.abs(p));
+    const unsure = b.validation_error_pct != null && b.validation_error_pct > 35 ? this._t("bmUncertain").replace("{v}", Math.round(b.validation_error_pct)) : "";
+    return `${head}<div class="card bm">
+      ${rows.map(([l, v, n]) => `<div class="metric static"><span class="mlabel">${esc(l)}${n ? `<br><small class="muted">${esc(n)}</small>` : ""}</span><span class="mvalue">${esc(v)}</span></div>`).join("")}
+      ${verdict ? `<p><b>${esc(verdict)}</b></p>` : ""}
+      ${unsure ? `<p class="warnline">${esc(unsure)}</p>` : ""}
+      <p class="muted small">${esc(this._t("bmExplain").replace("{dd}", this._fmtNumber(b.normal_degree_days ?? 0, 0)))}</p>
+      <p class="muted small">${esc(b.source || "")}</p>
+    </div>`;
+  }
+
   _detailsTab(entry, currency) {
     const v = entry.result?.values || {};
     const recs = entry.recommendations || [];
@@ -3357,6 +3409,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <h2>${esc(this._t("advice"))} (${recs.length})</h2>
       ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
       ${this._referenceBlock(entry)}
+      ${this._benchmarkBlock(entry)}
       <h2>${esc(this._t("dataQuality"))} (${allIssues.length})</h2>
       <div class="card">
         <div class="metric static"><span class="mlabel">${esc(this._t("dataQuality"))}</span><span class="mvalue">${entry.result?.data_quality == null ? esc(this._t("unknown")) : `${esc(this._fmtNumber(entry.result.data_quality, 0))} %`}</span></div>

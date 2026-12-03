@@ -34,13 +34,15 @@
           "house_type": "Woningtype",
           "construction_year": "Bouwjaar",
           "insulation": "Isolatieniveau",
-          "heating_system": "Afgiftesysteem"
+          "heating_system": "Afgiftesysteem",
+          "comparison_profile": "Vergelijk met (CBS-huishouden)"
         },
         "data_description": {
           "house_type": "Soort woning; alleen voor schattingen zolang er weinig data is.",
           "construction_year": "Bouwjaar; alleen voor schattingen.",
           "insulation": "Hoe goed het huis geïsoleerd is; alleen voor schattingen.",
-          "heating_system": "Radiatoren, vloerverwarming of een mix. Vloerverwarming reageert trager, dus voorverwarmen begint eerder."
+          "heating_system": "Radiatoren, vloerverwarming of een mix. Vloerverwarming reageert trager, dus voorverwarmen begint eerder.",
+          "comparison_profile": "Profiel van vergelijkbare huishoudens om je jaarverbruik aan gas mee te vergelijken (cijfers van het CBS). Kies het profiel dat het meest op jouw woning en huishouden lijkt; alleen gebruikt op de detailpagina."
         }
       }
     },
@@ -81,13 +83,15 @@
           "house_type": "Woningtype",
           "construction_year": "Bouwjaar",
           "insulation": "Isolatieniveau",
-          "heating_system": "Afgiftesysteem"
+          "heating_system": "Afgiftesysteem",
+          "comparison_profile": "Vergelijk met (CBS-huishouden)"
         },
         "data_description": {
           "house_type": "Soort woning; alleen voor schattingen zolang er weinig data is.",
           "construction_year": "Bouwjaar; alleen voor schattingen.",
           "insulation": "Hoe goed het huis geïsoleerd is; alleen voor schattingen.",
-          "heating_system": "Radiatoren, vloerverwarming of een mix. Vloerverwarming reageert trager, dus voorverwarmen begint eerder."
+          "heating_system": "Radiatoren, vloerverwarming of een mix. Vloerverwarming reageert trager, dus voorverwarmen begint eerder.",
+          "comparison_profile": "Profiel van vergelijkbare huishoudens om je jaarverbruik aan gas mee te vergelijken (cijfers van het CBS). Kies het profiel dat het meest op jouw woning en huishouden lijkt; alleen gebruikt op de detailpagina."
         }
       },
       "analysis": {
@@ -332,6 +336,20 @@
         "control": "Regeling gepauzeerd of daglimiet bereikt",
         "weekly": "Weekoverzicht (maandagochtend)",
         "airing": "Raam of deur open: de kamer is afgekoeld tot het doel (je kunt weer dichtdoen)"
+      }
+    },
+    "comparison_profile": {
+      "options": {
+        "single_new_small_apartment": "Een bewoner in nieuw, klein appartement",
+        "single_old_small_apartment": "Een bewoner in oud, klein appartement",
+        "multi_old_small_apartment": "Twee of meer bewoners in oud, klein appartement",
+        "single_old_small_terraced": "Een bewoner in oude, kleine rijwoning",
+        "single_old_medium_terraced": "Een bewoner in oude, middelgrote rijwoning",
+        "multi_old_small_terraced": "Twee of meer bewoners in oude, kleine rijwoning",
+        "multi_new_medium_terraced": "Twee of meer bewoners in nieuwe, middelgrote rijwoning",
+        "multi_old_medium_terraced": "Twee of meer bewoners in oude, middelgrote rijwoning",
+        "multi_old_large_terraced": "Twee of meer bewoners in oude, grote rijwoning",
+        "multi_old_large_detached": "Twee of meer bewoners in oude, grote vrijstaande woning"
       }
     }
   },

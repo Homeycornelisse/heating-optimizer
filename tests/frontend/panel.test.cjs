@@ -27,6 +27,11 @@ const check = (name, ok, detail = "") => {
 function scored() {
   const d = clone(BASE);
   const e = d.entries[0];
+  e.result.benchmark = {
+    status: "ok", profile: "single_new_small_apartment", source: "CBS, De energierekening januari 2026 (aardgasverbruik per profielgroep)",
+    cbs_year: 2024, cbs_m3: 550, cbs_provisional: true, home_now_m3: 505, home_before_m3: null,
+    difference_pct: -8, normal_degree_days: 1487, model_days: 86, validation_error_pct: 59.2, confidence: "low",
+  };
   e.assessment = {
     score: 57, verdict: "poor", season: "heating", season_mode: "auto",
     reasons: [
@@ -221,6 +226,9 @@ async function shot(page, name) {
     const det = await shadow(page, "return root.textContent");
     check(`${vname}: reference history and savings with margin shown`,
       /Referentiemodel/.test(det) && /f6e5d4c3b2a1/.test(det) && /a1b2c3d4e5f6/.test(det) && /Geschatte besparing/.test(det) && /\(2 tot 15\)/.test(det), "");
+    check(`${vname}: similar households: home in a normal year, CBS profile, verdict, source`,
+      /Vergelijkbare huishoudens/.test(det) && /Een bewoner in nieuw, klein appartement \(CBS 2024, voorlopig\)/.test(det)
+      && /505 m³/.test(det) && /550 m³/.test(det) && /8 % minder gas/.test(det) && /nog onzeker|Nog onzeker/.test(det) && /De energierekening/.test(det), "");
     ov = await noOverflow(page);
     check(`${vname}: no horizontal overflow (details)`, ov.ok, ov.wide.join(", "));
     await shot(page, `${vname}-details`);
