@@ -130,3 +130,18 @@ def test_quality_score_bounds():
     series = ts([20.0] * 10)
     _, report = clean_temperature_series(series, window_start=T, window_end=T + timedelta(minutes=50))
     assert 0 <= quality_score(report) <= 100
+
+
+def test_repeated_problem_of_one_kind_counts_once_in_the_score():
+    """Nine jumps of a thermostat measuring its radiator are one problem, not 0 %."""
+    from heating_core.models.results import DataIssue, IssueSeverity
+    from heating_core.validation.quality import QualityReport
+
+    def issue(code, sev=IssueSeverity.WARNING):
+        return DataIssue(code, "climate.x", sev, "test")
+
+    report = QualityReport("climate.x", total_samples=500, valid_samples=500, coverage=0.95)
+    report.issues = [issue("implausible_step") for _ in range(9)] + [issue("implausible_heating_rate")] * 2
+    assert quality_score(report) == pytest.approx(95 - 10 - 10)
+    report.issues.append(issue("gap", IssueSeverity.INFO))
+    assert quality_score(report) == pytest.approx(75)  # info costs nothing

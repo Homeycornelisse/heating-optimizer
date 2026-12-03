@@ -2,6 +2,21 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.7] - 2026-12-03
+
+Bevat ook alles van 0.18.0-beta.6 (bediening vanuit het paneel), dat niet
+apart is uitgebracht.
+
+### Opgelost
+- **Datakwaliteit 0 % terwijl er gewoon data was.** Elke waarschuwing kostte
+  10 punten, zonder grens: negen keer dezelfde sprong van een thermostaat die
+  zijn eigen radiator meet, gaf 0 %. Nu telt elk soort probleem één keer. De
+  periodes zelf blijven uitgesloten van de analyse.
+- **"Ruimte wordt warm gehouden door de rest van de woning" bij een ruimte
+  met een radiator zonder thermostaatkop.** Die ruimte wordt door die
+  radiator verwarmd zodra de ketel brandt; het advies verschijnt daar niet
+  meer.
+
 ## [0.18.0-beta.6] - 2026-12-03
 
 ### Toegevoegd

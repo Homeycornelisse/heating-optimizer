@@ -217,8 +217,8 @@ def analyze_home(data: HomeData) -> HomeResult:
     issues = data.issues
     profiles = [analyze_room(r) for r in data.rooms]
     recs: list[Recommendation] = []
-    for p in profiles:
-        recs.extend(room_recommendations(p, data.comfort))
+    for p, room in zip(profiles, data.rooms, strict=True):
+        recs.extend(room_recommendations(p, data.comfort, uncontrolled_radiator=room.uncontrolled_radiator))
     for room in data.rooms:
         rec = uncontrolled_overheating(room, data.heating_hours, others=data.rooms)
         if rec is not None:

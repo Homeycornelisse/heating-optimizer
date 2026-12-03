@@ -37,8 +37,11 @@ def _no_money(note: str) -> Value:
 
 
 def room_recommendations(
-    profile: RoomThermalProfile, limits: ComfortLimits | None = None
+    profile: RoomThermalProfile, limits: ComfortLimits | None = None, *, uncontrolled_radiator: bool = False
 ) -> list[Recommendation]:
+    """Advice for one room. ``uncontrolled_radiator``: the room has a radiator
+    without thermostat head, which heats it whenever the boiler runs; its
+    "temperature without own heating" is then not heat from other rooms."""
     limits = limits or ComfortLimits()
     recs: list[Recommendation] = []
 
@@ -199,7 +202,7 @@ def room_recommendations(
 
     # 6. Strong coupling to the rest of the house ------------------------------
     eq = profile.equilibrium_offset
-    if eq.is_known and eq.value is not None and eq.value >= 8 and profile.cooling_segments:
+    if eq.is_known and eq.value is not None and eq.value >= 8 and profile.cooling_segments and not uncontrolled_radiator:
         recs.append(
             Recommendation(
                 code="heat_from_neighbours",
