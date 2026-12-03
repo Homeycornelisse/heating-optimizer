@@ -21,10 +21,22 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
   (hersteltijd, afkoelsnelheid, verwarmingsuren, afwijking van het doel), het
   comfortadvies als voortgangsbalk, de adviezen, en alle overige meetwaarden
   ingeklapt. Uitleg bij de grafiek achter een (i).
+- **Nieuw tabblad Ketel** (de ketel stond eerst onder Instellingen): wat de
+  ketel nu doet (brander, pomp of stand-by) met het oordeel over pendelen,
+  een tijdlijn van de laatste 24 uur (brander en alleen pomp), tegels voor
+  starts per graaddag, branderstarts, brandduur, mediane brandduur, warm
+  water en stroom, en een ring met waar de brandertijd heen ging. De
+  uitgebreide uitleg (betrouwbaarheid, pendelen, gas, aanvoertemperatuur)
+  staat ingeklapt onder "Meer over de ketel". Bij een onbetrouwbare detectie
+  zegt de kop dat eerlijk in plaats van twijfelachtige getallen te tonen.
+- Instellingen toont voor de ketel alleen nog een korte kaart met knoppen
+  naar het tabblad Ketel en de ketelgegevens.
 
 ### Opgelost
 - De grafiek van een ruimte zonder grafiekdata gaf een scriptfout bij het
   openen.
+- Na het laden van de keteldata werd het scherm niet ververst als je op het
+  tabblad Ketel stond: het bleef op "Laden…" hangen.
 
 ## [0.18.0-beta.11] - 2026-12-03
 

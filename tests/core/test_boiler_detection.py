@@ -470,3 +470,15 @@ def test_load_below_the_burner_minimum_explains_unavoidable_cycling():
     assert c["contributors"][0]["code"] == "load_below_minimum" and c["contributors"][0]["party"] == "installer"
     # without a rating plate: no load verdict at all, not a guess
     assert analyze(BoilerInputs(T0, end, DetectionParams(66), power=samples, gas=gas, demand=demand)).load is None
+
+
+def test_timeline_for_the_panel_lists_burner_and_pump_only_periods():
+    """Six 3-minute burns 20 min after the start, 7-minute pump pauses: minutes from the window start."""
+    states = [(20, STANDBY)] + [(3, BURNER), (7, PUMP)] * 6 + [(20, STANDBY)]
+    samples, truth, end = trace(states)
+    d = analyze(BoilerInputs(T0, end, DetectionParams(66), power=samples)).as_dict()
+    burner = d["timeline"]["burner"]
+    assert len(burner) == 6
+    assert burner[0][0] == pytest.approx(20, abs=0.3) and burner[0][1] == pytest.approx(23, abs=0.3)
+    assert burner[1][0] == pytest.approx(30, abs=0.3)
+    assert len(d["timeline"]["pump_only"]) >= 5

@@ -335,12 +335,12 @@ async function shot(page, name) {
 
     // 6. boiler page, detection unreliable (threshold inside the pump band): no verdict, a suggestion
     const toSettings = async (pg) => {
-      await shadow(pg, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Instellingen|Settings/.test(t.textContent))?.click()");
+      await shadow(pg, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /^(Ketel|Boiler)$/.test(t.textContent.trim()))?.click()");
       await pg.waitForTimeout(600);
     };
     ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.unreliable }));
     await toSettings(page);
-    const bt = await shadow(page, "return root.querySelector('.card.boiler')?.textContent || ''");
+    const bt = await shadow(page, "return root.querySelector('.content')?.textContent || ''");
     check(`${vname}: boiler says the burner is estimated from power`, /Geschat op basis van elektrisch vermogen/.test(bt), "");
     check(`${vname}: unreliable detection gives no cycling verdict`, /geen oordeel: detectie onbetrouwbaar/.test(bt) && !/herhaald vermoedelijk pendelen/.test(bt), "");
     check(`${vname}: threshold in the pump band explained, gas rate impossible for this burner`, /ligt in een vast vermogensniveau/.test(bt) && /minder dan zijn laagste stand/.test(bt), "");
@@ -364,7 +364,7 @@ async function shot(page, name) {
     // 7. boiler page, reliable detection: cycling with causes; English
     ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable, lang: "en" }));
     await toSettings(page);
-    const rt = await shadow(page, "return root.querySelector('.card.boiler')?.textContent || ''");
+    const rt = await shadow(page, "return root.querySelector('.content')?.textContent || ''");
     check(`${vname}: reliable detection, repeated cycling, installer`, /repeated suspected short cycling/.test(rt) && /qualified installer/.test(rt), "");
     check(`${vname}: load below the burner minimum explained`, /cannot go below 8(\.0)? kW/.test(rt) && /lowest burner setting 8(\.0)? kW/.test(rt), "");
     check(`${vname}: causes point at the boiler side`, /the boiler switches itself on and off/.test(rt) && /Shadow estimate/.test(rt), "");

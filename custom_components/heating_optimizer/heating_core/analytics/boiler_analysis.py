@@ -176,6 +176,14 @@ class BoilerAnalysis:
                 "room_hours": round(self.room_hours, 2) if self.room_hours is not None else None,
             },
             "activity": {k: round(v, 1) for k, v in self.classes.items()},
+            # For the panel's 24-hour timeline: periods as minutes from the
+            # window start (burner, and pump running without burner).
+            "timeline": {
+                "burner": [[round((ps - inp.start).total_seconds() / 60, 1), round((pe - inp.start).total_seconds() / 60, 1)]
+                           for ps, pe in det.burner[:2000]] if det.burner_known else None,
+                "pump_only": [[round((ps - inp.start).total_seconds() / 60, 1), round((pe - inp.start).total_seconds() / 60, 1)]
+                              for ps, pe in det.pump_only[:2000]] if det.burner_known else None,
+            },
             "dhw": {"status": self.dhw_status, "reason": self.dhw_reason,
                     "minutes": self.classes.get("dhw_likely"), "possible_minutes": self.classes.get("dhw_possible")},
             "water": self.water.as_dict() if self.water is not None else None,

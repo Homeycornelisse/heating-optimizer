@@ -406,6 +406,9 @@ const I18N = {
     dfHotWaterName: "warm water en koken",
     dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
     dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
+    bkLast24: "Laatste 24 uur", bkBurner: "brander", bkPumpOnly: "alleen pomp (wacht)", bkStartsLine: "{n} starts in 24 uur · meestal {m} min branden",
+    bkWhere: "Waar ging de brandertijd heen", bkMore: "Meer over de ketel", bkOpen: "Naar het tabblad Ketel", bkHeat: "verwarmen", bkDhw: "warm water", bkOther: "overig",
+    bkUnsure: "onzeker", bkWeakLine: "Detectie nog onbetrouwbaar: zie het voorstel onder Meer over de ketel.", bkNoTimeline: "Geen brandermomenten bekend: stel een stroommeting of branderdrempel in.",
     rmLearned: "Wat de app over deze ruimte geleerd heeft", rmLearning: "nog aan het leren", rmAll: "Alle meetwaarden", rmToday: "Temperatuur en warmtevraag",
     rmComfortProgress: "{d} van {n} dagen gemeten · advies over {l} dagen",
     ctlPlanComfort: "Comfort tot {t}, dan {e}°", ctlPlanEco: "{c}° vanaf {t}", ctlPlanPresence: "{c}° zodra er iemand is, anders {e}°",
@@ -520,7 +523,7 @@ const I18N = {
     whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
     noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
     maxOffset: "Maximale compensatie van de thermostaatmeting",
-    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_settings: "Instellingen", tab_details: "Details",
+    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_boiler: "Ketel", tab_settings: "Instellingen", tab_details: "Details",
     needsAttention: "punten vragen aandacht", needsAttentionOne: "punt vraagt aandacht", allGood: "Alles in orde",
     awayNow: "iedereen weg", awayActive: "Afwezigheidsstand actief: iedereen is weg, geregelde ruimtes staan op eco.", moreAdvice: "Alle adviezen staan onder Details.",
     showAll: "Toon ook waarden die nog onbekend zijn", hiddenUnknown: "nog onbekende waarden verborgen",
@@ -924,6 +927,9 @@ const I18N = {
     dfHotWaterName: "hot water and cooking",
     dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
     dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
+    bkLast24: "Last 24 hours", bkBurner: "burner", bkPumpOnly: "pump only (waiting)", bkStartsLine: "{n} starts in 24 hours · usually {m} min burning",
+    bkWhere: "Where the burner time went", bkMore: "More about the boiler", bkOpen: "Go to the Boiler tab", bkHeat: "heating", bkDhw: "hot water", bkOther: "other",
+    bkUnsure: "uncertain", bkWeakLine: "Detection not reliable yet: see the suggestion under More about the boiler.", bkNoTimeline: "No burner periods known: set up a power meter or burner threshold.",
     rmLearned: "What the app learned about this room", rmLearning: "still learning", rmAll: "All measurements", rmToday: "Temperature and heat demand",
     rmComfortProgress: "{d} of {n} days measured · advice in {l} days",
     ctlPlanComfort: "Comfort until {t}, then {e}°", ctlPlanEco: "{c}° from {t}", ctlPlanPresence: "{c}° when someone is there, else {e}°",
@@ -1038,7 +1044,7 @@ const I18N = {
     whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
     noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
     maxOffset: "Maximum compensation of the thermostat reading",
-    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_settings: "Settings", tab_details: "Details",
+    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_boiler: "Boiler", tab_settings: "Settings", tab_details: "Details",
     needsAttention: "things need attention", needsAttentionOne: "thing needs attention", allGood: "All good",
     awayNow: "everybody away", awayActive: "Away mode active: everybody is away, controlled rooms are at eco.", moreAdvice: "All recommendations are under Details.",
     showAll: "Also show values that are still unknown", hiddenUnknown: "unknown values hidden",
@@ -2864,7 +2870,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const cy = a?.cycling?.status;
     const ctone = { ok: "good", suspected: "warn", repeated: "bad" }[cy] || "muted";
     const pills = cy && cy !== "not_applicable" ? `<span class="pill tone-${ctone}"><i></i>${esc(this._t("bCycle"))}: ${esc(this._t("cycShort_" + cy))}</span>` : "";
-    return `<div class="kpi kboiler" data-tab="settings" title="${esc(this._t("kBoilerOpen"))}">
+    return `<div class="kpi kboiler" data-tab="boiler" title="${esc(this._t("kBoilerOpen"))}">
       <div class="klabel"><ha-icon icon="mdi:water-boiler"></ha-icon>${esc(this._t("kBoiler"))}</div>
       <div class="kvalue"><i class="vdot tone-${state[0]}"></i>${esc(state[1])}</div>
       ${subs.length ? `<div class="ksub">${esc(subs.join(" · "))}</div>` : ""}${flowLine}${pills}</div>`;
@@ -3229,7 +3235,95 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     this._boilerAt = Date.now();
     this._boilerLoading = false;
-    if ((this._tab === "settings" || this._tab === "overview") && !this._modal) this._render();
+    if (["settings", "overview", "boiler"].includes(this._tab) && !this._modal) this._render();
+  }
+
+  /** The Boiler tab: what it does now, a 24-hour timeline, tiles, where the burner time went, details folded. */
+  _boilerTab(entry) {
+    const r = this._boiler;
+    this._loadBoiler();
+    if (!r) return `<div class="ovcard" style="margin-top:12px"><p class="muted">${esc(this._t("loading"))}</p></div>`;
+    if (r.error) return `<div class="ovcard" style="margin-top:12px"><p class="warnline">${esc(r.error)}</p></div>`;
+    const b = r.boiler || {};
+    const a = r.analysis;
+    const n1 = (v, d = 1) => this._fmtNumber(v, d);
+    const weak = a && a.method === "indirect" && ["low", "insufficient"].includes(a.reliability?.level);
+    const name = b.brand || b.model ? [b.brand, b.model].filter(Boolean).join(" ") : this._t("bUnknown");
+    const pic = b.photo ? `<img class="bkpic" src="${esc(b.photo)}" alt="">` : `<div class="bkpic"><ha-icon icon="mdi:water-boiler"></ha-icon></div>`;
+    const state = r.burner_now === true ? ["heat", "mdi:fire", this._t("bNowBurn")] : r.now ? ["mute", "mdi:pump", r.burner_now === false ? this._t("bNowPump") : this._t("bOn")] : ["mute", "mdi:power-sleep", this._t("bNowIdle")];
+    const cy = a?.cycling?.status;
+    const cyPill = cy && cy !== "not_applicable" ? `<span class="opill ${{ ok: "good", suspected: "warn", repeated: "bad" }[cy] || "mute"}">${esc(this._t("cycShort_" + cy))}</span>` : "";
+    const starts = a?.starts?.confirmed ?? a?.starts?.estimated;
+    const med = a?.burner?.median_minutes;
+    const line = weak ? this._t("bkWeakLine") : starts != null && med != null ? this._t("bkStartsLine").replace("{n}", starts).replace("{m}", n1(med)) : "";
+    const hero = `<div class="ovcard bkhero">
+        <div class="bkrow">${pic}<div class="bktext"><div class="omid">${esc(state[2])}</div>
+          <div class="osub">${r.power_now != null ? `${esc(n1(r.power_now, 0))} W · ` : ""}${esc(name)}</div></div>
+          <button class="iconbtn" data-boiler-edit="1" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>
+        ${cyPill || line ? `<div class="bkline">${cyPill}<span class="osub">${esc(line)}</span></div>` : ""}
+      </div>`;
+    // 24-hour timeline
+    let timeline = "";
+    const tl = a?.timeline;
+    if (a && tl && tl.burner) {
+      const total = (a.period?.hours || 24) * 60;
+      const seg = (list, cls) => (list || []).map(([x, y]) => `<i class="${cls}" style="left:${(x / total) * 100}%;width:${Math.max(0.15, ((y - x) / total) * 100)}%"></i>`).join("");
+      const t = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+      const mid = a.period ? new Date((new Date(a.period.start).getTime() + new Date(a.period.end).getTime()) / 2).toISOString() : null;
+      timeline = `<div class="ovcard">${this._oinfo(this._t("bkLast24"), `<p>${esc(this._t(a.method === "direct" ? "bConfirmed" : "bEstimated"))}</p>`)}
+        <div class="bktl">${seg(tl.pump_only, "p")}${seg(tl.burner, "b")}</div>
+        <div class="bkticks"><span>${a.period ? esc(t(a.period.start)) : ""}</span><span>${mid ? esc(t(mid)) : ""}</span><span>${esc(this._t("ctlNow"))}</span></div>
+        <div class="olegend"><span><b style="background:#f57c00"></b>${esc(this._t("bkBurner"))}</span><span><b style="background:rgba(127,127,127,.35)"></b>${esc(this._t("bkPumpOnly"))}</span>${weak ? `<span style="color:var(--warning-color,#b26a00);font-weight:600">${esc(this._t("bUncertainPill"))}</span>` : ""}</div></div>`;
+    } else if (a) {
+      timeline = `<div class="ovcard">${this._oinfo(this._t("bkLast24"))}<p class="muted">${esc(this._t("bkNoTimeline"))}</p></div>`;
+    }
+    // tiles
+    const tile = (label, value, sub, pill) => `<div class="ovcard">${this._oinfo(label)}<div class="omid">${value}</div>${sub ? `<div class="osub">${esc(sub)}</div>` : ""}${pill || ""}</div>`;
+    const tiles = [];
+    const st = entry.result?.use_week?.starts;
+    if (st && st.status === "ok" && st.week_per_degree_day != null) {
+      const p = st.difference_pct;
+      tiles.push(tile(this._t("ovStarts"), esc(n1(st.week_per_degree_day)), this._t("ovPerDd"),
+        st.before_per_degree_day != null ? `<span class="opill ${p > 10 ? "bad" : p < -10 ? "good" : "mute"}">${esc(this._t("ovWas").replace("{v}", n1(st.before_per_degree_day)))}</span>` : ""));
+    }
+    const unc = weak ? `<span class="opill warn">${esc(this._t("bUncertainPill"))}</span>` : "";
+    const u = (sub) => (weak ? [sub, this._t("bUncertain")].filter(Boolean).join(" · ") : sub);
+    if (a?.method === "direct" && a.starts?.confirmed != null) tiles.push(tile(this._t("bStartsConf"), esc(a.starts.confirmed), "", ""));
+    else if (a?.starts?.estimated != null) tiles.push(tile(this._t("bStartsEst"), esc(a.starts.estimated), u(this._t("bRaw").replace("{n}", a.starts.raw ?? "–")), unc));
+    if (a?.burner?.hours != null) tiles.push(tile(this._t("bBurnHours"), `${esc(n1(a.burner.hours))} ${esc(this._t("hourShort"))}`, u(a.burner.mean_minutes != null ? this._t("bMeanRun").replace("{m}", n1(a.burner.mean_minutes)) : ""), unc));
+    if (med != null) tiles.push(tile(this._t("bMedian"), `${esc(n1(med))} min`, u(""), unc));
+    if (a?.dhw) tiles.push(tile(this._t("bDhw"), a.dhw.status === "unknown" || a.dhw.minutes == null ? "–" : `${esc(n1(a.dhw.minutes, 0))} min`, "", ""));
+    if (r.kwh_24h != null) tiles.push(tile(this._t("bCost"), `${esc(n1(r.kwh_24h, 2))} kWh`, r.cost_24h != null ? this._money(r.cost_24h, entry.currency) : "", ""));
+    if (r.flow != null) tiles.push(tile(this._t("bFlow"), `${esc(n1(r.flow))} °C`, r.return != null ? `${this._t("bReturn")} ${n1(r.return)} °C` : "", ""));
+    // where the burner time went (donut)
+    let donut = "";
+    const act = a?.activity || {};
+    const heat = act.space_heating || 0, dhw = (act.dhw_likely || 0) + (act.dhw_possible || 0), other = (act.keep_warm || 0) + (act.unassigned || 0);
+    const sum = heat + dhw + other;
+    if (sum > 0) {
+      const C = 2 * Math.PI * 30;
+      let off = 0;
+      const arc = (v, color) => { const len = (v / sum) * C; const el = `<circle cx="40" cy="40" r="30" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 40 40)"/>`; off += len; return v > 0 ? el : ""; };
+      const pct = (v) => `${Math.round((v / sum) * 100)}%`;
+      donut = `<div class="ovcard">${this._oinfo(this._t("bkWhere"))}<div class="bkdonut">
+        <svg viewBox="0 0 80 80" width="96" height="96">${arc(heat, "#f57c00")}${arc(dhw, "#5aa0e6")}${arc(other, "rgba(127,127,127,.45)")}
+          <text x="40" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="var(--primary-text-color, #212121)">${esc(n1(sum / 60))} ${esc(this._t("hourShort"))}</text></svg>
+        <div class="olegend" style="flex-direction:column;gap:6px"><span><b style="background:#f57c00"></b>${esc(pct(heat))} ${esc(this._t("bkHeat"))}</span><span><b style="background:#5aa0e6"></b>${esc(pct(dhw))} ${esc(this._t("bkDhw"))}</span>${other ? `<span><b style="background:rgba(127,127,127,.45)"></b>${esc(pct(other))} ${esc(this._t("bkOther"))}</span>` : ""}</div></div></div>`;
+    }
+    const notes = [];
+    if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
+    if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
+    if (!b.power_entity && !b.flow_entity && !b.burner_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
+    const method = a ? `<p class="muted">${esc(a.method === "direct" ? this._t("bConfirmed") : a.method === "indirect" ? this._t("bEstimated") : "")}${a.basis === "activity" ? ` ${esc(this._t("bActivityOnly"))}` : ""}</p>` : "";
+    const more = `${method}${a ? this._reliabilityBlock(a) : ""}${a ? this._activityBlock(a) : ""}${this._dhwBlock(r)}${a ? this._cyclingBlock(a, r.causes) : ""}${this._gasBlock(r.gas)}${this._maxFlowBlock(r)}`;
+    return `<div class="bkgrid">
+        <div class="bk-hero">${hero}</div>
+        <div class="bk-tl">${timeline}</div>
+        <div class="bk-tiles"><div class="bktiles">${tiles.join("")}</div></div>
+        <div class="bk-donut">${donut}</div>
+      </div>
+      ${notes.join("")}
+      ${more ? `<div class="ovcard card boiler bkmore"><div class="olabel" style="margin-bottom:4px">${esc(this._t("bkMore"))}</div>${more}</div>` : ""}`;
   }
 
   _boilerCard() {
@@ -3619,7 +3713,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <h2>${esc(this._rl("rooms"))}</h2>
       <div class="card">${roomList}<div class="sactions"><button class="zbtn act" data-room-edit="">${esc(this._rl("addRoom"))}</button></div></div>
       <h2>${esc(this._t("bTitle"))}</h2>
-      ${this._boilerCard()}
+      <div class="card"><div class="sactions"><button class="zbtn act" data-tab="boiler">${esc(this._t("bkOpen"))}</button><button class="zbtn" data-boiler-edit="1">${esc(this._rl("edit"))}</button></div></div>
       <h2>${esc(this._t("notifications"))}</h2>
       <div class="card">
         ${n.enabled
@@ -3797,6 +3891,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         overview: () => this._overviewTab(entry, currency),
         rooms: () => this._roomsTab(entry, currency),
         control: () => this._controlTab(entry),
+        boiler: () => this._boilerTab(entry),
         settings: () => this._settingsTab(entry),
         details: () => this._detailsTab(entry, currency),
       }[tab]();
@@ -3813,8 +3908,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="last">${esc(this._t("lastAnalysis"))}: ${esc(last)}</div>
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
-      <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
-      <div class="content ${["overview", "control", "rooms"].includes(this._tab || "overview") ? "wide" : ""}">${body}</div>
+      <nav class="tabs">${["overview", "rooms", "control", "boiler", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
+      <div class="content ${["overview", "control", "rooms", "boiler"].includes(this._tab || "overview") ? "wide" : ""}">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
@@ -3958,6 +4053,28 @@ class HeatingOptimizerPanel extends HTMLElement {
 }
 
 const STYLE = `
+  /* ---------- boiler tab (0.18.0-beta.12) ---------- */
+  .bkgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 12px 0 14px; align-items: start; }
+  .bkrow { display: flex; align-items: center; gap: 14px; }
+  .bkpic { width: 58px; height: 58px; border-radius: 16px; background: rgba(245,124,0,.13); display: grid; place-items: center; object-fit: cover; flex: none; color: #e86f00; }
+  .bkpic ha-icon { --mdc-icon-size: 32px; }
+  .bktext { flex: 1; min-width: 0; } .bktext .omid { margin-top: 0; }
+  .bkline { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .bkline .opill { margin: 0; }
+  .bktl { position: relative; height: 26px; border-radius: 8px; background: rgba(127,127,127,.1); margin-top: 12px; overflow: hidden; }
+  .bktl i { position: absolute; top: 0; bottom: 0; }
+  .bktl i.p { background: rgba(127,127,127,.35); }
+  .bktl i.b { background: #f57c00; }
+  .bkticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary-text-color, #666b72); margin: 4px 0 8px; }
+  .bktiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .bktiles .ovcard { padding: 14px; }
+  .bkdonut { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+  .bkmore { padding: 12px 16px; }
+  @media (min-width: 1000px) {
+    .bkgrid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "hero donut" "tl tl" "tiles tiles"; }
+    .bk-hero { grid-area: hero; } .bk-tl { grid-area: tl; } .bk-tiles { grid-area: tiles; } .bk-donut { grid-area: donut; }
+    .bktiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  }
   /* ---------- rooms tab (0.18.0-beta.12) ---------- */
   .rsel { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; margin-bottom: 10px; scrollbar-width: none; }
   .rselbtn { font: inherit; font-size: 14px; display: inline-flex; gap: 8px; align-items: baseline; white-space: nowrap; border: 1px solid var(--divider-color, #e3e5e8); background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
