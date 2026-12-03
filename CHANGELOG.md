@@ -14,6 +14,17 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
   regel. Op tablet twee en op computer drie kaarten naast elkaar.
 - Een ruimte op aanwezigheid waarvan alle aanwezigheidssensoren
   onbeschikbaar zijn, krijgt een waarschuwing op de kaart.
+- **Nieuw tabblad Ruimtes**: bovenaan een rij knoppen om een ruimte te
+  kiezen (met de temperatuur nu); vanuit het overzicht kom je direct bij de
+  aangetikte ruimte. Per ruimte: naam, status en plan, de live tegels, de
+  grafiek (24 uur, 48 uur, 7 dagen), vier tegels met wat de app geleerd heeft
+  (hersteltijd, afkoelsnelheid, verwarmingsuren, afwijking van het doel), het
+  comfortadvies als voortgangsbalk, de adviezen, en alle overige meetwaarden
+  ingeklapt. Uitleg bij de grafiek achter een (i).
+
+### Opgelost
+- De grafiek van een ruimte zonder grafiekdata gaf een scriptfout bij het
+  openen.
 
 ## [0.18.0-beta.11] - 2026-12-03
 

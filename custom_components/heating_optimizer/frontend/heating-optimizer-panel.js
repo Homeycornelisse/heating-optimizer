@@ -406,6 +406,8 @@ const I18N = {
     dfHotWaterName: "warm water en koken",
     dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
     dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
+    rmLearned: "Wat de app over deze ruimte geleerd heeft", rmLearning: "nog aan het leren", rmAll: "Alle meetwaarden", rmToday: "Temperatuur en warmtevraag",
+    rmComfortProgress: "{d} van {n} dagen gemeten · advies over {l} dagen",
     ctlPlanComfort: "Comfort tot {t}, dan {e}°", ctlPlanEco: "{c}° vanaf {t}", ctlPlanPresence: "{c}° zodra er iemand is, anders {e}°",
     ctlPlanOverride: "Met de hand tot {t}", ctlFollowsOwn: "volgt het eigen schema van de thermostaat", ctlNow: "nu",
     ctlSensorOffline: "Aanwezigheidssensor offline: {n}. De ruimte blijft op eco tot hij weer werkt.",
@@ -922,6 +924,8 @@ const I18N = {
     dfHotWaterName: "hot water and cooking",
     dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
     dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
+    rmLearned: "What the app learned about this room", rmLearning: "still learning", rmAll: "All measurements", rmToday: "Temperature and heat demand",
+    rmComfortProgress: "{d} of {n} days measured · advice in {l} days",
     ctlPlanComfort: "Comfort until {t}, then {e}°", ctlPlanEco: "{c}° from {t}", ctlPlanPresence: "{c}° when someone is there, else {e}°",
     ctlPlanOverride: "By hand until {t}", ctlFollowsOwn: "follows the thermostat's own schedule", ctlNow: "now",
     ctlSensorOffline: "Presence sensor offline: {n}. The room stays on eco until it works again.",
@@ -1756,14 +1760,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="rcstep"><button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="-0.5" aria-label="${esc(this._t("cooler"))}" title="${esc(this._t("cooler"))}">−</button>
         <b>${t == null ? "–" : esc(f1(t)) + "°"}</b>
         <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="0.5" aria-label="${esc(this._t("warmer"))}" title="${esc(this._t("warmer"))}">+</button></div></div>`;
-    const next = c.schedule_next ? new Date(c.schedule_next).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }) : null;
-    let plan = "";
-    if (mode === "off") plan = this._t("ctlFollowsOwn");
-    else if (override && c.paused_until) plan = this._t("ctlPlanOverride").replace("{t}", new Date(c.paused_until).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }));
-    else if (c.schedule_source === "times" && c.comfort_times && c.comfort_times[0] === c.comfort_times[1]) plan = this._t("ctlPlanNone");
-    else if (c.schedule_source === "presence") plan = this._t("ctlPlanPresence").replace("{c}", f1(c.comfort)).replace("{e}", f1(c.eco));
-    else if (next && c.schedule_state === "on") plan = this._t("ctlPlanComfort").replace("{t}", next).replace("{e}", f1(c.eco));
-    else if (next) plan = this._t("ctlPlanEco").replace("{c}", f1(c.comfort)).replace("{t}", next);
+    const plan = this._planLine(c, mode);
     // presence-only room whose sensors are all unavailable
     const pres = c.presence?.sensors || [];
     const presDead = c.schedule_source === "presence" && pres.length && pres.every((id) => ["unavailable", "unknown", undefined].includes(this._hass.states[id]?.state));
@@ -1775,6 +1772,20 @@ class HeatingOptimizerPanel extends HTMLElement {
       ${presWarn}${warn}
       <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
     </div>`;
+  }
+
+  /** The room's plan in one line: "Comfort until 01:00, then 15°", "No comfort time today", ... */
+  _planLine(c, mode) {
+    const f1 = (v) => this._fmtNumber(v, 1);
+    const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+    const next = c.schedule_next ? hm(c.schedule_next) : null;
+    if (mode === "off" || !c.enabled) return this._t("ctlFollowsOwn");
+    if (c.pause_reason === "override" && c.override != null && c.paused_until) return this._t("ctlPlanOverride").replace("{t}", hm(c.paused_until));
+    if (c.schedule_source === "times" && c.comfort_times && c.comfort_times[0] === c.comfort_times[1]) return this._t("ctlPlanNone");
+    if (c.schedule_source === "presence") return this._t("ctlPlanPresence").replace("{c}", f1(c.comfort)).replace("{e}", f1(c.eco));
+    if (next && c.schedule_state === "on") return this._t("ctlPlanComfort").replace("{t}", next).replace("{e}", f1(c.eco));
+    if (next) return this._t("ctlPlanEco").replace("{c}", f1(c.comfort)).replace("{t}", next);
+    return "";
   }
 
   /** Today's comfort periods as a 24-hour strip (comfort warm, eco cool), with a marker for now. */
@@ -2303,30 +2314,49 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _roomCard(room, currency) {
     const p = room.profile;
-    const open = this._openRooms.has(room.room_id);
     const s = this._roomState(room);
+    const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+    const mode = this._data?.entries?.[0]?.control?.mode;
     const issues = p ? p.issues.filter((i) => i.severity !== "info") : [];
+    const plan = c ? this._planLine(c, mode) : "";
+    const h = this._roomTones(room, s).heat;
+    // four learned facts as tiles
+    const facts = ["recovery_minutes_per_degree", "cooling_rate", "heating_hours_per_day", "setpoint_deviation"].map((k) => {
+      const v = p?.values?.[k];
+      const txt = v && v.confidence !== "insufficient" ? this._fmtValue(k, v, currency) : null;
+      const label = (METRICS[this._lang]?.[k] || METRICS.en[k] || [k])[0];
+      return `<div class="rfact"><div class="olabel">${esc(label)}</div><div class="rfv">${txt == null ? "–" : esc(txt)}</div>${txt == null ? `<div class="osub">${esc(this._t("rmLearning"))}</div>` : ""}</div>`;
+    }).join("");
+    const ca = p?.comfort_advice;
+    const comfort = room.comfort_text ? `<div class="ovcard">${this._oinfo(this._t("comfortAdvice"))}
+        ${ca && ca.status === "learning"
+          ? `<div class="rprog"><i style="width:${Math.min(100, (ca.days / (ca.days_needed || 90)) * 100)}%"></i></div><div class="osub">${esc(this._t("rmComfortProgress").replace("{d}", ca.days).replace("{n}", ca.days_needed || 90).replace("{l}", Math.max(0, (ca.days_needed || 90) - ca.days)))}</div>`
+          : `<p class="rctext">${esc(room.comfort_text)}</p>`}</div>` : "";
     return `
-      <details class="room card" data-room="${esc(room.room_id)}" ${open ? "open" : ""}>
+      <details class="room card ovcard" data-room="${esc(room.room_id)}" open>
         <summary class="rhead">
           <div class="rtitle">
-            <ha-icon class="ricon" icon="mdi:door"></ha-icon>
             <span class="rname">${esc(room.name)}</span>
-            ${(() => { const h = this._roomTones(room, s).heat; return h.text && h.text !== "–" ? `<span class="pill tone-${h.tone}"><i></i>${esc(h.text)}</span>` : ""; })()}
+            ${h.text && h.text !== "–" ? `<span class="pill tone-${h.tone}"><i></i>${esc(h.text)}</span>` : ""}
             <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
-            ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(room.recommendations.length === 1 ? this._t("adviceOne") : this._t("advice").toLowerCase())}</span>` : ""}
-            <span class="chev">▾</span>
           </div>
+          ${plan ? `<div class="osub">${esc(plan)}</div>` : ""}
           <div class="live" id="live-${esc(room.room_id)}">${this._liveHtml(room)}</div>
         </summary>
-        <div class="rbody">
-          ${room.comfort_text ? `<div class="comfortadv"><ha-icon icon="mdi:thermometer-check"></ha-icon><div><strong>${esc(this._t("comfortAdvice"))}</strong><p>${esc(room.comfort_text)}</p></div></div>` : ""}
-          <div class="chartbox" id="chart-${esc(room.room_id)}">${open ? this._chartHtml(room) : ""}</div>
-          ${p ? this._groupedMetrics(p, currency) : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
-          ${p ? `<div class="metric static"><span class="mlabel">${esc(this._t("roomQuality"))}</span><span class="mvalue">${esc(this._fmtNumber(p.data_quality, 0))} %</span></div>` : ""}
+      </details>
+      <div class="rgrid">
+        <div class="ovcard rg-chart">${this._oinfo(this._t("rmToday"), `<p>${esc(this._t("chartHint"))}</p>`)}<div class="chartbox" id="chart-${esc(room.room_id)}">${this._chartHtml(room)}</div></div>
+        <div class="rg-side">
+          <div class="ovcard">${this._oinfo(this._t("rmLearned"))}<div class="rfacts">${facts}</div></div>
+          ${comfort}
           ${room.recommendations.map((r) => this._adviceCard(r, currency)).join("")}
-          ${issues.length ? `<h4>${esc(this._t("dataQuality"))}</h4>${this._issueList(issues)}` : ""}
         </div>
+      </div>
+      <details class="ovcard rall"><summary class="olabel">${esc(this._t("rmAll"))}</summary>
+        <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
+        ${p ? this._groupedMetrics(p, currency) : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
+        ${p ? `<div class="metric static"><span class="mlabel">${esc(this._t("roomQuality"))}</span><span class="mvalue">${esc(this._fmtNumber(p.data_quality, 0))} %</span></div>` : ""}
+        ${issues.length ? `<h4>${esc(this._t("dataQuality"))}</h4>${this._issueList(issues)}` : ""}
       </details>`;
   }
 
@@ -2534,6 +2564,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const c = this._charts[room.room_id];
     if (!box || !c || c.error) return;
     const svgBox = box.querySelector(".svgbox");
+    if (!svgBox) return; // no chart drawn (no data yet): nothing to bind
     const tip = box.querySelector(".tip");
     const slider = box.querySelector('input[type="range"]');
     let raf = 0;
@@ -3027,9 +3058,14 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _roomsTab(entry, currency) {
     if (!entry.rooms.length) return `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`;
-    return `
-      <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
-      ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
+    const sel = entry.rooms.find((r) => r.room_id === this._selRoom) || entry.rooms[0];
+    this._selRoom = sel.room_id;
+    this._openRooms = new Set([sel.room_id]); // the chart of the shown room is bound after rendering
+    const chips = entry.rooms.map((r) => {
+      const s = this._roomState(r);
+      return `<button class="rselbtn ${r.room_id === sel.room_id ? "act" : ""}" data-room-select="${esc(r.room_id)}">${esc(r.name)}<span>${s.now == null ? "" : esc(this._fmtNumber(s.now, 1)) + "°"}</span></button>`;
+    }).join("");
+    return `<div class="rsel">${chips}</div>${this._roomCard(sel, currency)}`;
   }
 
 
@@ -3778,7 +3814,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
       <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
-      <div class="content ${["overview", "control"].includes(this._tab || "overview") ? "wide" : ""}">${body}</div>
+      <div class="content ${["overview", "control", "rooms"].includes(this._tab || "overview") ? "wide" : ""}">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
@@ -3788,10 +3824,10 @@ class HeatingOptimizerPanel extends HTMLElement {
       el.addEventListener("click", () => {
         const room = el.dataset.roomLink;
         this._tab = room ? "rooms" : el.dataset.tab;
-        if (room) this._openRooms.add(room);
+        if (room) this._selRoom = room;
         try { localStorage.setItem("ho_tab", this._tab); } catch (e) { /* ignore */ }
         this._render();
-        if (room) this.shadowRoot.querySelector(`details.room[data-room="${CSS.escape(room)}"]`)?.scrollIntoView({ block: "start" });
+        if (room) window.scrollTo?.({ top: 0 });
       });
     });
     this.shadowRoot.querySelectorAll("input.showall").forEach((el) => el.addEventListener("change", () => {
@@ -3898,6 +3934,10 @@ class HeatingOptimizerPanel extends HTMLElement {
         else this._openSched.delete(el.dataset.schedRoom);
       });
     });
+    this.shadowRoot.querySelectorAll("[data-room-select]").forEach((el) => el.addEventListener("click", () => {
+      this._selRoom = el.dataset.roomSelect;
+      this._render();
+    }));
     this.shadowRoot.querySelectorAll("details.room").forEach((el) => {
       el.addEventListener("toggle", () => {
         const id = el.dataset.room;
@@ -3918,6 +3958,33 @@ class HeatingOptimizerPanel extends HTMLElement {
 }
 
 const STYLE = `
+  /* ---------- rooms tab (0.18.0-beta.12) ---------- */
+  .rsel { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; margin-bottom: 10px; scrollbar-width: none; }
+  .rselbtn { font: inherit; font-size: 14px; display: inline-flex; gap: 8px; align-items: baseline; white-space: nowrap; border: 1px solid var(--divider-color, #e3e5e8); background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .rselbtn span { color: var(--secondary-text-color, #666b72); font-size: 13px; }
+  .rselbtn.act { background: var(--primary-color, #03a9f4); border-color: var(--primary-color, #03a9f4); color: #fff; font-weight: 600; }
+  .rselbtn.act span { color: rgba(255,255,255,.85); }
+  details.room.ovcard { margin: 0 0 14px; padding: 16px; }
+  details.room.ovcard > summary { list-style: none; cursor: default; }
+  details.room.ovcard > summary::-webkit-details-marker { display: none; }
+  details.room.ovcard .rtitle { display: flex; align-items: center; gap: 10px; }
+  details.room.ovcard .rname { font-size: 20px; font-weight: 600; }
+  details.room.ovcard .live { margin-top: 12px; }
+  .rgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .rg-side { display: grid; gap: 14px; min-width: 0; }
+  .rg-chart .chartbox { margin-top: 8px; }
+  .rg-chart .hint, .rg-chart .charttitle { display: none; }
+  .rfacts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .rfact { background: rgba(127,127,127,.07); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+  .rfact .olabel { font-size: 12px; }
+  .rfv { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .rprog { height: 8px; border-radius: 6px; background: rgba(127,127,127,.15); overflow: hidden; margin: 12px 0 6px; }
+  .rprog i { display: block; height: 100%; background: var(--primary-color, #03a9f4); border-radius: 6px; }
+  .rctext { font-size: 13.5px; margin: 8px 0 0; }
+  .rall { margin-top: 14px; }
+  .rall > summary { cursor: pointer; padding: 2px 0; }
+  .rg-side .advice, .rg-side .card { margin: 0; }
+  @media (min-width: 1000px) { .rgrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
   /* ---------- control tab (0.18.0-beta.12) ---------- */
   .content.wide .ctltop { margin-top: 10px; }
   .ctlsegs { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
