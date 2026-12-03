@@ -2,6 +2,19 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.12] - 2026-12-03
+
+### Gewijzigd
+- **Nieuw tabblad Regeling**: bovenaan de regeling (Uit/Schaduw/Actief) en
+  het seizoen als duidelijke schakelaars, met de uitleg achter een (i). Per
+  ruimte een kaart met een draaiknop (temperatuur nu, het doel als stip),
+  het doel met − en +, het plan in één regel ("Comfort tot 01:00, dan 15°",
+  "Vandaag geen comforttijd", "20° zodra er iemand is") en een strook van 24
+  uur met de comforttijd van vandaag. Een ruimte die je uitzet, wordt één
+  regel. Op tablet twee en op computer drie kaarten naast elkaar.
+- Een ruimte op aanwezigheid waarvan alle aanwezigheidssensoren
+  onbeschikbaar zijn, krijgt een waarschuwing op de kaart.
+
 ## [0.18.0-beta.11] - 2026-12-03
 
 Bevat ook 0.18.0-beta.10, dat niet apart is uitgebracht.

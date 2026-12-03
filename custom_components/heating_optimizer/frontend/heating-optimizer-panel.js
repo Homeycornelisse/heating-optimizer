@@ -406,6 +406,11 @@ const I18N = {
     dfHotWaterName: "warm water en koken",
     dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
     dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
+    ctlPlanComfort: "Comfort tot {t}, dan {e}°", ctlPlanEco: "{c}° vanaf {t}", ctlPlanPresence: "{c}° zodra er iemand is, anders {e}°",
+    ctlPlanOverride: "Met de hand tot {t}", ctlFollowsOwn: "volgt het eigen schema van de thermostaat", ctlNow: "nu",
+    ctlSensorOffline: "Aanwezigheidssensor offline: {n}. De ruimte blijft op eco tot hij weer werkt.",
+    ctlSt_heat: "Verwarmt", ctlSt_comfort: "Comfort", ctlSt_eco: "Eco", ctlSt_off: "Uit", ctlSt_override: "Met de hand", ctlSt_window: "Raam open", ctlSt_preheat: "Voorverwarmen",
+    ctlModeLabel: "Automatische regeling", ctlSeasonLabel: "Seizoen", ctlPlanNone: "Vandaag geen comforttijd",
     ovWeekLabel: "Gas deze week, vergeleken met normaal bij dit weer",
     ovUsed: "{m} m³ gebruikt", ovExpected: "{e} m³ verwacht",
     ovMore: "Meer dan normaal", ovLess: "Minder dan normaal", ovSame: "Normaal", ovSpread: "Normale schommeling",
@@ -917,6 +922,11 @@ const I18N = {
     dfHotWaterName: "hot water and cooking",
     dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
     dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
+    ctlPlanComfort: "Comfort until {t}, then {e}°", ctlPlanEco: "{c}° from {t}", ctlPlanPresence: "{c}° when someone is there, else {e}°",
+    ctlPlanOverride: "By hand until {t}", ctlFollowsOwn: "follows the thermostat's own schedule", ctlNow: "now",
+    ctlSensorOffline: "Presence sensor offline: {n}. The room stays on eco until it works again.",
+    ctlSt_heat: "Heating", ctlSt_comfort: "Comfort", ctlSt_eco: "Eco", ctlSt_off: "Off", ctlSt_override: "By hand", ctlSt_window: "Window open", ctlSt_preheat: "Preheating",
+    ctlModeLabel: "Automatic control", ctlSeasonLabel: "Season", ctlPlanNone: "No comfort time today",
     ovWeekLabel: "Gas this week, compared with usual for this weather",
     ovUsed: "{m} m³ used", ovExpected: "{e} m³ expected",
     ovMore: "More than usual", ovLess: "Less than usual", ovSame: "As usual", ovSpread: "Normal spread",
@@ -1698,51 +1708,91 @@ class HeatingOptimizerPanel extends HTMLElement {
     const c = entry.control?.rooms?.[room.room_id];
     if (!c) return "";
     const s = this._roomState(room);
-    const st = this._statusWord(room, s);
     const d = c.decision;
     const mode = entry.control.mode;
-    const reason = d ? this._reasonText(d.reason) : this._t("noDecision");
-    const next = this._nextText(c);
-    const icons = [];
-    const srcIcon = { times: "mdi:clock-outline", own: "mdi:calendar-week", schedule: "mdi:calendar-clock", presence: "mdi:account-clock" }[c.schedule_source];
-    if (srcIcon) icons.push(`<ha-icon icon="${srcIcon}" title="${esc(this._sourceText(c))}"></ha-icon>`);
-    if (c.presence) {
-      const on = c.presence.heat_on_presence || c.presence.eco_on_absence;
-      const occ = c.presence.occupied === true ? "mdi:account" : c.presence.occupied === false ? "mdi:account-off-outline" : "mdi:account-question-outline";
-      if (on) icons.push(`<ha-icon icon="${occ}" title="${esc(this._t("presenceTitle"))}"></ha-icon>`);
-    }
-    if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
-    if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
-    const unconfigured = !this._hasComfortSource(c);
-    const warn = c.paused_until || c.no_effect_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
-    return `
-      <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
-        <div class="rchead">
-          <span class="rcname">${esc(room.name)}</span>
-          <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
-          ${this._batteryIcon(room)}
-          <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
-          <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
-        </div>
-        <div class="rcbody">
-          <div class="rctemp">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small>°C</small></div>
-          <div class="rcside">
-            ${(() => {
-              const t = this._shownTarget(room, c, s);
-              return `<div class="rctarget">${esc(this._t("goal"))}
-                <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="-0.5" aria-label="${esc(this._t("cooler"))}" title="${esc(this._t("cooler"))}">−</button>
-                <b>${t == null ? (s.off ? esc(this._t("off")) : "–") : esc(this._fmtNumber(t, 1)) + " °C"}</b>
-                <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="0.5" aria-label="${esc(this._t("warmer"))}" title="${esc(this._t("warmer"))}">+</button></div>`;
-            })()}
-            ${(() => { const h = this._roomTones(room, s).heat; return `<div class="rcstatus pill tone-${h.tone}"><i></i>${esc(h.text)}${s.pct ? ` · ${esc(this._fmtNumber(s.pct, 0))} %` : ""}</div>`; })()}
-          </div>
-        </div>
-        <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
-        ${unconfigured
-          ? `<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button>`
-          : `<div class="rcfoot"><span class="chip ${d?.reason || ""}">${esc(reason)}</span>${next ? `<span class="muted">${esc(this._t("nextChange"))} ${esc(next)}</span>` : ""}<span class="rcicons">${icons.join("")}</span></div>`}
-        ${warn}
+    const f1 = (v) => this._fmtNumber(v, 1);
+    const head = (pill) => `<div class="rchead">
+        <span class="rcname">${esc(room.name)}</span>
+        <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
+        ${this._batteryIcon(room)}
+        <span class="rcright">${pill}
+        <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
+        <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button></span>
       </div>`;
+    // switched off for this room: one line, the thermostat follows its own schedule
+    if (!c.enabled) {
+      return `<div class="rcard ovcard off">${head("")}
+        <div class="rcoff"><b>${s.now == null ? "–" : esc(f1(s.now)) + "°"}</b> <span class="osub">${esc(this._t("ctlFollowsOwn"))}</span></div></div>`;
+    }
+    if (!this._hasComfortSource(c) && mode !== "off") {
+      return `<div class="rcard ovcard">${head("")}<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button></div>`;
+    }
+    const paused = c.paused_until && c.pause_reason;
+    const override = c.pause_reason === "override" && c.override != null;
+    const reason = d?.reason;
+    const ecoLike = ["eco", "coast", "absent", "away", "summer", "window_open", "no_effect"].includes(reason);
+    const status = reason === "window_open" ? ["warn", "mdi:window-open-variant", "ctlSt_window"]
+      : override || paused ? ["mute", "mdi:hand-back-right-outline", "ctlSt_override"]
+      : s.heating ? ["heat", "mdi:fire", "ctlSt_heat"]
+      : reason === "preheat" ? ["heat", "mdi:clock-fast", "ctlSt_preheat"]
+      : ecoLike ? ["mute", "mdi:weather-night", "ctlSt_eco"]
+      : ["good", "mdi:check", "ctlSt_comfort"];
+    const pill = `<span class="opill ${status[0]}"><ha-icon icon="${status[1]}"></ha-icon>${esc(this._t(status[2]))}</span>`;
+    // dial: current temperature on a 12-24 °C arc, the target as a dot
+    const lo = 12, hi = 24, R = 46, C = 2 * Math.PI * R, arc = 0.75 * C;
+    const frac = (v) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+    const color = s.heating ? "#f57c00" : ecoLike ? "#2a7fd4" : "var(--primary-color, #03a9f4)";
+    const goal = override ? c.override : d?.setpoint ?? s.target;
+    const ang = (v) => (135 + 270 * frac(v)) * Math.PI / 180;
+    const dot = goal != null ? `<circle cx="${55 + R * Math.cos(ang(goal))}" cy="${55 + R * Math.sin(ang(goal))}" r="5" fill="var(--card-background-color, #fff)" stroke="var(--primary-text-color, #212121)" stroke-width="2.5"/>` : "";
+    const dial = `<svg class="rcdial" viewBox="0 0 110 110" width="110" height="110" aria-hidden="true">
+        <circle cx="55" cy="55" r="${R}" fill="none" stroke="rgba(127,127,127,.18)" stroke-width="9" stroke-dasharray="${arc} ${C}" transform="rotate(135 55 55)" stroke-linecap="round"/>
+        ${s.now != null ? `<circle cx="55" cy="55" r="${R}" fill="none" stroke="${color}" stroke-width="9" stroke-dasharray="${Math.max(1, arc * frac(s.now))} ${C}" transform="rotate(135 55 55)" stroke-linecap="round"/>` : ""}
+        ${dot}
+        <text x="55" y="58" text-anchor="middle" font-size="24" font-weight="700" fill="var(--primary-text-color, #212121)">${s.now == null ? "–" : esc(f1(s.now)) + "°"}</text>
+        <text x="55" y="76" text-anchor="middle" font-size="11" fill="var(--secondary-text-color, #666)">${esc(this._t("ctlNow"))}</text></svg>`;
+    const t = this._shownTarget(room, c, s);
+    const target = `<div class="rctarget"><span class="olabel">${esc(this._t("goal"))}</span>
+        <div class="rcstep"><button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="-0.5" aria-label="${esc(this._t("cooler"))}" title="${esc(this._t("cooler"))}">−</button>
+        <b>${t == null ? "–" : esc(f1(t)) + "°"}</b>
+        <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="0.5" aria-label="${esc(this._t("warmer"))}" title="${esc(this._t("warmer"))}">+</button></div></div>`;
+    const next = c.schedule_next ? new Date(c.schedule_next).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }) : null;
+    let plan = "";
+    if (mode === "off") plan = this._t("ctlFollowsOwn");
+    else if (override && c.paused_until) plan = this._t("ctlPlanOverride").replace("{t}", new Date(c.paused_until).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" }));
+    else if (c.schedule_source === "times" && c.comfort_times && c.comfort_times[0] === c.comfort_times[1]) plan = this._t("ctlPlanNone");
+    else if (c.schedule_source === "presence") plan = this._t("ctlPlanPresence").replace("{c}", f1(c.comfort)).replace("{e}", f1(c.eco));
+    else if (next && c.schedule_state === "on") plan = this._t("ctlPlanComfort").replace("{t}", next).replace("{e}", f1(c.eco));
+    else if (next) plan = this._t("ctlPlanEco").replace("{c}", f1(c.comfort)).replace("{t}", next);
+    // presence-only room whose sensors are all unavailable
+    const pres = c.presence?.sensors || [];
+    const presDead = c.schedule_source === "presence" && pres.length && pres.every((id) => ["unavailable", "unknown", undefined].includes(this._hass.states[id]?.state));
+    const presWarn = presDead ? `<div class="rcwarn"><ha-icon icon="mdi:motion-sensor-off"></ha-icon><span>${esc(this._t("ctlSensorOffline").replace("{n}", pres.map((id) => this._hass.states[id]?.attributes?.friendly_name || id).join(", ")))}</span></div>` : "";
+    const warn = c.paused_until && !override || c.no_effect_until ? this._pauseLine(room, c) : override ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
+    return `<div class="rcard ovcard ${presDead ? "alert" : ""}">${head(pill)}
+      <div class="rcmain">${dial}<div class="rcside">${target}${plan ? `<div class="osub">${esc(plan)}</div>` : ""}</div></div>
+      ${this._dayStrip(c)}
+      ${presWarn}${warn}
+      <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
+    </div>`;
+  }
+
+  /** Today's comfort periods as a 24-hour strip (comfort warm, eco cool), with a marker for now. */
+  _dayStrip(c) {
+    const hm = (t) => { const [h, m] = String(t).split(":").map(Number); return Number.isFinite(h) ? h + (m || 0) / 60 : null; };
+    let blocks = null;
+    if (c.schedule_source === "times" && c.comfort_times) {
+      const [a, b] = c.comfort_times.map(hm);
+      if (a != null && b != null) blocks = a === b ? [] : a < b ? [[a, b]] : [[0, b], [a, 24]];
+    } else if (c.schedule_source === "own" && Array.isArray(c.own_schedule)) {
+      const day = (new Date().getDay() + 6) % 7;
+      blocks = (c.own_schedule[day] || []).map(([x, y]) => [hm(x), hm(y) || 24]).filter(([x, y]) => x != null && y > x);
+    }
+    if (!blocks) return "";
+    const now = new Date();
+    const pos = ((now.getHours() + now.getMinutes() / 60) / 24) * 100;
+    const segs = blocks.map(([x, y]) => `<i style="left:${(x / 24) * 100}%;width:${((y - x) / 24) * 100}%"></i>`).join("");
+    return `<div class="rcstrip">${segs}<span style="left:${pos}%"></span></div><div class="rcticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
   }
 
   _controlTab(entry) {
@@ -1771,22 +1821,20 @@ class HeatingOptimizerPanel extends HTMLElement {
         .replace("{p}", (ch.change_pct > 0 ? "+" : "") + ch.change_pct + "%").replace("{k}", this._t("change_" + ch.kind));
       if (det.relearn) limitLine += " " + this._t("limitRelearn");
     }
-    const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}${lim?.value != null ? ` · ${esc(this._t("limitShort").replace("{t}", this._fmtNumber(lim.value, 1)))}` : ""}`;
+    const seasonNow = `${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C ${esc(this._t("outdoor72"))}` : ""}${lim?.value != null ? ` · ${esc(this._t("limitShort").replace("{t}", this._fmtNumber(lim.value, 1)))}` : ""}`;
+    const explain = `<p>${esc(this._t(`modeHelp_${c.mode}`))}</p><p>${esc(limitLine)}</p>`;
     return `
-      <div class="card ctl">
-        <div class="ctlrow">
-          <div><div class="clabel">${esc(this._t("control"))}</div><div class="segs">${modes}</div></div>
-          <div><div class="clabel">${esc(this._t("season"))}</div><div class="segs">${seasons}</div></div>
+      <div class="ovcard ctltop">
+        <div class="ctlsegs">
+          <div><div class="olabel">${esc(this._t("ctlModeLabel"))}</div><div class="segs">${modes}</div></div>
+          <div><div class="olabel">${esc(this._t("ctlSeasonLabel"))}</div><div class="segs">${seasons}</div></div>
           <button class="iconbtn big" data-modal="home" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
         </div>
-        <p class="body14">${seasonNow}</p>
-        <details class="fold inline"><summary><span class="ftitle">${esc(this._t("explain"))}</span></summary><div class="fbody">
-          <p class="muted">${esc(this._t(`modeHelp_${c.mode}`))}</p>
-          <p class="muted">${esc(limitLine)}</p></div></details>
+        <details class="oinfo" style="margin-top:10px"><summary><span class="olabel">${seasonNow}</span><span class="ibtn">i</span></summary><div class="oexplain">${explain}</div></details>
         ${c.away ? `<p class="warnline">${esc(this._t("awayActive"))}</p>` : ""}
         ${c.bypass_hot?.length ? `<p class="okline">${esc(this._t("bypassActive").replace("{r}", c.bypass_hot.join(", ")))}</p>` : ""}
       </div>
-      <div class="rcards">${entry.rooms.map((r) => this._roomCtlCard(r, entry)).join("")}</div>`;
+      <div class="ctlgrid">${entry.rooms.map((r) => this._roomCtlCard(r, entry)).join("")}</div>`;
   }
 
   /* ------------------------------------------------------------- modals */
@@ -3730,7 +3778,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
       <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
-      <div class="content ${(this._tab || "overview") === "overview" ? "wide" : ""}">${body}</div>
+      <div class="content ${["overview", "control"].includes(this._tab || "overview") ? "wide" : ""}">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
@@ -3870,6 +3918,38 @@ class HeatingOptimizerPanel extends HTMLElement {
 }
 
 const STYLE = `
+  /* ---------- control tab (0.18.0-beta.12) ---------- */
+  .content.wide .ctltop { margin-top: 10px; }
+  .ctlsegs { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
+  .ctlsegs .segs { margin: 6px 0 0; display: inline-flex; gap: 2px; padding: 3px; border: none; border-radius: 12px; background: rgba(127,127,127,.14); }
+  .ctlsegs .seg { border-radius: 9px; padding: 7px 16px; color: var(--secondary-text-color, #666b72); font-weight: 500; }
+  .ctlsegs .seg.act, .ctlsegs .seg.act.off, .ctlsegs .seg.act.shadow, .ctlsegs .seg.act.active { background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .ctlsegs .iconbtn.big { margin-left: auto; }
+  .ctlgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 14px 0; align-items: start; }
+  .rcard.ovcard { margin: 0; }
+  .rcard .rchead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .rcard .rcname { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rcard .rcright { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+  .rcard .rcright .opill { margin: 0; }
+  .rcard .rcright .opill ha-icon { --mdc-icon-size: 15px; }
+  .rcmain { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 8px; }
+  .rcside .rctarget { display: block; }
+  .rcstep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 8px; }
+  .rcstep b { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+  .rcstep .stepbtn { width: 42px; height: 42px; font-size: 22px; margin: 0; border: 1.5px solid var(--divider-color, #e3e5e8); }
+  .rcstrip { position: relative; height: 10px; border-radius: 6px; background: #cfe2f6; margin-top: 12px; overflow: hidden; }
+  .rcstrip i { position: absolute; top: 0; bottom: 0; background: #ffc58a; }
+  .rcstrip span { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--primary-text-color, #212121); border-radius: 2px; }
+  .rcticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary-text-color, #666b72); margin-top: 3px; }
+  .rcwarn { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(217,138,0,.13); font-size: 13px; }
+  .rcwarn ha-icon { color: #c47a00; flex: none; }
+  .rcard.alert { border-color: rgba(217,138,0,.55); }
+  .rcard.off { padding: 12px 16px; }
+  .rcoff { margin-top: 4px; display: flex; gap: 8px; align-items: baseline; }
+  .rcoff b { font-size: 18px; }
+  .rcwhy { margin-top: 10px; font-size: 11.5px; color: var(--secondary-text-color, #666b72); }
+  @media (min-width: 700px) { .ctlgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .ctlgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   /* ---------- overview (0.18.0-beta.11): graphic cards, text behind (i) ---------- */
   .content.wide { max-width: 1240px; }
   .ovstatus { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
