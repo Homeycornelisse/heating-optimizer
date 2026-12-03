@@ -929,8 +929,7 @@ dagboek staan (§ 19):
 * **per ruimte**: uren warmtevraag deze week tegen dezelfde ruimte in de
   modelperiode, gecorrigeerd voor het weer met uren per graaddag (bij minder
   dan 10 graaddagen ervoor: uren per dag). Een ruimte die ervoor geen
-  warmte vroeg, krijgt al haar uren. Extra uren × gas per uur warmtevraag
-  van het huis (§ 19) = een schatting in m³. De gemiddelde kamertemperatuur
+  warmte vroeg, krijgt al haar uren. De gemiddelde kamertemperatuur
   ervoor en nu staat erbij (gemeten). Het **gemeten** verschil in
   verwarmingsgas (totaal verschil min de post warm water) wordt over de
   ruimtes verdeeld naar hun extra uren warmtevraag. Geen meter meet gas per
