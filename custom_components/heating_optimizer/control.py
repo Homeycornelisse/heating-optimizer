@@ -114,6 +114,9 @@ class RoomControl:
     pause_reason: str | None = None
     #: room temperature the user chose in the panel (pause_reason "override")
     override: float | None = None
+    #: thermostat value set by hand elsewhere (pause_reason "manual_change"),
+    #: restored after an open window or door
+    hold_command: float | None = None
     #: the pause started while nobody was home (e.g. an "away" automation
     #: switched the thermostat off): it ends as soon as someone is home
     pause_while_away: bool = False
@@ -302,6 +305,7 @@ class ControlManager:
         room.paused_until = until
         room.pause_reason = "automation" if automation else "manual_change"
         room.override = None
+        room.hold_command = None if automation else new_sp
         room.pause_while_away = self._away_condition()
         details: dict[str, Any] = {"setpoint": new_sp, "until": until.isoformat()}
         if automation:
@@ -735,7 +739,7 @@ class ControlManager:
                 # automation must not keep the room cold after coming home.
                 room.paused_until = room.pause_reason = None
                 room.pause_while_away = False
-                room.override = None
+                room.override = room.hold_command = None
             if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
                 continue
             if not self.analysis_ready and decision.reason not in ("window_open", "away", "summer"):
@@ -745,6 +749,23 @@ class ControlManager:
                 # good setting (e.g. raise a coasting room back to comfort).
                 continue
             if room.paused_until:
+                held = self._held_decision(inp, room, decision)
+                climate = self.hass.states.get(rc.climate)
+                if climate is not None and climate.state == "off":
+                    held = None  # switched off by hand: never switched back on from here
+                if held is not None:
+                    # A hand-set value holds, but an open window or door still
+                    # turns the heating down; closed again: the hand value.
+                    room.decision = held
+                    command = held.command if held.command is not None else held.setpoint
+                    just_sent = (
+                        room.last_command is not None
+                        and room.last_command_at is not None
+                        and abs(room.last_command - command) < 0.05
+                        and now - room.last_command_at < ECHO_WINDOW
+                    )
+                    if not just_sent:  # a cloud thermostat reports late: do not repeat it meanwhile
+                        await self._apply(room_id, rc, room, inp, held, True)
                 continue
             # Window opened/closed or everybody left/came home: act at once.
             # Also when the reason changes (e.g. eco -> comfort because a
@@ -1171,11 +1192,31 @@ class ControlManager:
             return self._no_effect_guard(room_id, rc, room, inp, d, now)
         return d
 
+    @staticmethod
+    def _held_decision(inp: ControlInput, room: RoomControl, decision: Decision) -> Decision | None:
+        """What a room paused by a hand-set value should get now, or None to leave it.
+
+        Only for values set by hand (panel or the thermostat's own app), not
+        for a change by another automation. An open window or door (after its
+        delay) wins; otherwise the hand-set value, re-sent if something else
+        (such as the window) changed the thermostat.
+        """
+        if room.pause_reason == "override" and room.override is not None:
+            if decision.reason == "window_open":
+                return decision
+            return compensate(inp, Decision(room.override, "override"))
+        if room.pause_reason == "manual_change" and room.hold_command is not None:
+            if decision.reason == "window_open":
+                return decision
+            d = Decision(room.hold_command, "manual_change", command=room.hold_command, compensation="off")
+            return d
+        return None
+
     def resume(self, room_id: str) -> None:
         room = self.state.room(room_id)
         room.paused_until = room.pause_reason = None
         room.no_effect_until = room.full_since = None
-        room.override = None
+        room.override = room.hold_command = None
         # The user asked for it: act at once, not after the minimum interval.
         self.hass.async_create_task(self.async_evaluate(urgent_room=room_id), eager_start=True)
 
@@ -1207,7 +1248,7 @@ class ControlManager:
             room.pause_while_away = False
             d = compensate(self.build_input(room_id, rc, self._profile(room_id)), Decision(target, "override"))
             command = d.command if d.command is not None else target
-        room.override = target
+        room.override, room.hold_command = target, None
         data: dict[str, Any] = {"entity_id": rc.climate, ATTR_TEMPERATURE: command}
         if climate.state == "off" and "heat" in (climate.attributes.get("hvac_modes") or []):
             data["hvac_mode"] = "heat"

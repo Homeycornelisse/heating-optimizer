@@ -13,10 +13,18 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
   eerder terug. Met een ruimtesensor krijgt de thermostaat de gebruikelijke
   correctie. Met de regeling uit of op schaduw wordt alleen de thermostaat
   gezet, zoals vanuit zijn eigen app.
+- **Raam of deur open wint ook van een handmatige waarde.** Staat een raam
+  of deur langer open dan de ingestelde tijd, dan gaat de verwarming omlaag,
+  ook als de ruimte met de hand is ingesteld (in het paneel of in de app van
+  de thermostaat). Weer dicht: terug naar de handmatige waarde, of naar het
+  programma als die intussen is afgelopen. Een wijziging door een andere
+  automatisering en een met de hand uitgezette thermostaat blijven ongemoeid.
 
 ### Gewijzigd
 - "Hervatten" zet de ruimte meteen terug op het programma, ook als het
   laatste commando minder dan de minimale tijd tussen wijzigingen geleden was.
+- Een handmatige waarde wordt niet opnieuw gestuurd zolang een
+  (cloud)thermostaat hem nog niet heeft gemeld (10 minuten).
 
 ## [0.18.0-beta.5] - 2026-12-01
 
