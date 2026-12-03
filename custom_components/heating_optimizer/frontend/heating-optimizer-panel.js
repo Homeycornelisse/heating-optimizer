@@ -395,6 +395,28 @@ const I18N = {
     notHeating: "Verwarmt niet",
     roomQuality: "Datakwaliteit ruimte",
     comfortAdvice: "Comfortadvies",
+    stLine: "Ketelstarts: {w} per graaddag deze week, {b} vóór de regeling ({pct}). Per dag: {wd} tegen {bd}.",
+    stLineNoDd: "Ketelstarts per dag: {wd} deze week, {bd} vóór de regeling.",
+    stFew: "Ketelstarts: nog te weinig betrouwbaar getelde dagen om te vergelijken ({w} deze week, {b} ervoor). Dagen waarop de branderdetectie twijfelachtig was, tellen niet mee.",
+    dfTitle: "Waar komt het verschil vandaan?",
+    dfRoom: "{name}: {hb} → {hw} uur warmtevraag per dag, gemiddeld {tb} → {tw} °C",
+    dfHotWater: "Warm water en koken: {b} → {w} m³ per dag",
+    dfRest: "Niet toe te wijzen: {r} (andere ruimtes, schommeling van dag tot dag)",
+    dfMissing: "Te weinig gegevens van vóór de regeling voor: {list}",
+    dfHotWaterName: "warm water en koken",
+    dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
+    dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
+    uwTitle: "Gas deze week",
+    uwMore: "{pct}% meer dan normaal voor dit weer",
+    uwLess: "{pct}% minder dan normaal voor dit weer",
+    uwSame: "net als normaal voor dit weer",
+    uwSpread: " (binnen de normale schommeling)",
+    uwSub_reference: "Vergeleken met je verbruik vóór de automatische regeling, bij hetzelfde weer.",
+    uwSub_before_control: "Vergeleken met je verbruik vóór de automatische regeling, bij hetzelfde weer.",
+    uwSub_before_week: "Vergeleken met je verbruik van vóór deze week, bij hetzelfde weer.",
+    uwExplain: "Deze week ({from} t/m {until}) gebruikte je {m} m³ gas. Bij hetzelfde weer gebruikte je huis vroeger ongeveer {e} m³: {f} m³ vaste lasten (warm water en koken) en {h} m³ verwarming. Verschil: {d} m³. Een verschil tot {mg} m³ valt binnen de normale schommeling van dag tot dag. Dit is het model van je huis, geleerd uit {mfrom} t/m {muntil}: {b} m³ per dag vast, plus {s} m³ per graaddag (elke graad dat het buiten een dag kouder is dan {l} °C).",
+    uwDay: "{day}: {g} m³, verwacht {e} m³ ({o} °C buiten)",
+    uwRough: "Ruwe vergelijking: er is nog geen model van je huis (te weinig stookdagen).",
     bmTitle: "Vergelijkbare huishoudens",
     bmNoProfile: "Kies met welk soort huishouden je wilt vergelijken: Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Woning → Vergelijk met.",
     bmNoModel: "Nog te weinig stookdagen om je verbruik in een normaal jaar te schatten.",
@@ -870,6 +892,28 @@ const I18N = {
     notHeating: "Not heating",
     roomQuality: "Room data quality",
     comfortAdvice: "Comfort advice",
+    stLine: "Boiler starts: {w} per degree day this week, {b} before control ({pct}). Per day: {wd} against {bd}.",
+    stLineNoDd: "Boiler starts per day: {wd} this week, {bd} before control.",
+    stFew: "Boiler starts: too few reliably counted days to compare yet ({w} this week, {b} before). Days with a doubtful burner detection do not count.",
+    dfTitle: "Where does the difference come from?",
+    dfRoom: "{name}: {hb} → {hw} hours of heat demand a day, on average {tb} → {tw} °C",
+    dfHotWater: "Hot water and cooking: {b} → {w} m³ a day",
+    dfRest: "Not attributable: {r} (other rooms, day-to-day spread)",
+    dfMissing: "Too little data from before control for: {list}",
+    dfHotWaterName: "hot water and cooking",
+    dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
+    dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
+    uwTitle: "Gas this week",
+    uwMore: "{pct}% more than usual for this weather",
+    uwLess: "{pct}% less than usual for this weather",
+    uwSame: "as usual for this weather",
+    uwSpread: " (within the normal spread)",
+    uwSub_reference: "Compared with your use before automatic control, in the same weather.",
+    uwSub_before_control: "Compared with your use before automatic control, in the same weather.",
+    uwSub_before_week: "Compared with your use before this week, in the same weather.",
+    uwExplain: "This week ({from} to {until}) you used {m} m³ of gas. In the same weather your home used to need about {e} m³: {f} m³ fixed use (hot water and cooking) and {h} m³ heating. Difference: {d} m³. A difference up to {mg} m³ is within the normal day-to-day spread. This is your home's model, learned from {mfrom} to {muntil}: {b} m³ a day fixed, plus {s} m³ per degree day (every degree a day is colder outside than {l} °C).",
+    uwDay: "{day}: {g} m³, expected {e} m³ ({o} °C outside)",
+    uwRough: "Rough comparison: there is no model of your home yet (too few heating days).",
     bmTitle: "Similar households",
     bmNoProfile: "Choose which kind of household to compare with: Settings → Devices & services → Heating Optimizer → Configure → Home → Compare with.",
     bmNoModel: "Not enough heating days yet to estimate your use in a normal year.",
@@ -2644,9 +2688,11 @@ class HeatingOptimizerPanel extends HTMLElement {
         esc(this._t("kpiCostNowSub").replace("{day}", this._money(hc.per_day, currency)))));
       tiles.push(tile("mdi:thermometer-minus", this._t("kpiDegree"), `${esc(this._money(hc.per_degree_month, currency, 0))}<small> / ${esc(this._t("monthShort"))}</small>`, esc(this._t("kpiDegreeSub"))));
     }
+    const uw = entry.result?.use_week;
+    if (uw && uw.status === "ok") tiles.push(this._useWeekTile(uw));
     const w = v.gas_per_dd_week;
     const b = v.gas_per_dd_baseline;
-    if (w && w.value != null) {
+    if ((!uw || uw.status === "no_model") && w && w.value != null) {
       let main = esc(this._t("kpiUseNoBaseShort"));
       let cls = "";
       if (b && b.value) {
@@ -2660,7 +2706,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         .replace("{week}", this._fmtNumber(w.value, 2))
         .replace("{base}", b && b.value ? this._fmtNumber(b.value, 2) : "–")
         .replace("{limit}", entry.result?.values?.heating_limit?.value != null ? this._fmtNumber(entry.result.values.heating_limit.value, 1) : "18");
-      tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p></details>`);
+      tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p><p class="kexplain muted">${esc(this._t("uwRough"))}</p></details>`);
     }
     const bt = this._boilerKpi();
     if (bt) tiles.push(bt);
@@ -3366,6 +3412,62 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${this._savingsBlock(entry)}
         <button class="zbtn" data-ref-reset="1">${esc(this._t("refReset"))}</button>
       </div>`;
+  }
+
+  /** Boiler starts this week against before control (analytics/use_week.py). */
+  _startsLine(st) {
+    if (!st || st.status === "no_comparison") return "";
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    if (st.status === "too_few_days") return `<p class="kexplain muted small">${esc(this._t("stFew").replace("{w}", st.week_days).replace("{b}", st.before_days))}</p>`;
+    let text;
+    if (st.difference_pct != null) {
+      const pct = `${st.difference_pct > 0 ? "+" : ""}${st.difference_pct}%`;
+      text = this._t("stLine").replace("{w}", n(st.week_per_degree_day)).replace("{b}", n(st.before_per_degree_day)).replace("{pct}", pct);
+    } else {
+      text = this._t("stLineNoDd");
+    }
+    text = text.replace("{wd}", n(st.week_per_day)).replace("{bd}", n(st.before_per_day));
+    return `<p class="kexplain">${esc(text)}</p>`;
+  }
+
+  /** The items that explain this week's difference (analytics/difference.py). */
+  _diffBreakdown() {
+    const df = this._data?.entries?.[0]?.result?.difference;
+    if (!df || df.status !== "ok") return "";
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const m3 = (x) => (x == null ? "" : ` <b>${x > 0 ? "+" : ""}${esc(n(x))} m³</b>`);
+    const lines = df.items.map((i) => {
+      if (i.kind === "hot_water") return `<li>${esc(this._t("dfHotWater").replace("{b}", n(i.per_day_before, 2)).replace("{w}", n(i.per_day_week, 2)))}${m3(i.gas_m3)}</li>`;
+      const text = this._t("dfRoom").replace("{name}", i.name).replace("{hb}", n(i.hours_per_day_before)).replace("{hw}", n(i.hours_per_day_week))
+        .replace("{tb}", n(i.temperature_before)).replace("{tw}", n(i.temperature_week));
+      return `<li>${esc(text)}${m3(i.gas_m3)}</li>`;
+    });
+    if (Math.abs(df.rest_m3) >= 0.05) lines.push(`<li class="muted">${esc(this._t("dfRest").replace("{r}", `${df.rest_m3 > 0 ? "+" : ""}${n(df.rest_m3)} m³`))}</li>`);
+    const missing = (df.missing || []).map((x) => (x === "hot_water" ? this._t("dfHotWaterName") : x));
+    return `<div class="kexplain dfbox"><b>${esc(this._t("dfTitle"))}</b><ul>${lines.join("")}</ul>
+      ${missing.length ? `<p class="muted small">${esc(this._t("dfMissing").replace("{list}", missing.join(", ")))}</p>` : ""}
+      <p class="muted small">${esc(this._t(df.divided_by_hours ? "dfNote" : "dfNotDivided").replace("{h}", `${df.heating_difference_m3 > 0 ? "+" : ""}${n(df.heating_difference_m3)} m³`))}</p></div>`;
+  }
+
+  /** Overview tile: this week's gas against the home's own model, in the same weather. */
+  _useWeekTile(uw) {
+    const pct = uw.difference_pct;
+    let main = this._t("uwSame");
+    if (pct != null && Math.abs(pct) >= 5) main = this._t(pct > 0 ? "uwMore" : "uwLess").replace("{pct}", Math.abs(pct));
+    if (uw.within_margin && pct != null && Math.abs(pct) >= 5) main += this._t("uwSpread");
+    const cls = uw.within_margin || pct == null ? "" : pct >= 15 ? "bad" : pct <= -5 ? "good" : "";
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "short" });
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const m = uw.model || {};
+    const explain = this._t("uwExplain")
+      .replace("{from}", day(uw.week_from)).replace("{until}", day(uw.week_until))
+      .replace("{m}", n(uw.measured_m3)).replace("{e}", n(uw.expected_m3))
+      .replace("{f}", n(uw.expected_fixed_m3)).replace("{h}", n(uw.expected_heating_m3))
+      .replace("{d}", (uw.difference_m3 > 0 ? "+" : "") + n(uw.difference_m3)).replace("{mg}", n(uw.margin_m3))
+      .replace("{mfrom}", uw.model_from ? day(uw.model_from) : "–").replace("{muntil}", uw.model_until ? day(uw.model_until) : "–")
+      .replace("{b}", n(m.base, 2)).replace("{s}", n(m.slope, 3)).replace("{l}", n(m.limit, 1));
+    const rows = (uw.rows || []).map((r) => this._t("uwDay").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected)).replace("{o}", n(r.outdoor)));
+    return `<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("uwTitle"))}</div><div class="kvalue">${esc(main)}</div><div class="ksub">${esc(this._t("uwSub_" + (uw.method || "before_week")))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p><ul class="kexplain uwdays">${rows.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>${this._diffBreakdown()}${this._startsLine(uw.starts)}</details>`;
   }
 
   /** This home in a normal year next to similar households (CBS). */

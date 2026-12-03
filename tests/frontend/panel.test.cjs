@@ -27,6 +27,21 @@ const check = (name, ok, detail = "") => {
 function scored() {
   const d = clone(BASE);
   const e = d.entries[0];
+  e.result.use_week = {
+    status: "ok", method: "before_control", week_from: "2026-11-26", week_until: "2026-12-02", model_from: "2026-10-31", model_until: "2026-11-27",
+    days: 7, model: { base: 0.49, slope: 0.219, limit: 13.0, days: 28, rmse: 0.67 }, measured_m3: 28.45, expected_m3: 19.26, difference_m3: 9.19,
+    difference_pct: 48, expected_fixed_m3: 3.44, expected_heating_m3: 15.81, margin_m3: 3.49, within_margin: false,
+    rows: [{ day: "2026-11-29", outdoor: 3.2, degree_days: 9.8, gas: 6.555, expected: 2.635 }],
+    starts: { status: "ok", week_days: 6, before_days: 5, week_per_day: 88.5, before_per_day: 61.2, week_per_degree_day: 9.1, before_per_degree_day: 5.2, difference_pct: 75 },
+  };
+  e.result.difference = {
+    status: "ok", difference_m3: 9.19, explained_m3: 9.19, rest_m3: 0, heating_difference_m3: 6.99, divided_by_hours: true, missing: ["Badkamer"],
+    items: [
+      { kind: "room", name: "Kantoor", hours_per_day_before: 0, hours_per_day_week: 4.2, temperature_before: 15.5, temperature_week: 16.4, gas_m3: 3.5 },
+      { kind: "hot_water", per_day_before: 0.49, per_day_week: 0.8, gas_m3: 2.2 },
+      { kind: "room", name: "Woonkamer", hours_per_day_before: 5.4, hours_per_day_week: 4.9, temperature_before: 19.8, temperature_week: 20.6, gas_m3: 0.4 },
+    ],
+  };
   e.result.benchmark = {
     status: "ok", profile: "single_new_small_apartment", source: "CBS, De energierekening januari 2026 (aardgasverbruik per profielgroep)",
     cbs_year: 2024, cbs_m3: 550, cbs_provisional: true, home_now_m3: 505, home_before_m3: null,
@@ -186,6 +201,12 @@ async function shot(page, name) {
     // 1. scored home: coverage line, "Wat is gemeten", missing part with reason and need
     let { page, errors } = await open(browser, vp, scored());
     check(`${vname}: no script errors`, errors.length === 0, errors.join(" | "));
+    const tilesText = await shadow(page, "return [...root.querySelectorAll('.kpi')].map((k) => k.textContent).join(' | ')");
+    check(`${vname}: weekly tile compares with the home's own model`, /48% meer dan normaal voor dit weer/.test(tilesText) && /vóór de automatische regeling/.test(tilesText) && !/Gas per graaddag deze week/.test(tilesText), tilesText.slice(0, 300));
+    check(`${vname}: tile explains fixed use, heating, margin and the model`, /3,4 m³ vaste lasten/.test(tilesText) && /15,8 m³ verwarming/.test(tilesText) && /tot 3,5 m³/.test(tilesText), "");
+    check(`${vname}: breakdown names the rooms, hot water and the rest`, /Waar komt het verschil vandaan/.test(tilesText) && /Kantoor: 0,0 → 4,2 uur/.test(tilesText)
+      && /Warm water en koken: 0,49 → 0,80 m³ per dag/.test(tilesText) && !/Niet toe te wijzen/.test(tilesText) && /verdeeld naar de extra uren warmtevraag/.test(tilesText) && /Badkamer/.test(tilesText), tilesText.slice(tilesText.indexOf("Waar komt"), tilesText.indexOf("Waar komt") + 400));
+    check(`${vname}: boiler starts per degree day in the tile`, /Ketelstarts: 9,1 per graaddag deze week, 5,2 vóór de regeling \(\+75%\)/.test(tilesText) && /88,5 tegen 61,2/.test(tilesText), tilesText.slice(tilesText.indexOf("Ketelstarts"), tilesText.indexOf("Ketelstarts") + 200));
     const cov = await shadow(page, "return root.querySelector('.hcov')?.textContent || ''");
     check(`${vname}: coverage and reliability shown`, /Meetdekking 85%/.test(cov) && /betrouwbaarheid middel/.test(cov) && /grotendeels onderbouwd/.test(cov), cov);
     await shadow(page, "root.querySelector('details.hwhy').open = true");

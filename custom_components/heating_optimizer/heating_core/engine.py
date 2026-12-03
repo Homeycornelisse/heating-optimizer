@@ -104,6 +104,10 @@ class HomeResult:
     #: One row per complete day, for research exports: gas, weather, heat
     #: demand and how the day was used by the heating-limit model.
     daily_research: list[dict[str, Any]] = field(default_factory=list)
+    #: Where this week's difference comes from; see analytics/difference.py.
+    difference: dict[str, Any] = field(default_factory=dict)
+    #: This week's gas against the home's own gas model; see analytics/use_week.py.
+    use_week: dict[str, Any] = field(default_factory=dict)
     #: This home in a normal year next to similar households (CBS); see analytics/benchmark.py.
     benchmark: dict[str, Any] = field(default_factory=dict)
     #: Complete days found in this run, for the integration's daily log.
@@ -148,6 +152,8 @@ class HomeResult:
             "savings_breakdown": self.savings_breakdown,
             "daily_research": self.daily_research,
             "benchmark": self.benchmark,
+            "use_week": self.use_week,
+            "difference": self.difference,
             "gas_breakdown": self.gas_breakdown,
             "issues": [i.as_dict() for i in self.issues],
             "rooms": [r.as_dict() for r in self.rooms],
@@ -476,8 +482,35 @@ def analyze_home(data: HomeData) -> HomeResult:
         any_heat_demand=any_demand,
         gas_breakdown=gas_breakdown,
     )
-    result.new_room_days, result.new_house_days = _comfort_advice(data, profiles, gas_price_now, baseline_pool)
+    result.new_room_days, result.new_house_days, rooms_log, house_log, _per_room_hour = _comfort_advice(
+        data, profiles, gas_price_now, baseline_pool
+    )
     result.benchmark = _benchmark(data, limit_fit) if gas_source else {"status": "not_gas"}
+    if gas_source:
+        from .analytics.use_week import week_against_model
+
+        result.use_week = week_against_model(
+            [(d, g, sum(o) / len(o)) for d, g, o in raw_days],
+            data.now.astimezone(data.tz).date(),
+            reference=data.reference,
+            control_activated=data.control_activated,
+            limit=limit_fit.limit.value if limit_fit.limit.is_known else DD_BASE,
+        )
+        from .analytics.difference import explain_difference
+
+        result.difference = explain_difference(
+            result.use_week, rooms_log, house_log, {r.room_id: r.name for r in data.rooms}
+        )
+        from .analytics.use_week import starts_against_before
+
+        # outdoor mean per day for the starts of days before the week
+        out_by_day = {d.isoformat(): round(sum(o) / len(o), 2) for d, _g, o in raw_days}
+        house_with_outdoor = {
+            iso: {**rec, "outdoor": out_by_day[iso]} for iso, rec in house_log.items() if iso in out_by_day
+        }
+        result.use_week["starts"] = starts_against_before(house_with_outdoor, result.use_week)
+    else:
+        result.use_week = {"status": "not_gas"}
     return result
 
 
@@ -942,7 +975,11 @@ def _comfort_advice(data: HomeData, profiles, gas_price_now, baseline_pool):
                 hours, data.heating_hours, baseline_hours=baseline_pool or None, known_hours=data.demand_known_hours
             )
             if split.heating.value is not None:
-                new_house[day.isoformat()] = {"gas": round(split.heating.value, 3)}
+                total = sum(v for _, v in hours)
+                new_house[day.isoformat()] = {
+                    "gas": round(split.heating.value, 3),
+                    "other": round(max(0.0, total - split.heating.value), 3),  # hot water, cooking
+                }
 
     rooms_log = {
         rid: ca.merge_records(data.room_days.get(rid, {}), recs, today) for rid, recs in new_rooms.items()
@@ -957,7 +994,7 @@ def _comfort_advice(data: HomeData, profiles, gas_price_now, baseline_pool):
             gas_m3_per_room_hour=per_hour,
             gas_price=gas_price_now,
         )
-    return new_rooms, new_house
+    return new_rooms, new_house, rooms_log, house_log, per_hour
 
 
 def _dynamic_total(hourly: list[tuple[datetime, float]], price: TimeSeries) -> Value:

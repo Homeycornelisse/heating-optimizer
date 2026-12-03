@@ -894,3 +894,70 @@ Beide getallen zijn inclusief warm water en koken. Het CBS-getal is het
 werkelijke gemiddelde verbruik in dat jaar, niet omgerekend naar een normaal
 jaar. Voorspelt het gasmodel nieuwe dagen meer dan 35 % verkeerd, dan staat
 er "nog onzeker" bij. Verschil binnen 5 %: "ongeveer evenveel".
+
+## 21. Gas deze week tegen het eigen gasmodel (`analytics/use_week.py`)
+
+De tegel op het overzicht vergeleek eerder *gas per graaddag deze week* met
+*gas per graaddag van alle eerdere dagen*. Twee fouten: het vaste gebruik
+(warm water, koken; elke dag ongeveer gelijk) werd ook door de graaddagen
+gedeeld, waardoor een zachte week slecht leek en een koude week goed; en de
+vergelijkingsperiode mengde alle eerdere dagen, ook die met automatische
+regeling.
+
+Nu: een gasmodel `gas per dag = vast + per graaddag × graaddagen`, met
+graaddagen vanaf de stookgrens van dat model. Welk model:
+
+1. de bevroren referentie van vóór de automatische regeling (§ 18), als die
+   er is;
+2. anders een model geleerd op de dagen vóór de automatische regeling
+   (minstens 14 dagen, waarvan 7 stookdagen en samen ≥ 20 graaddagen);
+   kleinste kwadraten, vast ≥ 0 (anders door de oorsprong), per graaddag > 0;
+3. zonder regeling: de dagen vóór deze week.
+
+De laatste 7 volledige dagen worden dag voor dag vergeleken met het model.
+Getoond: gemeten, verwacht (vast en verwarming apart), verschil in m³ en %,
+en een marge `1,96 × RMSE × √dagen` (de eigen dag-tot-dagfout van het model).
+Valt het verschil binnen de marge, dan staat er "binnen de normale
+schommeling". Zonder model valt de tegel terug op de oude vergelijking, met
+"ruwe vergelijking" erbij.
+
+## 22. Waar komt het verschil vandaan? (`analytics/difference.py`)
+
+Het verschil van § 21 wordt verdeeld over oorzaken die per ruimte in het
+dagboek staan (§ 19):
+
+* **per ruimte**: uren warmtevraag deze week tegen dezelfde ruimte in de
+  modelperiode, gecorrigeerd voor het weer met uren per graaddag (bij minder
+  dan 10 graaddagen ervoor: uren per dag). Een ruimte die ervoor geen
+  warmte vroeg, krijgt al haar uren. Extra uren × gas per uur warmtevraag
+  van het huis (§ 19) = een schatting in m³. De gemiddelde kamertemperatuur
+  ervoor en nu staat erbij (gemeten). Het **gemeten** verschil in
+  verwarmingsgas (totaal verschil min de post warm water) wordt over de
+  ruimtes verdeeld naar hun extra uren warmtevraag. Geen meter meet gas per
+  ruimte, en een uur warmtevraag is geen vaste hoeveelheid gas (een kop kan
+  bijna dicht staan, een radiator zonder thermostaatkop warmt mee); een vaste
+  prijs per uur overschatte nieuwe ruimtes (op echte data: meer "verklaard"
+  dan er verschil was). Een aandeel van het gemeten verschil kan nooit meer
+  zijn dan er is. Wijzen uren en gas in tegengestelde richting, dan wordt
+  niets verdeeld en staat dat erbij.
+* **warm water en koken**: gas buiten de verwarming per dag (gas splitsen,
+  § 5) deze week tegen ervoor, × aantal dagen.
+* **niet toe te wijzen**: verschil − som van de posten (andere ruimtes,
+  dag-tot-dagschommeling). Altijd getoond.
+
+Ruimtes met minder dan 3 dagen ervoor of 4 dagen deze week worden genoemd
+onder "te weinig gegevens", niet stil weggelaten. Het dagboek van het huis
+bewaart daarvoor sinds 0.18.0-beta.9 ook `other` (gas buiten verwarming); een
+opgeslagen dag krijgt een nieuw veld aangevuld, een opgeslagen waarde wordt
+nooit overschreven.
+
+## 23. Ketelstarts per graaddag (`analytics/use_week.py`, `coordinator.py`)
+
+Per volledige dag in het venster van de recorder draait de ketelanalyse één
+keer over precies die dag (maximaal 3 dagen per analyseronde). Alleen een
+betrouwbare branderdetectie (hoog of middel, ≥ 90 % van de dag gemeten) geeft
+een aantal starts; anders wordt de dag gemarkeerd zonder getal, zodat een
+twijfelachtige telling nooit meetelt. Vergelijking: starts per graaddag (alleen
+dagen met ≥ 1 graaddag; op dagen zonder verwarming zijn starts vooral warm
+water) en starts per dag, deze week tegen de modelperiode van § 21. Minder dan
+3 betrouwbaar getelde dagen aan een kant: "nog te weinig dagen".

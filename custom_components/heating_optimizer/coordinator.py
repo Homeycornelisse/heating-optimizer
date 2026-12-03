@@ -59,6 +59,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL_MIN,
     DEFAULT_SEASON_DEGREE_DAYS,
     DOMAIN,
+    HISTORY_DAYS,
     SUBENTRY_ROOM,
 )
 from .heating_core.engine import HomeResult, analyze_home
@@ -212,12 +213,55 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             from homeassistant.util import dt as dt_util
 
             self.store.add_days(result.new_room_days, result.new_house_days, dt_util.now().date())
+        try:
+            await self._add_daily_starts()
+        except Exception as err:  # noqa: BLE001 - starts per day are optional
+            _LOGGER.debug("Daily boiler starts not available: %s", err)
         if self.store is not None and self.store.reference is None and result.reference_candidate:
             # Freeze the house's gas model from before automatic control.
             from homeassistant.util import dt as dt_util
 
             self.store.set_reference(result.reference_candidate, dt_util.utcnow())
         return result
+
+    async def _add_daily_starts(self, max_days: int = 3) -> None:
+        """Burner starts per complete local day, for "starts per degree day".
+
+        Each day is analysed once with the boiler analysis over exactly that
+        day. Only a reliable detection (high/medium, ≥ 90 % covered) gives a
+        number; otherwise the day is marked checked without one, so a doubtful
+        count never enters a comparison. At most ``max_days`` per run.
+        """
+        from datetime import datetime, timedelta
+
+        from homeassistant.util import dt as dt_util
+
+        from .boiler_data import async_boiler_analysis
+
+        if self.store is None:
+            return
+        cfg = self.store.boiler
+        if not cfg.get("power_entity") and not cfg.get("burner_entity"):
+            return
+        tz = dt_util.get_default_time_zone()
+        today = dt_util.now().date()
+        house = self.store.house_days
+        new: dict[str, dict[str, Any]] = {}
+        for back in range(HISTORY_DAYS - 1, 0, -1):
+            day = today - timedelta(days=back)
+            if "starts_reliability" in house.get(day.isoformat(), {}):
+                continue
+            end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tz)
+            res = await async_boiler_analysis(self.hass, self.home, cfg, end=end, window=end - datetime.combine(day, datetime.min.time(), tz))
+            if res is None:
+                return
+            det = res.detection
+            ok = res.reliability in ("high", "medium") and det.coverage >= 0.9 and det.burner_known
+            new[day.isoformat()] = {"starts": det.starts if ok else None, "starts_reliability": res.reliability}
+            if len(new) >= max_days:
+                break
+        if new:
+            self.store.add_house_days(new, today)
 
     def _main_comfort(self) -> float | None:
         """Comfort temperature of the living room, for the step rule of the comfort advice."""

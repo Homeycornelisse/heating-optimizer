@@ -202,10 +202,19 @@ def daily_room_records(
 
 
 def merge_records(old: dict[str, dict], new: dict[str, dict], today: date) -> dict[str, dict]:
-    """Add new days, keep the stored ones, drop days older than KEEP_DAYS."""
+    """Add new days, keep the stored ones, drop days older than KEEP_DAYS.
+
+    A stored value is never overwritten; a field a stored day does not have
+    yet (added in a later version) is filled in from the new record.
+    """
     merged = dict(old)
     for k, v in new.items():
-        merged.setdefault(k, v)
+        if k in merged:
+            missing = {f: x for f, x in v.items() if f not in merged[k]}
+            if missing:
+                merged[k] = {**merged[k], **missing}
+        else:
+            merged[k] = v
     oldest = (today - timedelta(days=KEEP_DAYS)).isoformat()
     return {k: merged[k] for k in sorted(merged) if k >= oldest}
 

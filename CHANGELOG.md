@@ -2,6 +2,25 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.9] - 2026-12-03
+
+### Gewijzigd
+- **De tegel "Gas deze week" vergelijkt eerlijk.** Niet meer gas per
+  graaddag tegen een gemiddelde van alle eerdere dagen, maar dag voor dag
+  tegen het gasmodel van je eigen huis van vóór de automatische regeling,
+  bij hetzelfde weer. Warm water en koken staan apart, en er staat een
+  marge bij: een verschil binnen de normale schommeling heet ook zo. Eerder
+  leek een zachte week slechter dan hij was. `docs/CALCULATIONS.md` § 21.
+
+### Toegevoegd
+- **"Waar komt het verschil vandaan?"** in dezelfde tegel: per ruimte de
+  uren warmtevraag per dag en de gemiddelde temperatuur ervoor en nu, het
+  geschatte gas daarvan, warm water en koken, en wat niet toe te wijzen is.
+  § 22.
+- **Ketelstarts per graaddag**: starts per volledige dag worden opgeslagen
+  (alleen bij een betrouwbare branderdetectie) en per graaddag en per dag
+  vergeleken met de periode vóór de regeling. § 23.
+
 ## [0.18.0-beta.8] - 2026-12-03
 
 ### Toegevoegd

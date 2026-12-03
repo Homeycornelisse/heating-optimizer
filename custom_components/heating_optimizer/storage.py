@@ -74,6 +74,18 @@ class HeatingStore:
     def house_days(self) -> dict[str, dict[str, float]]:
         return self.data.get("house_days") or {}
 
+    def add_house_days(self, house: dict[str, dict], today: date) -> bool:
+        """Add fields to the house's daily log (e.g. boiler starts); rooms are left alone."""
+        from .heating_core.analytics.comfort_advice import merge_records
+
+        old = self.house_days
+        new = merge_records(old, house, today)
+        if new == old:
+            return False
+        self.data["house_days"] = new
+        self.save()
+        return True
+
     def add_days(self, rooms: dict[str, dict[str, dict]], house: dict[str, dict], today: date) -> bool:
         """Add complete days to the log; stored days are never overwritten.
 

@@ -223,3 +223,34 @@ async def test_16_today_sensors_refresh_just_after_local_midnight(hass: HomeAssi
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
     refresh.assert_called()
+
+
+async def test_daily_starts_are_stored_once_per_complete_day(hass: HomeAssistant, freezer) -> None:
+    """Starts per complete local day for "starts per degree day"; a doubtful detection gives no number."""
+    entry = await _entry(hass)
+    await _cycling_history(hass, freezer, 50)  # covers all of yesterday
+    store = entry.runtime_data.store
+    await store.async_set_boiler({"power_entity": "sensor.cv", "burner_threshold": 66, "run_threshold": 20})
+    coordinator = entry.runtime_data.coordinator
+    await coordinator._add_daily_starts(max_days=20)
+    yesterday = (dt_util.now().date() - timedelta(days=1)).isoformat()
+    day = store.house_days[yesterday]
+    assert day["starts_reliability"] in ("high", "medium")
+    assert day["starts"] == 6 * 24  # a 3-minute burn every 10 minutes, all day
+    # days before the history: no data, checked once and left without a number
+    older = (dt_util.now().date() - timedelta(days=5)).isoformat()
+    assert store.house_days[older]["starts"] is None
+    # nothing is analysed again on the next run
+    before = dict(store.house_days)
+    await coordinator._add_daily_starts(max_days=20)
+    assert store.house_days == before
+
+
+async def test_daily_starts_of_a_doubtful_detection_are_not_counted(hass: HomeAssistant, freezer) -> None:
+    entry = await _entry(hass)
+    await _cycling_history(hass, freezer, 50, burner_w="57", pump_w="55")
+    store = entry.runtime_data.store
+    await store.async_set_boiler({"power_entity": "sensor.cv", "burner_threshold": 56})
+    await entry.runtime_data.coordinator._add_daily_starts(max_days=20)
+    yesterday = (dt_util.now().date() - timedelta(days=1)).isoformat()
+    assert store.house_days[yesterday]["starts"] is None
