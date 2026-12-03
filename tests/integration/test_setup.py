@@ -176,3 +176,20 @@ async def test_setup_without_history_shows_unknown_not_zero(hass: HomeAssistant)
     assert result.gas_today.value is None
     codes = {i.code for i in result.issues}
     assert "no_history" in codes
+
+
+async def test_reload_keeps_the_last_analysis_until_the_new_one(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Saving a room reloads the entry: the panel must not fall back to "first analysis not ready"."""
+    await record_synthetic_history(hass, freezer)
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await entry.runtime_data.coordinator.async_refresh()
+    old = entry.runtime_data.coordinator.data
+    assert old is not None
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    # straight after the reload, before any new analysis ran
+    assert entry.runtime_data.coordinator.data is old
+    await hass.async_block_till_done()

@@ -179,6 +179,7 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
         )
         self.season_degree_days = float(settings.get(CONF_SEASON_DEGREE_DAYS, DEFAULT_SEASON_DEGREE_DAYS))
         self.store = None  # HeatingStore, set in async_setup_entry
+        self._starts_running = False
         #: the last boiler analysis (same one the boiler page shows)
         self.boiler_analysis = None
         self.room_areas = {
@@ -213,16 +214,27 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             from homeassistant.util import dt as dt_util
 
             self.store.add_days(result.new_room_days, result.new_house_days, dt_util.now().date())
-        try:
-            await self._add_daily_starts()
-        except Exception as err:  # noqa: BLE001 - starts per day are optional
-            _LOGGER.debug("Daily boiler starts not available: %s", err)
+        # Counting starts per day reads whole days of boiler power: in the
+        # background, so the analysis (and the panel) does not wait for it.
+        if not self._starts_running:
+            self._starts_running = True
+            self.config_entry.async_create_background_task(
+                self.hass, self._daily_starts_in_background(), f"{DOMAIN}_daily_starts"
+            )
         if self.store is not None and self.store.reference is None and result.reference_candidate:
             # Freeze the house's gas model from before automatic control.
             from homeassistant.util import dt as dt_util
 
             self.store.set_reference(result.reference_candidate, dt_util.utcnow())
         return result
+
+    async def _daily_starts_in_background(self) -> None:
+        try:
+            await self._add_daily_starts()
+        except Exception as err:  # noqa: BLE001 - starts per day are optional
+            _LOGGER.debug("Daily boiler starts not available: %s", err)
+        finally:
+            self._starts_running = False
 
     async def _add_daily_starts(self, max_days: int = 3) -> None:
         """Burner starts per complete local day, for "starts per degree day".

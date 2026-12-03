@@ -2,6 +2,17 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.10] - 2026-12-03
+
+### Opgelost
+- **"De eerste analyse is nog niet klaar" na het opslaan van een ruimte.**
+  Opslaan herlaadt de integratie, en daarbij ging de vorige analyse verloren
+  tot de nieuwe klaar was. De laatste analyse blijft nu bewaard bij het
+  herladen (niet bij een herstart van Home Assistant).
+- Ketelstarts per dag worden op de achtergrond geteld, na de analyse. Eerder
+  wachtte de analyse (en dus het paneel) op het inlezen van hele dagen
+  ketelvermogen.
+
 ## [0.18.0-beta.9] - 2026-12-03
 
 ### Gewijzigd

@@ -50,6 +50,12 @@ from .heating_core.report import to_csv, to_json
 
 _LOGGER = logging.getLogger(__name__)
 
+#: The last analysis of an entry that is being reloaded (e.g. after saving a
+#: room). The new coordinator starts with it, so the panel and sensors keep
+#: showing the analysis instead of "first analysis not ready" until the new
+#: one is done. Not kept across a restart of Home Assistant.
+_LAST_RESULT: dict[str, Any] = {}
+
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.BINARY_SENSOR,
@@ -188,6 +194,8 @@ def _write_files(folder: str, files: dict[str, str]) -> list[str]:
 async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> bool:
     home = build_home_config(entry)
     coordinator = HeatingOptimizerCoordinator(hass, entry, home)
+    if (last := _LAST_RESULT.pop(entry.entry_id, None)) is not None:
+        coordinator.data = last
     from datetime import timedelta
 
     from .const import (
@@ -348,6 +356,7 @@ async def _async_reload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry)
 async def async_remove_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> None:
     """The integration is deleted: give the thermostats back to their own schedule
     if automatic control was steering them."""
+    _LAST_RESULT.pop(entry.entry_id, None)
     control = getattr(getattr(entry, "runtime_data", None), "control", None)
     if control is not None and control.state.mode == "active":
         await control.async_hand_back("removed")
@@ -357,4 +366,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigE
     from .panel import async_remove_panel
 
     async_remove_panel(hass)
+    runtime = getattr(entry, "runtime_data", None)
+    coordinator = getattr(runtime, "coordinator", None)
+    if coordinator is not None and coordinator.data is not None:
+        _LAST_RESULT[entry.entry_id] = coordinator.data
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
