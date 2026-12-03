@@ -1159,3 +1159,61 @@ async def test_late_report_of_an_own_command_is_not_a_manual_change(hass: HomeAs
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(17.0), context=Context())
     await hass.async_block_till_done()
     assert room.pause_reason is None and room.paused_until is None
+
+
+async def test_set_by_hand_in_the_panel_holds_until_the_next_schedule_change(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    sent = len(calls)
+
+    value = await control.async_override(sub, 21.3)
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert value == 21.5 and calls[-1].data["temperature"] == 21.5 and len(calls) == sent + 1
+    assert room.pause_reason == "override" and room.override == 21.5
+    nxt = control.comfort_info(control.rooms[sub])["next"]
+    assert room.paused_until == nxt  # until the next schedule change
+    await follow(hass, calls)
+    assert room.pause_reason == "override"  # our own command is no manual change
+
+    # the program does not undo it while it holds
+    freezer.tick(timedelta(minutes=30))
+    await control.async_evaluate()
+    assert calls[-1].data["temperature"] == 21.5
+
+    # "resume" goes back to the program at once, without waiting for the minimum interval
+    await control.async_override(sub, 21.0)
+    await follow(hass, calls)
+    assert calls[-1].data["temperature"] == 21.0
+    control.resume(sub)
+    await hass.async_block_till_done()
+    assert room.override is None and room.paused_until is None
+    assert calls[-1].data["temperature"] == 20.0
+
+
+async def test_set_by_hand_with_control_off_just_sets_the_thermostat(hass: HomeAssistant) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    assert control.state.mode == "off"
+    await control.async_override(sub, 18.0)
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert calls[-1].data["temperature"] == 18.0 and room.paused_until is None
+
+
+async def test_override_via_websocket(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "heating_optimizer/override", "room_id": sub, "temperature": 19})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["temperature"] == 19.0 and calls[-1].data["temperature"] == 19.0
+    hass.states.async_set("climate.bedroom", "unavailable", {})
+    await client.send_json({"id": 2, "type": "heating_optimizer/override", "room_id": sub, "temperature": 19})
+    msg = await client.receive_json()
+    assert not msg["success"] and msg["error"]["code"] == "thermostat_unavailable"
+    await client.send_json({"id": 3, "type": "heating_optimizer/override", "room_id": "nope", "temperature": 19})
+    assert (await client.receive_json())["error"]["code"] == "not_found"

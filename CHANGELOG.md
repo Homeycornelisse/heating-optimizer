@@ -2,6 +2,22 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.6] - 2026-12-03
+
+### Toegevoegd
+- **Verwarming bedienen vanuit het paneel**: op het tabblad Regeling heeft
+  elke ruimte een − en + knop bij het doel (stappen van 0,5 °C). Na de laatste
+  tik gaat één commando naar de thermostaat. Met automatische regeling actief
+  houdt de ruimte die temperatuur vast tot het volgende moment in het schema
+  (zonder schema 4 uur) en volgt dan weer het programma; "Hervatten" gaat
+  eerder terug. Met een ruimtesensor krijgt de thermostaat de gebruikelijke
+  correctie. Met de regeling uit of op schaduw wordt alleen de thermostaat
+  gezet, zoals vanuit zijn eigen app.
+
+### Gewijzigd
+- "Hervatten" zet de ruimte meteen terug op het programma, ook als het
+  laatste commando minder dan de minimale tijd tussen wijzigingen geleden was.
+
 ## [0.18.0-beta.5] - 2026-12-01
 
 ### Toegevoegd

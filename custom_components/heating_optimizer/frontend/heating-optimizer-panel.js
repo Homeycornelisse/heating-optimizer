@@ -395,6 +395,9 @@ const I18N = {
     notHeating: "Verwarmt niet",
     roomQuality: "Datakwaliteit ruimte",
     comfortAdvice: "Comfortadvies",
+    warmer: "Warmer",
+    cooler: "Kouder",
+    overrideFailed: "Instellen mislukt",
     current: "Nu",
     target: "Ingesteld",
     off: "uit",
@@ -854,6 +857,9 @@ const I18N = {
     notHeating: "Not heating",
     roomQuality: "Room data quality",
     comfortAdvice: "Comfort advice",
+    warmer: "Warmer",
+    cooler: "Cooler",
+    overrideFailed: "Setting failed",
     current: "Now",
     target: "Setpoint",
     off: "off",
@@ -998,8 +1004,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam of deur open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", automation: "aangepast door een andere automatisering (zie Reparaties)", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", summer_cold: "zomer, maar de kamer is te koud: toch verwarmen", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan", control_off: "regeling uitgezet: thermostaat terug naar zijn eigen schema", removed: "integratie verwijderd: thermostaat terug naar zijn eigen schema" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window or door open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", automation: "changed by another automation (see Repairs)", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", summer_cold: "summer, but the room is too cold: heating anyway", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again", control_off: "control switched off: thermostat back to its own schedule", removed: "integration removed: thermostat back to its own schedule" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam of deur open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", override: "met de hand ingesteld", automation: "aangepast door een andere automatisering (zie Reparaties)", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", summer_cold: "zomer, maar de kamer is te koud: toch verwarmen", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan", control_off: "regeling uitgezet: thermostaat terug naar zijn eigen schema", removed: "integratie verwijderd: thermostaat terug naar zijn eigen schema" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window or door open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", override: "set by hand", automation: "changed by another automation (see Repairs)", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", summer_cold: "summer, but the room is too cold: heating anyway", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again", control_off: "control switched off: thermostat back to its own schedule", removed: "integration removed: thermostat back to its own schedule" },
 };
 
 const PROVENANCE = {
@@ -1622,7 +1628,13 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="rcbody">
           <div class="rctemp">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small>°C</small></div>
           <div class="rcside">
-            <div class="rctarget">${esc(this._t("goal"))} <b>${s.off ? esc(this._t("off")) : (d?.setpoint ?? s.target) == null ? "–" : esc(this._fmtNumber(d?.setpoint ?? s.target, 1)) + " °C"}</b></div>
+            ${(() => {
+              const t = this._shownTarget(room, c, s);
+              return `<div class="rctarget">${esc(this._t("goal"))}
+                <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="-0.5" aria-label="${esc(this._t("cooler"))}" title="${esc(this._t("cooler"))}">−</button>
+                <b>${t == null ? (s.off ? esc(this._t("off")) : "–") : esc(this._fmtNumber(t, 1)) + " °C"}</b>
+                <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="0.5" aria-label="${esc(this._t("warmer"))}" title="${esc(this._t("warmer"))}">+</button></div>`;
+            })()}
             ${(() => { const h = this._roomTones(room, s).heat; return `<div class="rcstatus pill tone-${h.tone}"><i></i>${esc(h.text)}${s.pct ? ` · ${esc(this._fmtNumber(s.pct, 0))} %` : ""}</div>`; })()}
           </div>
         </div>
@@ -1939,9 +1951,53 @@ class HeatingOptimizerPanel extends HTMLElement {
     this._render();
   }
 
+  /** Target shown in a room card: a value being chosen, a hand-set one, or the program's. */
+  _shownTarget(room, c, s) {
+    const pending = this._pendingTarget?.[room.room_id];
+    // keep showing the chosen value until the server confirms it
+    if (pending != null && c?.override === pending && !this._stepTimers?.[room.room_id]) delete this._pendingTarget[room.room_id];
+    else if (pending != null) return pending;
+    if (c?.pause_reason === "override" && c.override != null) return c.override;
+    if (s.off && !c?.decision) return null;
+    return c?.decision?.setpoint ?? s.target ?? null;
+  }
+
+  /** − / + in a room card: show at once, send one command after the last tap. */
+  _step(el) {
+    const roomId = el.dataset.room;
+    const entry = this._data?.entries?.[0];
+    const room = entry?.rooms?.find((r) => r.room_id === roomId);
+    if (!room) return;
+    const c = entry.control?.rooms?.[roomId];
+    const s = this._roomState(room);
+    const base = this._shownTarget(room, c, s) ?? s.now ?? 20;
+    const next = Math.min(25, Math.max(5, Math.round((base + Number(el.dataset.delta)) * 2) / 2));
+    this._pendingTarget = { ...(this._pendingTarget || {}), [roomId]: next };
+    this._stepTimers = this._stepTimers || {};
+    clearTimeout(this._stepTimers[roomId]);
+    this._stepTimers[roomId] = setTimeout(async () => {
+      delete this._stepTimers[roomId];
+      try {
+        const res = await this._hass.callWS({ type: "heating_optimizer/override", room_id: roomId, temperature: next });
+        // the thermostat may round or limit the value: show what was really set
+        if (this._pendingTarget?.[roomId] === next && res?.temperature != null) this._pendingTarget[roomId] = res.temperature;
+        this._error = null;
+      } catch (err) {
+        if (this._pendingTarget?.[roomId] === next) delete this._pendingTarget[roomId];
+        this._error = `${this._t("overrideFailed")}: ${err?.message || String(err)}`;
+        window.alert(this._error);
+      }
+      this._dataKey = null;
+      await this._load();
+      this._render();
+    }, 1200);
+    this._render();
+  }
+
   async _act(el) {
     const act = el.dataset.act;
     if (act.startsWith("sched-")) return this._schedAct(el);
+    if (act === "step") return this._step(el);
     try {
       if (act === "mode" && el.dataset.entity) {
         await this._hass.callService("select", "select_option", { entity_id: el.dataset.entity, option: el.dataset.val });
@@ -3635,6 +3691,8 @@ const STYLE = `
   .chip { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); }
   .chip.on { background: rgba(255,152,0,.2); color: var(--warning-color, #ef6c00); }
   .chip.adv { background: rgba(3,169,244,.15); color: var(--primary-color); }
+  .stepbtn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; margin: 0 4px; touch-action: manipulation; }
+  .stepbtn:active { background: var(--secondary-background-color); }
   .comfortadv { display: flex; gap: 10px; align-items: flex-start; background: rgba(76,175,80,.10); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
   .comfortadv p { margin: 2px 0 0; }
   .comfortadv ha-icon { color: var(--success-color, #4caf50); flex: none; }

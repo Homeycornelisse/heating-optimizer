@@ -130,6 +130,7 @@ async function open(browser, viewport, data, { fail = false, boiler = null, lang
     el.hass = {
       language: lang, states, themes: {}, user: { is_admin: true },
       callWS: async (msg) => {
+        (window.__ws = window.__ws || []).push(msg);
         if (fail) throw new Error("Verbinding met Home Assistant verbroken");
         if (msg.type === "heating_optimizer/result") return data;
         if (msg.type === "heating_optimizer/rooms") return rooms;
@@ -195,6 +196,22 @@ async function shot(page, name) {
     const lim = await shadow(page, "return root.textContent");
     check(`${vname}: heating limit band, fitness and change shown`,
       /waarschijnlijk tussen 12,5 en 14,0/.test(lim) && /Ter informatie/.test(lim) && /veranderde blijvend/.test(lim), "");
+    // set a room by hand: − / + change the shown target at once, one command after the last tap
+    const steps = await shadow(page, "return root.querySelectorAll('.rcard .stepbtn').length");
+    check(`${vname}: − and + buttons in every room card`, steps >= 2, String(steps));
+    const plus = "[...root.querySelectorAll('.rcard .stepbtn')].find((x) => x.dataset.delta === '0.5').click()";
+    const shown = "return root.querySelector('.rcard .rctarget b')?.textContent || ''";
+    await shadow(page, plus);
+    await page.waitForTimeout(50);
+    const first = await shadow(page, shown);
+    await shadow(page, plus);
+    await page.waitForTimeout(50);
+    const after = await shadow(page, shown);
+    const num = (t) => parseFloat(t.replace(',', '.'));
+    check(`${vname}: each tap on + shows half a degree more at once`, num(after) === num(first) + 0.5, `${first} -> ${after}`);
+    await page.waitForTimeout(1400);
+    const sent = await page.evaluate(() => (window.__ws || []).filter((m) => m.type === "heating_optimizer/override"));
+    check(`${vname}: one override command after the last tap`, sent.length === 1 && sent[0].temperature === num(after), JSON.stringify(sent));
     ov = await noOverflow(page);
     check(`${vname}: no horizontal overflow (control)`, ov.ok, ov.wide.join(", "));
     await shot(page, `${vname}-control`);

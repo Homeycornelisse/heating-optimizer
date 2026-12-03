@@ -29,6 +29,7 @@ from .recommendation_texts import localize
 def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_result)
     websocket_api.async_register_command(hass, ws_resume)
+    websocket_api.async_register_command(hass, ws_override)
     websocket_api.async_register_command(hass, ws_set_schedule)
     websocket_api.async_register_command(hass, ws_dismiss)
     websocket_api.async_register_command(hass, ws_set_notify)
@@ -100,6 +101,7 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "decision": room.decision.as_dict() if room.decision else None,
             "paused_until": room.paused_until.isoformat() if room.paused_until else None,
             "pause_reason": room.pause_reason,
+            "override": room.override,
             "no_effect_until": room.no_effect_until.isoformat() if room.no_effect_until else None,
             "windows": [
                 {"entity_id": w, "name": _name(hass, w) or w, "open": getattr(hass.states.get(w), "state", None) == "on"}
@@ -154,6 +156,32 @@ def _platform(suffix: str) -> str:
     if suffix.endswith(("control_enabled", "compensation", "heat_on_presence", "eco_on_absence")):
         return "switch"
     return "number"
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/override",
+        vol.Required("room_id"): str,
+        vol.Required("temperature"): vol.All(vol.Coerce(float), vol.Range(min=5, max=30)),
+    }
+)
+@websocket_api.async_response
+async def ws_override(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Set a room temperature by hand from the panel (held until the next schedule change)."""
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        control = getattr(getattr(entry, "runtime_data", None), "control", None)
+        if control is not None and msg["room_id"] in control.rooms:
+            try:
+                value = await control.async_override(msg["room_id"], msg["temperature"])
+            except ValueError as err:
+                connection.send_error(msg["id"], str(err), "Thermostat unavailable")
+                return
+            except Exception as err:  # noqa: BLE001 - report a failing thermostat to the panel
+                connection.send_error(msg["id"], "set_failed", str(err))
+                return
+            connection.send_result(msg["id"], {"temperature": value})
+            return
+    connection.send_error(msg["id"], "not_found", "Unknown room")
 
 
 @websocket_api.websocket_command(

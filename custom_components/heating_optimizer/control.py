@@ -56,7 +56,7 @@ from .const import (
     WINDOW_ALERT_AFTER,
 )
 from .heating_core.analytics.assessment import season_from_outdoor
-from .heating_core.control.controller import ControlInput, Decision, decide
+from .heating_core.control.controller import ControlInput, Decision, compensate, decide
 from .heating_core.control.timewindow import comfort_window, parse_time_of_day, weekly_state
 from .heating_core.models.config import RoomConfig
 
@@ -112,6 +112,8 @@ class RoomControl:
     coast_for: datetime | None = None
     paused_until: datetime | None = None
     pause_reason: str | None = None
+    #: room temperature the user chose in the panel (pause_reason "override")
+    override: float | None = None
     #: the pause started while nobody was home (e.g. an "away" automation
     #: switched the thermostat off): it ends as soon as someone is home
     pause_while_away: bool = False
@@ -299,6 +301,7 @@ class ControlManager:
         until = self._next_schedule_change(rc) or (dt_util.utcnow() + timedelta(hours=4))
         room.paused_until = until
         room.pause_reason = "automation" if automation else "manual_change"
+        room.override = None
         room.pause_while_away = self._away_condition()
         details: dict[str, Any] = {"setpoint": new_sp, "until": until.isoformat()}
         if automation:
@@ -732,6 +735,7 @@ class ControlManager:
                 # automation must not keep the room cold after coming home.
                 room.paused_until = room.pause_reason = None
                 room.pause_while_away = False
+                room.override = None
             if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
                 continue
             if not self.analysis_ready and decision.reason not in ("window_open", "away", "summer"):
@@ -1171,4 +1175,49 @@ class ControlManager:
         room = self.state.room(room_id)
         room.paused_until = room.pause_reason = None
         room.no_effect_until = room.full_since = None
-        self.hass.async_create_task(self.async_evaluate(), eager_start=True)
+        room.override = None
+        # The user asked for it: act at once, not after the minimum interval.
+        self.hass.async_create_task(self.async_evaluate(urgent_room=room_id), eager_start=True)
+
+    async def async_override(self, room_id: str, temperature: float) -> float:
+        """The user sets a room temperature in the panel ("now warmer/cooler").
+
+        With automatic control active, the room keeps this temperature until
+        its next schedule change (4 h without a schedule) and then follows the
+        program again; "resume" ends it earlier. With control off or in
+        shadow mode the thermostat is simply set, as from its own app.
+        The value is the room temperature: with a room sensor the command
+        to the thermostat gets the usual correction. Returns the value set.
+        """
+        rc = self.rooms[room_id]
+        room = self.state.room(room_id)
+        climate = self.hass.states.get(rc.climate) if rc.climate else None
+        if climate is None or climate.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            raise ValueError("thermostat_unavailable")
+        step = _float(climate.attributes.get("target_temp_step")) or 0.5
+        lo = _float(climate.attributes.get("min_temp")) or 5.0
+        hi = _float(climate.attributes.get("max_temp")) or 25.0
+        target = round(round(min(max(temperature, lo), hi) / step) * step, 2)
+        now = dt_util.utcnow()
+        active = self.state.mode == "active" and room.enabled
+        command = target
+        if active:
+            room.paused_until = self._next_schedule_change(rc) or (now + timedelta(hours=4))
+            room.pause_reason = "override"
+            room.pause_while_away = False
+            d = compensate(self.build_input(room_id, rc, self._profile(room_id)), Decision(target, "override"))
+            command = d.command if d.command is not None else target
+        room.override = target
+        data: dict[str, Any] = {"entity_id": rc.climate, ATTR_TEMPERATURE: command}
+        if climate.state == "off" and "heat" in (climate.attributes.get("hvac_modes") or []):
+            data["hvac_mode"] = "heat"
+        context = Context()
+        self._contexts.append(context.id)
+        room.last_command, room.last_command_at = command, now
+        room.recent_commands.append((command, now))
+        self.state.changes_today += 1  # counted, never blocked: the user asked
+        await self.hass.services.async_call("climate", "set_temperature", data, blocking=True, context=context)
+        self._log(room_id, rc, "set", command, "override", {"room_target": target,
+                  "until": room.paused_until.isoformat() if active and room.paused_until else None})
+        self._notify()
+        return target
