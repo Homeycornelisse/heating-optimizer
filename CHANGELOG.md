@@ -2,6 +2,25 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.11] - 2026-12-03
+
+Bevat ook 0.18.0-beta.10, dat niet apart is uitgebracht.
+
+### Gewijzigd
+- **Nieuw overzicht**: grafisch en met minder tekst. Bovenaan een statusregel
+  (seizoen, buitentemperatuur, regeling, waarschuwingen). Daaronder "Gas deze
+  week" als groot getal met een staafgrafiek per dag (gemeten tegen
+  verwacht, dagen zonder regeling grijs), "Waar komt het verschil vandaan?"
+  als balken, tegels voor ketelstarts en kosten, de vergelijking met
+  vergelijkbare huishoudens als balken, en de ruimtes als kaarten (live).
+  Uitleg zit achter een (i). De stookscore staat als compacte kaart
+  eronder, met de uitleg ingeklapt. Op tablet en computer staan de kaarten in
+  kolommen. Kleuren hebben een terugvalwaarde, zodat het ook zonder thema
+  klopt.
+- De ingeklapte tekst "Moet de verwarming uit om geld te besparen?" is van
+  het overzicht verdwenen; de vergelijking met vergelijkbare huishoudens
+  vervangt die.
+
 ## [0.18.0-beta.10] - 2026-12-03
 
 ### Opgelost

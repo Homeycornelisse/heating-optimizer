@@ -201,8 +201,10 @@ async function shot(page, name) {
     // 1. scored home: coverage line, "Wat is gemeten", missing part with reason and need
     let { page, errors } = await open(browser, vp, scored());
     check(`${vname}: no script errors`, errors.length === 0, errors.join(" | "));
-    const tilesText = await shadow(page, "return [...root.querySelectorAll('.kpi')].map((k) => k.textContent).join(' | ')");
-    check(`${vname}: weekly tile compares with the home's own model`, /48% meer dan normaal voor dit weer/.test(tilesText) && /vóór de automatische regeling/.test(tilesText) && !/Gas per graaddag deze week/.test(tilesText), tilesText.slice(0, 300));
+    const tilesText = await shadow(page, "return root.querySelector('.ovgrid')?.textContent.replace(/\\s+/g, ' ') || ''");
+    check(`${vname}: weekly card compares with the home's own model`, /\+48%/.test(tilesText) && /Meer dan normaal/.test(tilesText) && /vóór de automatische regeling/.test(tilesText) && !/Gas per graaddag deze week/.test(tilesText), tilesText.slice(0, 300));
+    const bars = await shadow(page, "return { bars: root.querySelectorAll('.ov-hero .wbar').length, exp: root.querySelectorAll('.ov-hero .wexp').length, where: root.querySelectorAll('.ov-where .dbar').length }");
+    check(`${vname}: week chart has a bar and an expected marker per day; difference as bars`, bars.bars === 1 && bars.exp === 1 && bars.where === 3, JSON.stringify(bars));
     check(`${vname}: tile explains fixed use, heating, margin and the model`, /3,4 m³ vaste lasten/.test(tilesText) && /15,8 m³ verwarming/.test(tilesText) && /tot 3,5 m³/.test(tilesText), "");
     check(`${vname}: breakdown names the rooms, hot water and the rest`, /Waar komt het verschil vandaan/.test(tilesText) && /Kantoor: 0,0 → 4,2 uur/.test(tilesText)
       && /Warm water en koken: 0,49 → 0,80 m³ per dag/.test(tilesText) && !/Niet toe te wijzen/.test(tilesText) && /verdeeld naar de extra uren warmtevraag/.test(tilesText) && /Badkamer/.test(tilesText), tilesText.slice(tilesText.indexOf("Waar komt"), tilesText.indexOf("Waar komt") + 400));
@@ -404,14 +406,16 @@ async function shot(page, name) {
     await shot(page, `${vname}-rooms`);
     await page.close();
 
-    // 8b. overview: a boiler tile, the saving question folded, no side border
-    ({ page, errors } = await open(browser, vp, scored(), { boiler: BOILER.reliable }));
+    // 8b. overview without starts per degree day: the boiler tile instead; no long text blocks
+    const noStarts = scored();
+    delete noStarts.entries[0].result.use_week.starts;
+    ({ page, errors } = await open(browser, vp, noStarts, { boiler: BOILER.reliable }));
     await page.waitForTimeout(500);
-    const kb = await shadow(page, "return root.querySelector('.kpi.kboiler')?.textContent.replace(/\\s+/g, ' ') || ''");
+    const kb = await shadow(page, "return root.querySelector('.ovcard.kboiler')?.textContent.replace(/\\s+/g, ' ') || ''");
     check(`${vname}: boiler tile says flow/return are not measured instead of hiding them`, /aanvoer\/retour: niet gemeten/.test(kb), kb);
     check(`${vname}: overview shows a boiler tile with state and cycling`, /Ketel/.test(kb) && /(Pomp|Brander aan|Stand-by)/.test(kb) && /Pendelen: Herhaald/.test(kb), kb);
-    const rs = await shadow(page, "const d = root.querySelector('details.reassure'); return d ? { open: d.open, border: getComputedStyle(d).borderLeftWidth } : null");
-    check(`${vname}: saving question is folded and has no side border`, !!rs && !rs.open && rs.border !== "4px", JSON.stringify(rs));
+    const rs = await shadow(page, "return { reassure: !!root.querySelector('details.reassure'), bench: root.querySelector('.ov-bench')?.textContent || '' }");
+    check(`${vname}: no text block on the overview; similar households as a card`, !rs.reassure && /Jaarverbruik vergeleken/.test(rs.bench), JSON.stringify(rs).slice(0, 200));
     ov = await noOverflow(page);
     check(`${vname}: no horizontal overflow (overview with boiler)`, ov.ok, ov.wide.join(", "));
     await shot(page, `${vname}-overview-boiler`);

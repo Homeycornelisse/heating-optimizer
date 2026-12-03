@@ -406,6 +406,20 @@ const I18N = {
     dfHotWaterName: "warm water en koken",
     dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
     dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
+    ovWeekLabel: "Gas deze week, vergeleken met normaal bij dit weer",
+    ovUsed: "{m} m³ gebruikt", ovExpected: "{e} m³ verwacht",
+    ovMore: "Meer dan normaal", ovLess: "Minder dan normaal", ovSame: "Normaal", ovSpread: "Normale schommeling",
+    ovNoCtl: "zonder regeling", ovCtl: "met regeling", ovExp: "verwacht",
+    ovNoWeek: "Nog geen vergelijking: daarvoor zijn eerst meer stookdagen nodig.",
+    ovWhere: "Waar komt het verschil vandaan?", ovWhereFoot: "m³ deze week, geschat uit de warmtevraag per ruimte", ovHotWater: "Warm water", ovRest: "Overig",
+    ovStarts: "Ketelstarts", ovPerDd: "per graaddag", ovWas: "was {v}", ovFewDays: "nog te weinig dagen geteld",
+    ovCost: "Kosten deze maand", ovCostSub: "verwarming", ovNow: "nu {v} / uur", ovDegree: "1° lager: −{v} / mnd",
+    ovBench: "Jaarverbruik vergeleken met vergelijkbare huishoudens", ovHome: "Jouw woning",
+    ovBetter: "{p}% zuiniger", ovWorse: "{p}% meer", ovEqual: "Ongeveer gelijk", ovUnsure: "nog onzeker",
+    ovRooms: "Ruimtes", ovGoal: "doel {t}", ovScore: "Stookscore",
+    rs_comfort: "comfort", rs_eco: "eco", rs_preheat: "voorverwarmen", rs_coast: "uitlopen", rs_window_open: "raam open", rs_away: "afwezig",
+    rs_presence: "aanwezig", rs_absent: "niemand", rs_override: "met de hand", rs_manual_change: "met de hand", rs_summer: "zomer",
+    rs_summer_cold: "te koud", rs_no_effect: "geen warmte", rs_automation: "automatisering", rs_not_configured: "niet ingesteld",
     uwTitle: "Gas deze week",
     uwMore: "{pct}% meer dan normaal voor dit weer",
     uwLess: "{pct}% minder dan normaal voor dit weer",
@@ -903,6 +917,20 @@ const I18N = {
     dfHotWaterName: "hot water and cooking",
     dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
     dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
+    ovWeekLabel: "Gas this week, compared with usual for this weather",
+    ovUsed: "{m} m³ used", ovExpected: "{e} m³ expected",
+    ovMore: "More than usual", ovLess: "Less than usual", ovSame: "As usual", ovSpread: "Normal spread",
+    ovNoCtl: "without control", ovCtl: "with control", ovExp: "expected",
+    ovNoWeek: "No comparison yet: more heating days are needed first.",
+    ovWhere: "Where does the difference come from?", ovWhereFoot: "m³ this week, estimated from heat demand per room", ovHotWater: "Hot water", ovRest: "Other",
+    ovStarts: "Boiler starts", ovPerDd: "per degree day", ovWas: "was {v}", ovFewDays: "too few days counted yet",
+    ovCost: "Cost this month", ovCostSub: "heating", ovNow: "now {v} / hour", ovDegree: "1° lower: −{v} / mo",
+    ovBench: "Yearly use compared with similar households", ovHome: "Your home",
+    ovBetter: "{p}% more economical", ovWorse: "{p}% more", ovEqual: "About the same", ovUnsure: "still uncertain",
+    ovRooms: "Rooms", ovGoal: "target {t}", ovScore: "Heating score",
+    rs_comfort: "comfort", rs_eco: "eco", rs_preheat: "preheating", rs_coast: "coasting", rs_window_open: "window open", rs_away: "away",
+    rs_presence: "present", rs_absent: "nobody", rs_override: "by hand", rs_manual_change: "by hand", rs_summer: "summer",
+    rs_summer_cold: "too cold", rs_no_effect: "no heat", rs_automation: "automation", rs_not_configured: "not set up",
     uwTitle: "Gas this week",
     uwMore: "{pct}% more than usual for this weather",
     uwLess: "{pct}% less than usual for this weather",
@@ -2136,10 +2164,21 @@ class HeatingOptimizerPanel extends HTMLElement {
   _liveHtml(room, compact = false) {
     const s = this._roomState(room);
     if (compact) {
+      const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+      const d = c?.decision;
+      const reason = c?.pause_reason && c?.paused_until ? c.pause_reason : d?.reason;
+      const goal = c?.pause_reason === "override" && c.override != null ? c.override : d?.setpoint ?? s.target;
+      const warn = (room.batteries || []).some((b) => b.low) || c?.no_effect_until || (c?.comfort_problems || []).length;
       const st = this._statusWord(room, s);
-      return `<span class="cnow">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1)) + "°"}</span>
-        <span class="ctarget">${(() => { const g = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target; return s.off ? esc(this._t("off")) : g == null ? "" : "→ " + esc(this._fmtNumber(g, 1)) + "°"; })()}</span>
-        ${(() => { const h = this._roomTones(room, s).heat; return `<span class="rcstatus pill tone-${h.tone}"><i></i>${esc(h.text)}</span>`; })()}`;
+      const pill = warn ? `<span class="opill warn" title="${esc(this._t("stHold"))}"><ha-icon icon="mdi:alert-outline"></ha-icon></span>`
+        : st.cls === "heat" || s.heating ? `<span class="opill heat" title="${esc(this._t("stHeat"))}"><ha-icon icon="mdi:fire"></ha-icon></span>`
+        : s.off ? `<span class="opill mute" title="${esc(this._t("off"))}"><ha-icon icon="mdi:power"></ha-icon></span>`
+        : ["eco", "coast", "absent", "away", "summer"].includes(reason) ? `<span class="opill mute"><ha-icon icon="mdi:weather-night"></ha-icon></span>` : "";
+      const rs = reason ? this._t("rs_" + reason) : "";
+      const goalLine = s.off ? this._t("off") : [goal != null ? this._t("ovGoal").replace("{t}", this._fmtNumber(goal, 1) + "°") : "", rs.startsWith("rs_") ? "" : rs].filter(Boolean).join(" · ");
+      return `<div class="rh"><span class="rn">${esc(room.name)}</span><span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>${pill}</div>
+        <div class="rt">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small> °C</small></div>
+        <div class="rg">${esc(goalLine)}</div>`;
     }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
     // the letters A-D of the ventilation classes help in the editor, not on a tile
@@ -2643,9 +2682,15 @@ class HeatingOptimizerPanel extends HTMLElement {
       : `<div class="ring ${verdict}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" class="trk"/><circle cx="18" cy="18" r="15.9" class="val" stroke-dasharray="${score} 100"/></svg><span>${score}</span></div>`;
     const list = reasons.filter((r) => r.code !== "summer" && r.code !== "no_rooms").slice(0, 5)
       .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}${r.hidden ? ` <span class="muted">(${esc(this._t("hiddenWord"))})</span>` : ""}</span>${r.points ? `<em>−${r.points}</em>` : score == null && r.part_score != null ? `<em>${esc(this._t("partScore").replace("{n}", r.part_score))}</em>` : ""}</li>`).join("");
+    return this._scoreCard(entry, verdict, ring, cov, sub, list, covParts, reasons);
+  }
+
+  /** Small status labels above the overview: season, control, hot water, batteries, data. */
+  _statusChips(entry) {
+    const a = entry.assessment || {};
     const out = entry.result?.values?.outdoor_now;
     const quality = entry.result?.data_quality;
-    const chips = [
+    return [
       `<span class="hchip" data-tab="control"><ha-icon icon="${a.season === "summer" ? "mdi:weather-sunny" : "mdi:snowflake"}"></ha-icon>${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C` : ""}</span>`,
       entry.control ? `<span class="hchip" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: ${esc(this._t("mode_" + entry.control.mode))}${entry.control.away ? " · " + esc(this._t("awayNow")) : ""}</span>` : "",
       (() => {
@@ -2662,15 +2707,17 @@ class HeatingOptimizerPanel extends HTMLElement {
       (() => { const n = entry.rooms.reduce((a, r) => a + (r.batteries || []).filter((b) => b.low).length, 0); return n ? `<span class="hchip warn" data-tab="control"><ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>${esc(this._t("batChip").replace("{n}", n))}</span>` : ""; })(),
       quality != null && quality < 70 ? `<span class="hchip warn" data-tab="details"><ha-icon icon="mdi:database-alert-outline"></ha-icon>${esc(this._t("dataShaky"))}</span>` : "",
     ].join("");
+  }
+
+  _scoreCard(entry, verdict, ring, cov, sub, list, covParts, reasons) {
     return `
-      <div class="hero ${verdict}">
+      <div class="hero compact ${verdict}">
         <div class="htop">
           ${ring}
           <div class="htext">
             <div class="hverdict">${esc(this._t("verdict_" + verdict))}</div>
             ${cov.coverage != null && verdict !== "summer" ? `<div class="hcov">${esc(this._t("covLine").replace("{c}", cov.coverage).replace("{r}", this._t("rel_" + cov.reliability_cls)))} · ${esc(this._t("cov_" + cov.cls))}</div>` : ""}
             <div class="hsub">${esc(sub)}</div>
-            <div class="hchips">${chips}</div>
           </div>
         </div>
         ${list || covParts ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul>${covParts}<p class="muted">${esc(this._t("scoreHelp"))}</p>${this._howCalc(entry, reasons)}</details>` : ""}
@@ -2791,17 +2838,143 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _overviewTab(entry, currency) {
     const rooms = entry.rooms.map((r) => `
-      <div class="mini" data-room-link="${esc(r.room_id)}">
-        <div class="mname">${esc(r.name)} <span class="liveopen" data-open-room="${esc(r.room_id)}">${this._openIcon(r)}</span>${(r.batteries || []).some((b) => b.low) ? this._batteryIcon(r) : ""}</div>
-        <div class="live small" id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div>
-      </div>`).join("");
+      <div class="ovroom" data-room-link="${esc(r.room_id)}"><div id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div></div>`).join("");
+    const cell = (cls, html) => (html ? `<div class="${cls}">${html}</div>` : "");
     return `
-      ${this._hero(entry, currency)}
-      ${this._kpis(entry, currency)}
-      ${this._reassure(entry, currency)}
-      ${this._todoList(entry, currency)}
-      <h2>${esc(this._t("rooms"))}</h2>
-      ${rooms ? `<div class="minis">${rooms}</div>` : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}`;
+      <div class="ovstatus">${this._statusChips(entry)}</div>
+      <div class="ovgrid">
+        ${cell("ov-hero", this._weekCard(entry))}
+        ${cell("ov-where", this._whereCard(entry))}
+        ${cell("ov-tiles", this._ovTiles(entry, currency))}
+        ${cell("ov-bench", this._benchCard(entry))}
+        ${cell("ov-rooms", rooms ? `<div class="ovsec">${esc(this._t("ovRooms"))}</div><div class="ovrooms" style="margin-top:10px">${rooms}</div>` : `<div class="ovcard"><p class="muted">${esc(this._t("noRooms"))}</p></div>`)}
+        ${cell("ov-score", this._hero(entry, currency))}
+      </div>
+      ${this._todoList(entry, currency)}`;
+  }
+
+  /** A card label with an (i) that opens the explanation. */
+  _oinfo(label, explainHtml) {
+    if (!explainHtml) return `<div class="oinfo"><div class="olabel">${esc(label)}</div></div>`;
+    return `<details class="oinfo"><summary><span class="olabel">${esc(label)}</span><span class="ibtn">i</span></summary><div class="oexplain">${explainHtml}</div></details>`;
+  }
+
+  /** Hero: this week's gas against the home's own model, as a chart per day. */
+  _weekCard(entry) {
+    const uw = entry.result?.use_week;
+    if (!uw || uw.status === "not_gas") return "";
+    if (uw.status !== "ok") return `<div class="ovcard">${this._oinfo(this._t("ovWeekLabel"))}<p class="muted">${esc(this._t("ovNoWeek"))}</p></div>`;
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const pct = uw.difference_pct;
+    const tone = uw.within_margin || pct == null ? "mute" : pct >= 15 ? "bad" : pct <= -5 ? "good" : "mute";
+    const pill = uw.within_margin ? this._t("ovSpread") : pct == null || Math.abs(pct) < 5 ? this._t("ovSame") : this._t(pct > 0 ? "ovMore" : "ovLess");
+    const rows = uw.rows || [];
+    const top = Math.max(1, ...rows.map((r) => Math.max(r.gas, r.expected)));
+    const step = [0.5, 1, 2, 3, 5, 10, 20].find((x) => top / x <= 3.5) || 50;
+    const max = top * 1.12;
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short" });
+    const before = (iso) => uw.method === "before_control" && uw.model_until && iso <= uw.model_until;
+    const grid = [];
+    for (let v = step; v < max; v += step) grid.push(`<span style="bottom:${(v / max) * 100}%">${esc(n(v, step < 1 ? 1 : 0))} m³</span>`);
+    const cols = rows.map((r) => `<div class="wcol" title="${esc(this._t("uwDay").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected)).replace("{o}", n(r.outdoor)))}">
+        <div class="wbar ${before(r.day) ? "before" : ""}" style="height:${(r.gas / max) * 100}%"></div>
+        <div class="wexp" style="bottom:${(r.expected / max) * 100}%"></div><span class="wday">${esc(day(r.day))}</span></div>`).join("");
+    const anyBefore = rows.some((r) => before(r.day));
+    const legend = `<div class="olegend">${anyBefore ? `<span><b style="background:rgba(127,127,127,.32)"></b>${esc(this._t("ovNoCtl"))}</span><span><b style="background:#f57c00"></b>${esc(this._t("ovCtl"))}</span>` : ""}<span><b style="background:var(--primary-text-color);height:3px;width:12px"></b>${esc(this._t("ovExp"))}</span></div>`;
+    const big = pct == null ? "–" : `${pct > 0 ? "+" : ""}${pct}%`;
+    return `<div class="ovcard">
+      ${this._oinfo(this._t("ovWeekLabel"), this._weekExplain(uw))}
+      <div class="obigrow"><div class="obig ${tone === "bad" ? "tone-txt-bad" : tone === "good" ? "tone-txt-good" : ""}">${esc(big)}</div>
+        <div class="osub">${esc(this._t("ovUsed").replace("{m}", n(uw.measured_m3)))}<br>${esc(this._t("ovExpected").replace("{e}", n(uw.expected_m3)))}</div>
+        <span class="opill ${tone}">${esc(pill)}</span></div>
+      <div class="wchart"><div class="wgrid">${grid.join("")}</div>${cols}</div>
+      ${legend}
+    </div>`;
+  }
+
+  _weekExplain(uw) {
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "short" });
+    const m = uw.model || {};
+    const text = this._t("uwExplain")
+      .replace("{from}", day(uw.week_from)).replace("{until}", day(uw.week_until))
+      .replace("{m}", n(uw.measured_m3)).replace("{e}", n(uw.expected_m3))
+      .replace("{f}", n(uw.expected_fixed_m3)).replace("{h}", n(uw.expected_heating_m3))
+      .replace("{d}", (uw.difference_m3 > 0 ? "+" : "") + n(uw.difference_m3)).replace("{mg}", n(uw.margin_m3))
+      .replace("{mfrom}", uw.model_from ? day(uw.model_from) : "–").replace("{muntil}", uw.model_until ? day(uw.model_until) : "–")
+      .replace("{b}", n(m.base, 2)).replace("{s}", n(m.slope, 3)).replace("{l}", n(m.limit, 1));
+    const rows = (uw.rows || []).map((r) => `<li>${esc(this._t("uwDay").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected)).replace("{o}", n(r.outdoor)))}</li>`).join("");
+    return `<p>${esc(this._t("uwSub_" + (uw.method || "before_week")))}</p><p>${esc(text)}</p><ul>${rows}</ul>`;
+  }
+
+  /** Where this week's difference comes from, as bars around zero. */
+  _whereCard(entry) {
+    const df = entry.result?.difference;
+    if (!df || df.status !== "ok") return "";
+    const n = (x) => this._fmtNumber(x, 1);
+    const items = df.items.filter((i) => i.gas_m3 != null).map((i) => ({ name: i.kind === "hot_water" ? this._t("ovHotWater") : i.name, v: i.gas_m3, kind: i.kind }));
+    if (Math.abs(df.rest_m3) >= 0.05) items.push({ name: this._t("ovRest"), v: df.rest_m3, kind: "rest" });
+    if (!items.length) return "";
+    const maxPos = Math.max(0, ...items.map((i) => i.v));
+    const maxNeg = Math.max(0, ...items.map((i) => -i.v));
+    const span = maxPos + maxNeg || 1;
+    const zero = (maxNeg / span) * 100;
+    const bars = items.map((i) => {
+      const w = (Math.abs(i.v) / span) * 100;
+      const left = i.v >= 0 ? zero : zero - w;
+      const color = i.v < 0 ? "var(--success-color, #2e9d5b)" : i.kind === "room" ? "#f57c00" : i.kind === "hot_water" ? "#f3a24c" : "rgba(127,127,127,.5)";
+      return `<div class="dbar"><span class="dn">${esc(i.name)}</span><div class="dt"><i class="df" style="left:${left}%;width:${Math.max(w, 1.5)}%;background:${color}"></i></div><span class="dv ${i.v > 0 ? "tone-txt-bad" : "tone-txt-good"}">${i.v > 0 ? "+" : "−"}${esc(n(Math.abs(i.v)))}</span></div>`;
+    }).join("");
+    return `<div class="ovcard">${this._oinfo(this._t("ovWhere"), this._diffBreakdown())}${bars}<div class="osub" style="margin-top:6px">${esc(this._t("ovWhereFoot"))}</div></div>`;
+  }
+
+  /** Two tiles: boiler starts per degree day, and heating cost this month. */
+  _ovTiles(entry, currency) {
+    const v = entry.result?.values || {};
+    const hc = entry.result?.heat_cost_now || {};
+    const st = entry.result?.use_week?.starts;
+    const tiles = [];
+    if (st && st.status === "ok" && st.week_per_degree_day != null) {
+      const p = st.difference_pct;
+      const tone = p == null ? "mute" : p > 10 ? "bad" : p < -10 ? "good" : "mute";
+      tiles.push(`<div class="ovcard">${this._oinfo(this._t("ovStarts"), this._startsLine(st))}
+        <div class="omid">${esc(this._fmtNumber(st.week_per_degree_day, 1))}</div><div class="osub">${esc(this._t("ovPerDd"))}</div>
+        ${st.before_per_degree_day != null ? `<span class="opill ${tone}">${p != null && p > 0 ? "↑" : p != null && p < 0 ? "↓" : ""} ${esc(this._t("ovWas").replace("{v}", this._fmtNumber(st.before_per_degree_day, 1)))}</span>` : ""}</div>`);
+    } else if (st && st.status === "too_few_days") {
+      tiles.push(`<div class="ovcard">${this._oinfo(this._t("ovStarts"), this._startsLine(st))}<div class="omid">–</div><div class="osub">${esc(this._t("ovFewDays"))}</div></div>`);
+    } else {
+      const bt = this._boilerKpi();
+      if (bt) tiles.push(bt.replace('class="kpi kboiler"', 'class="ovcard kboiler"'));
+    }
+    if (this._known(v.heating_cost_month) && entry.assessment?.season !== "summer") {
+      tiles.push(`<div class="ovcard">${this._oinfo(this._t("ovCost"))}
+        <div class="omid">${esc(this._money(v.heating_cost_month.value, currency))}</div><div class="osub">${esc(this._t("ovCostSub"))}</div>
+        ${hc.per_hour != null ? `<span class="opill mute">${esc(this._t("ovNow").replace("{v}", this._money(hc.per_hour, currency)))}</span>` : ""}
+        ${hc.per_degree_month ? `<span class="opill good">${esc(this._t("ovDegree").replace("{v}", this._money(hc.per_degree_month, currency, 0)))}</span>` : ""}</div>`);
+    }
+    return tiles.length ? `<div class="ovtiles">${tiles.join("")}</div>` : "";
+  }
+
+  /** This home in a normal year next to similar households (CBS), as two bars. */
+  _benchCard(entry) {
+    const b = entry.result?.benchmark;
+    if (!b || b.status === "not_gas") return "";
+    const label = this._t("ovBench");
+    if (b.status === "no_profile") return `<div class="ovcard">${this._oinfo(label)}<p class="muted">${esc(this._t("bmNoProfile"))}</p></div>`;
+    if (b.status === "no_model") return `<div class="ovcard">${this._oinfo(label)}<p class="muted">${esc(this._t("bmNoModel"))}</p></div>`;
+    const home = b.home_now_m3 ?? b.home_before_m3;
+    const max = Math.max(home || 0, b.cbs_m3 || 0) * 1.06 || 1;
+    const prof = (BM_PROFILES[this._lang] || BM_PROFILES.en)[b.profile] || b.profile;
+    const bar = (name, val, color) => `<div class="bmrow"><span>${esc(name)}</span><b>${esc(this._fmtNumber(val, 0))} m³</b></div><div class="bmt"><i style="width:${(val / max) * 100}%;background:${color}"></i></div>`;
+    const p = b.difference_pct ?? b.difference_before_pct;
+    const pill = p == null ? "" : Math.abs(p) < 5 ? `<span class="opill mute">${esc(this._t("ovEqual"))}</span>`
+      : p < 0 ? `<span class="opill good">${esc(this._t("ovBetter").replace("{p}", Math.abs(p)))}</span>` : `<span class="opill bad">${esc(this._t("ovWorse").replace("{p}", p))}</span>`;
+    const unsure = b.validation_error_pct != null && b.validation_error_pct > 35;
+    const explain = `<p>${esc(this._t("bmExplain").replace("{dd}", this._fmtNumber(b.normal_degree_days ?? 0, 0)))}</p>${unsure ? `<p>${esc(this._t("bmUncertain").replace("{v}", Math.round(b.validation_error_pct)))}</p>` : ""}<p class="muted">${esc(b.source || "")}</p>`;
+    return `<div class="ovcard">${this._oinfo(label, explain)}
+      ${home != null ? bar(this._t("ovHome"), home, "var(--success-color, #2e9d5b)") : ""}
+      ${bar(prof, b.cbs_m3, "rgba(127,127,127,.45)")}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${pill}<span class="osub" style="margin-top:8px">CBS ${esc(b.cbs_year)}${unsure ? " · " + esc(this._t("ovUnsure")) : ""}</span></div></div>`;
   }
 
   _roomsTab(entry, currency) {
@@ -3557,7 +3730,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
       <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
-      <div class="content">${body}</div>
+      <div class="content ${(this._tab || "overview") === "overview" ? "wide" : ""}">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
@@ -3697,6 +3870,77 @@ class HeatingOptimizerPanel extends HTMLElement {
 }
 
 const STYLE = `
+  /* ---------- overview (0.18.0-beta.11): graphic cards, text behind (i) ---------- */
+  .content.wide { max-width: 1240px; }
+  .ovstatus { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .ovgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 10px 0 14px; align-items: start; }
+  .ovcard { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #e3e5e8); border-radius: 18px; padding: 16px; box-shadow: var(--ha-card-box-shadow, none); min-width: 0; }
+  .ovtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
+  .ovtiles .ovcard { padding: 14px; }
+  .oinfo > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .oinfo > summary::-webkit-details-marker { display: none; }
+  .olabel { font-size: 13px; color: var(--secondary-text-color, #666b72); flex: 1; min-width: 0; }
+  .ibtn { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--secondary-text-color, #666b72); color: var(--secondary-text-color, #666b72); font: 700 11px/1 Roboto, sans-serif; display: inline-grid; place-items: center; flex: none; opacity: .7; }
+  .oinfo[open] .ibtn { background: var(--primary-color, #03a9f4); border-color: var(--primary-color, #03a9f4); color: #fff; opacity: 1; }
+  .oexplain { font-size: 13.5px; line-height: 1.45; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .oexplain p { margin: 4px 0; } .oexplain ul { margin: 6px 0; padding-left: 18px; }
+  .obigrow { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .obig { font-size: 44px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .omid { font-size: 26px; font-weight: 700; letter-spacing: -.5px; line-height: 1.1; margin-top: 8px; }
+  .osub { font-size: 12.5px; color: var(--secondary-text-color, #666b72); line-height: 1.35; }
+  .tone-txt-bad { color: var(--error-color, #d64545); } .tone-txt-good { color: var(--success-color, #2e9d5b); }
+  .opill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; margin-top: 8px; white-space: nowrap; }
+  .opill.bad { background: rgba(214,69,69,.13); color: var(--error-color, #d64545); }
+  .opill.good { background: rgba(46,157,91,.14); color: var(--success-color, #2e9d5b); }
+  .opill.heat { background: rgba(245,124,0,.14); color: #e86f00; }
+  .opill.mute { background: rgba(127,127,127,.12); color: var(--secondary-text-color, #666b72); }
+  .opill.warn { background: rgba(217,138,0,.15); color: #c47a00; }
+  .obigrow .opill { margin: 0 0 4px auto; }
+  .wchart { position: relative; display: flex; gap: 8px; height: 140px; margin: 16px 0 24px 34px; }
+  .wgrid { position: absolute; inset: 0 0 0 -34px; pointer-events: none; }
+  .wgrid span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, #e3e5e8); font-size: 10px; color: var(--secondary-text-color, #666b72); padding-top: 1px; }
+  .wcol { flex: 1; position: relative; min-width: 0; }
+  .wbar { position: absolute; bottom: 0; left: 12%; right: 12%; border-radius: 7px 7px 4px 4px; background: #f57c00; }
+  .wbar.before { background: rgba(127,127,127,.32); }
+  .wexp { position: absolute; left: 3%; right: 3%; height: 3px; background: var(--primary-text-color, #212121); border-radius: 2px; }
+  .wday { position: absolute; bottom: -19px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--secondary-text-color, #666b72); }
+  .olegend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--secondary-text-color, #666b72); }
+  .olegend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .dbar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr 52px; align-items: center; gap: 8px; font-size: 13px; margin: 8px 0; }
+  .dbar .dn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dbar .dt { height: 10px; background: rgba(127,127,127,.12); border-radius: 6px; position: relative; }
+  .dbar .df { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+  .dbar .dv { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bmrow { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--secondary-text-color, #666b72); margin: 10px 0 5px; }
+  .bmrow b { color: var(--primary-text-color, #212121); white-space: nowrap; }
+  .bmt { height: 10px; background: rgba(127,127,127,.12); border-radius: 6px; overflow: hidden; }
+  .bmt i { display: block; height: 100%; border-radius: 6px; }
+  .ovrooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ovroom { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #e3e5e8); border-radius: 16px; padding: 12px; cursor: pointer; min-width: 0; }
+  .ovroom .rh { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; min-width: 0; }
+  .ovroom .rh .rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ovroom .rh .opill { margin: 0 0 0 auto; padding: 2px 7px; }
+  .ovroom .rh .opill ha-icon { --mdc-icon-size: 15px; }
+  .ovroom .rt { font-size: 27px; font-weight: 700; letter-spacing: -.5px; margin-top: 6px; }
+  .ovroom .rt small { font-size: 14px; color: var(--secondary-text-color, #666b72); font-weight: 500; }
+  .ovroom .rg { font-size: 12px; color: var(--secondary-text-color, #666b72); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ovsec { font-size: 13px; color: var(--secondary-text-color, #666b72); margin: 4px 4px -6px; }
+  .hero.compact { margin: 0; border-radius: 18px; }
+  .hero.compact .hverdict { font-size: 17px; }
+  @media (min-width: 700px) {
+    .ovgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .ov-hero, .ov-bench, .ov-rooms, .ov-score { grid-column: 1 / -1; }
+    .ovrooms { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .obig { font-size: 52px; }
+    .wchart { height: 170px; }
+  }
+  @media (min-width: 1100px) {
+    .ovgrid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: "hero where" "hero tiles" "bench rooms" "score rooms"; }
+    .ov-hero { grid-area: hero; } .ov-where { grid-area: where; } .ov-tiles { grid-area: tiles; } .ov-bench { grid-area: bench; } .ov-rooms { grid-area: rooms; } .ov-score { grid-area: score; }
+    .ov-hero, .ov-bench, .ov-rooms, .ov-score { grid-column: auto; }
+    .ovrooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wchart { height: 200px; }
+  }
   :host { display: block; background: var(--primary-background-color); color: var(--primary-text-color); min-height: 100vh; font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
   .toolbar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 12px; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); position: sticky; top: 0; z-index: 2; }
   .ttl { font-size: 20px; flex: 1; display: flex; align-items: baseline; gap: 8px; }
