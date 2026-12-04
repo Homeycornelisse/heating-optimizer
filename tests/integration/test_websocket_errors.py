@@ -107,6 +107,45 @@ async def test_boiler_with_meter_water_dhw_and_burner(hass: HomeAssistant, hass_
     assert res["max_flow"][0]["value"] == 60.0
 
 
+
+async def test_hot_water_with_a_burner_signal_only(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """No smart plug, only a burner on/off signal: hot water still counted (SYNTHETIC)."""
+    real_now = dt_util.utcnow()
+    await setup(hass)
+    freezer.move_to(real_now - timedelta(hours=2))
+    hass.states.async_set("binary_sensor.flame", "off")
+    hass.states.async_set("sensor.water", "100", {"state_class": "total_increasing", "unit_of_measurement": "L"})
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=30))
+    hass.states.async_set("binary_sensor.flame", "on")
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=6))
+    hass.states.async_set("sensor.water", "130", {"state_class": "total_increasing", "unit_of_measurement": "L"})
+    hass.states.async_set("binary_sensor.flame", "off")
+    await hass.async_block_till_done()
+    freezer.move_to(real_now)
+    hass.states.async_set("sensor.energy_total", "1234", {"state_class": "total_increasing", "unit_of_measurement": "kWh"})
+    await async_wait_recording_done(hass)
+
+    client = await hass_ws_client(hass)
+    msg = await _call(client, 1, {"type": "heating_optimizer/boiler_save", "boiler": {
+        "burner_entity": "binary_sensor.flame", "water_entity": "sensor.water"}})
+    assert msg["success"], msg
+    res = (await _call(client, 2, {"type": "heating_optimizer/boiler"}))["result"]
+    assert res["day"]["starts"] == 1 and res["day"]["hot_water_minutes"] == 5
+    assert "water_problem" not in res
+
+    # an energy meter chosen as "water meter" is reported, not silently used
+    await _call(client, 3, {"type": "heating_optimizer/boiler_save", "boiler": {
+        "burner_entity": "binary_sensor.flame", "water_entity": "sensor.energy_total"}})
+    res = (await _call(client, 4, {"type": "heating_optimizer/boiler"}))["result"]
+    assert res["water_problem"] == "unit" and res["day"]["hot_water_minutes"] is None
+
+    # a water meter without any boiler signal: told what is missing
+    await _call(client, 5, {"type": "heating_optimizer/boiler_save", "boiler": {"water_entity": "sensor.water"}})
+    res = (await _call(client, 6, {"type": "heating_optimizer/boiler"}))["result"]
+    assert res["water_problem"] == "no_boiler_signal" and res["day"] is None
+
 async def test_batteries_of_heating_devices(hass: HomeAssistant, hass_ws_client) -> None:
     entry, _calls, _ids, sub = await setup(hass)
     dev_reg, ent_reg = dr.async_get(hass), er.async_get(hass)

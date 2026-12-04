@@ -42,6 +42,9 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_reference_reset)
 
 
+#: Units of a water meter (volume). Anything else (kWh, W) is not one.
+WATER_UNITS = ("m³", "m3", "l", "liter", "litre", "l/min", "l/h")
+
 def _dhw_payload(hass: HomeAssistant, control) -> dict[str, Any] | None:
     """Hot water now: on or off, and why (for the overview)."""
     cfg = control.store.boiler if control.store is not None else {}
@@ -649,20 +652,37 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
 
     out["flow"], out["return"] = value(boiler.get("flow_entity")), value(boiler.get("return_entity"))
     out["condensing"] = condensing(out["return"])
+    # Hot water and cooking today from the gas meter alone: all gas minus the
+    # part that went to heating. Works without any boiler measurement.
+    result = getattr(entry.runtime_data.coordinator, "data", None)
+    gas = getattr(getattr(result, "gas_today", None), "value", None)
+    heat = getattr(getattr(result, "heating_gas_today", None), "value", None)
+    out["dhw_gas_today"] = (
+        round(max(0.0, gas - heat), 2) if isinstance(gas, (int, float)) and isinstance(heat, (int, float)) else None
+    )
     power = boiler.get("power_entity")
-    if power:
+    burner_id = boiler.get("burner_entity")
+    if boiler.get("water_entity") and not (power or burner_id):
+        # Hot water from a water meter needs to know when the boiler burns.
+        out["water_problem"] = "no_boiler_signal"
+    if power or burner_id:
         run_t = float(boiler.get("run_threshold") or 20.0)
-        p_now = value(power)
-        st_now = hass.states.get(power)
-        out["now"] = (st_now.state == "on") if st_now is not None and p_now is None else (
-            p_now is not None and p_now > run_t
-        )
+        if power:
+            p_now = value(power)
+            st_now = hass.states.get(power)
+            out["now"] = (st_now.state == "on") if st_now is not None and p_now is None else (
+                p_now is not None and p_now > run_t
+            )
+        else:
+            p_now = None
+            st_now = hass.states.get(burner_id)
+            out["now"] = st_now is not None and (st_now.state == "on" or (value(burner_id) or 0) > 0)
         end = dt_util.utcnow()
         start = end - timedelta(hours=24)
         control = entry.runtime_data.control
         demand_ids = sorted({rc.heat_demand for rc in control.rooms.values() if rc.heat_demand}) if control else []
         water_id = boiler.get("water_entity")
-        ids = [power, *demand_ids, *([water_id] if water_id else [])]
+        ids = [e for e in (power, burner_id, *demand_ids, water_id) if e]
         states = await get_instance(hass).async_add_executor_job(
             lambda: history.get_significant_states(
                 hass, start, end, entity_ids=ids, significant_changes_only=False,
@@ -683,31 +703,38 @@ async def ws_boiler(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                 pts.append((max(s.last_changed, start), v))
             return pts
 
-        power_pts = series(power)
+        power_pts = series(power) if power else []
         out["power_now"] = p_now
-        kwh = energy_kwh(power_pts, end)
+        kwh = energy_kwh(power_pts, end) if power else None
         out["kwh_24h"] = kwh
         price = entry_settings(entry).get("electricity_price")
         out["cost_24h"] = round(kwh * float(price), 2) if kwh is not None and isinstance(price, (int, float)) else None
-        runs = running_periods(power_pts, run_t, end)
+        # A direct burner signal beats a threshold on the plug's power.
+        runs = (
+            running_periods(series(burner_id), 0.0, end) if burner_id and states.get(burner_id)
+            else running_periods(power_pts, run_t, end)
+        )
         demand = None
         if demand_ids:
             demand = []
             for eid in demand_ids:
                 demand += running_periods(series(eid), 0.0, end)
         water = None
-        if water_id:
+        wst = hass.states.get(water_id) if water_id else None
+        unit = str((wst.attributes.get("unit_of_measurement") if wst is not None else None) or "m³").lower()
+        if water_id and unit not in WATER_UNITS:
+            # kWh, W or another unit that is not a volume: not a water meter.
+            out["water_problem"] = "unit"
+        elif water_id:
             pts = series(water_id)
-            wst = hass.states.get(water_id)
             if wst is not None and wst.attributes.get("state_class") in ("total", "total_increasing"):
                 # a meter reading: place each increase just before the new reading
-                unit = str(wst.attributes.get("unit_of_measurement") or "m³").lower()
                 per_unit = 1.0 if unit in ("l", "liter", "litre") else 1000.0
                 water = water_periods_from_meter(pts, per_unit)
             else:
                 water = running_periods(pts, 0.0, end)
         out["day"] = analyze_boiler(runs, demand, water).as_dict()
-        if boiler.get("burner_threshold"):
+        if power and boiler.get("burner_threshold") and not (burner_id and states.get(burner_id)):
             burn = running_periods(series(power), float(boiler["burner_threshold"]), end)
             out["burner"] = analyze_boiler(burn, demand, water).as_dict()
     dhw = boiler.get("dhw_entity")

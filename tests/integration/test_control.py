@@ -1043,3 +1043,136 @@ async def test_radiator_without_effect_never_below_the_safe_floor(hass: HomeAssi
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=14.8))
     await tick(10)
     assert room.decision.reason != "no_effect"
+
+
+async def test_leaving_the_room_ends_a_manual_change_also_outside_comfort_time(hass: HomeAssistant, freezer) -> None:
+    """Turned up by hand, then nobody in the room for the absence delay: back to eco (SYNTHETIC)."""
+    freezer.move_to("2026-11-30 11:00:00+00:00")  # outside comfort time (no comfort source but presence)
+    await hass.config.async_set_time_zone("Europe/Amsterdam")
+    hass.states.async_set("climate.office", "heat", climate_attrs(16.0))
+    hass.states.async_set("schedule.office", "off", {"next_event": (dt_util.utcnow() + timedelta(hours=8)).isoformat()})
+    hass.states.async_set("binary_sensor.office_motion", "on", {"device_class": "motion"})
+    calls = async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "office", "climate_entity": "climate.office", "schedule_entity": "schedule.office",
+                      "presence_sensor": "binary_sensor.office_motion"},
+                subentry_type=SUBENTRY_ROOM, title="Office", unique_id="office",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    room = control.state.room(sub)
+    room.eco_on_absence = True
+    room.absence_delay_min = 30
+    control.set_mode("active")
+    room.last_command = 16.0
+    await control.async_evaluate()
+
+    # Someone walks in and sets 21 °C on the thermostat.
+    hass.states.async_set("climate.office", "heat", climate_attrs(21.0), context=Context())
+    await hass.async_block_till_done()
+    assert room.pause_reason == "manual_change"
+
+    # Still in the room after 20 minutes: the manual setting stays.
+    freezer.tick(timedelta(minutes=20))
+    await control.async_evaluate()
+    assert room.paused_until is not None
+    hass.states.async_set("binary_sensor.office_motion", "off", {"device_class": "motion"})
+    await hass.async_block_till_done()
+
+    # 31 minutes without motion: the pause ends and the room goes to eco.
+    room.last_command_at = None
+    freezer.tick(timedelta(minutes=31))
+    await control.async_evaluate()
+    assert room.paused_until is None and room.occupied is False
+    assert calls[-1].data == {"entity_id": "climate.office", "temperature": 16.0}
+    assert any(e["action"] == "resume" and e["reason"] == "absent" for e in control.state.log)
+
+
+async def test_warming_up_from_the_app_before_anyone_is_there_is_kept(hass: HomeAssistant, freezer) -> None:
+    """A change made while the room has been empty for long is not undone by absence (SYNTHETIC)."""
+    freezer.move_to("2026-11-30 11:00:00+00:00")
+    hass.states.async_set("climate.office", "heat", climate_attrs(16.0))
+    hass.states.async_set("schedule.office", "off", {"next_event": (dt_util.utcnow() + timedelta(hours=8)).isoformat()})
+    hass.states.async_set("binary_sensor.office_motion", "off", {"device_class": "motion"})
+    async_mock_service(hass, "climate", "set_temperature")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "office", "climate_entity": "climate.office", "schedule_entity": "schedule.office",
+                      "presence_sensor": "binary_sensor.office_motion"},
+                subentry_type=SUBENTRY_ROOM, title="Office", unique_id="office",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    room = control.state.room(sub)
+    room.eco_on_absence = True
+    control.set_mode("active")
+    room.last_command = 16.0
+    freezer.tick(timedelta(hours=3))  # nobody in the room for hours
+    await control.async_evaluate()
+    hass.states.async_set("climate.office", "heat", climate_attrs(21.0), context=Context())
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=45))
+    await control.async_evaluate()
+    assert room.pause_reason == "manual_change" and room.paused_until is not None
+
+
+async def test_thermostat_twin_and_device_temperature_do_not_count_in_the_average(hass: HomeAssistant) -> None:
+    """The thermostat's own temperature sensor and a PIR's chip temperature are left out (SYNTHETIC)."""
+    from homeassistant.const import EntityCategory
+    from homeassistant.helpers import device_registry as dr
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "bath", "climate_entity": "climate.bath",
+                      "temperature_sensor": "sensor.bath_temperature",
+                      "extra_temperature_sensors": ["sensor.pir_bath_device_temperature", "sensor.bath_air"]},
+                subentry_type=SUBENTRY_ROOM, title="Bath", unique_id="bath",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    other = MockConfigEntry(domain="test")
+    other.add_to_hass(hass)
+    dev_reg, ent_reg = dr.async_get(hass), er.async_get(hass)
+    tado = dev_reg.async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "tado")})
+    pir = dev_reg.async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "pir")})
+    ent_reg.async_get_or_create("climate", "test", "c", suggested_object_id="bath", device_id=tado.id)
+    ent_reg.async_get_or_create("sensor", "test", "t", suggested_object_id="bath_temperature", device_id=tado.id)
+    ent_reg.async_get_or_create("sensor", "test", "p", suggested_object_id="pir_bath_device_temperature",
+                                device_id=pir.id, entity_category=EntityCategory.DIAGNOSTIC)
+    hass.states.async_set("climate.bath", "heat", climate_attrs(20.0, current=21.9))
+    hass.states.async_set("sensor.bath_temperature", "21.89")
+    hass.states.async_set("sensor.pir_bath_device_temperature", "18")
+    hass.states.async_set("sensor.bath_air", "21.1")
+    async_mock_service(hass, "climate", "set_temperature")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    control = entry.runtime_data.control
+    sub = next(iter(entry.subentries))
+    inp = control.build_input(sub, control.rooms[sub], None)
+    parts = {p["entity_id"]: p for p in control.state.room(sub).reading["parts"]}
+    assert parts["sensor.bath_temperature"]["skip"] == "same_device"
+    assert parts["sensor.pir_bath_device_temperature"]["skip"] == "device"
+    assert "skip" not in parts["sensor.bath_air"]
+    assert inp.current_temperature == round((21.9 + 21.1) / 2, 2)
+    assert inp.room_sensor_ok and inp.compensate

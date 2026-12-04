@@ -99,6 +99,9 @@ class RoomControl:
     #: the pause started while nobody was home (e.g. an "away" automation
     #: switched the thermostat off): it ends as soon as someone is home
     pause_while_away: bool = False
+    #: when the current pause started (to tell whether someone was in the
+    #: room after it: only then may leaving the room end it)
+    paused_at: datetime | None = None
     # presence (needs a presence sensor on the room)
     window_delay_min: float = DEFAULT_WINDOW_DELAY
     window_open_since: datetime | None = None  # a window/door is open (maybe not long enough yet)
@@ -274,6 +277,7 @@ class ControlManager:
         automation = automation_for_context(self.hass, event.context)
         until = self._next_schedule_change(rc) or (dt_util.utcnow() + timedelta(hours=4))
         room.paused_until = until
+        room.paused_at = dt_util.utcnow()
         room.pause_reason = "automation" if automation else "manual_change"
         room.pause_while_away = self._away_condition()
         details: dict[str, Any] = {"setpoint": new_sp, "until": until.isoformat()}
@@ -489,9 +493,16 @@ class ControlManager:
                 parts.append({"entity_id": other, "kind": "thermostat", "value": v})
         sensors = ([rc.temperature] if rc.temperature else []) + list(rc.extra_temperatures)
         has_room_sensor = False
+        thermostat_devices = self._devices_of([p["entity_id"] for p in parts])
         for i, sensor in enumerate(sensors):
             st = self.hass.states.get(sensor)
             raw = _float(st.state) if st is not None else None
+            skip = self._not_a_room_reading(sensor, thermostat_devices)
+            if skip:
+                # Counted as the thermostat already, or not the air in the
+                # room: it would pull the average away from what the room is.
+                parts.append({"entity_id": sensor, "kind": "sensor", "value": raw, "trusted": False, "skip": skip})
+                continue
             has_room_sensor = has_room_sensor or raw is not None
             value = trusted(sensor, check_analysis=i == 0 and sensor == rc.temperature)
             parts.append({"entity_id": sensor, "kind": "sensor", "value": raw, "trusted": value is not None})
@@ -509,7 +520,8 @@ class ControlManager:
             temp = round(sum(trusted_sensors) / len(trusted_sensors), 2) if trusted_sensors else None
             basis = "room"
         # Room sensors configured but none usable (all stuck): not ok.
-        room_sensor_ok = not sensors or any(p.get("trusted") for p in parts if p["kind"] == "sensor")
+        real = [p for p in parts if p["kind"] == "sensor" and not p.get("skip")]
+        room_sensor_ok = not real or any(p.get("trusted") for p in real)
         for p in parts:
             p["name"] = (st.name if (st := self.hass.states.get(p["entity_id"])) is not None else p["entity_id"])
         room.reading = {
@@ -667,6 +679,14 @@ class ControlManager:
                 # automation must not keep the room cold after coming home.
                 room.paused_until = room.pause_reason = None
                 room.pause_while_away = False
+            elif room.paused_until and self._left_after_pause(room, inp):
+                # Turned up by hand (or by an automation) and then everybody
+                # left the room: an empty room is not heated, also outside
+                # comfort time. The pause ends and the normal program (eco
+                # or "absent") takes over.
+                self._log(room_id, rc, "resume", None, "absent", {"pause_reason": room.pause_reason})
+                room.paused_until = room.pause_reason = room.paused_at = None
+                room.pause_while_away = False
             if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
                 continue
             if not self.analysis_ready and decision.reason not in ("window_open", "away", "summer"):
@@ -689,6 +709,23 @@ class ControlManager:
         await self._dhw_refresh_profile(now)
         await self._dhw_control()
         self._notify()
+
+    @staticmethod
+    def _left_after_pause(room: RoomControl, inp: ControlInput) -> bool:
+        """Did the room empty out after a manual or automation pause?
+
+        Only with "eco when absent" on, and only when someone was in the room
+        around or after the moment of the change: a room warmed up from the
+        app while nobody is there yet (pre-heating before coming home) keeps
+        its setting until someone has been in and left again.
+        """
+        if not room.eco_on_absence or inp.occupied is not False:
+            return False
+        if room.pause_reason not in ("manual_change", "automation"):
+            return False
+        if room.paused_at is None or room.last_seen is None:
+            return False
+        return room.last_seen >= room.paused_at - timedelta(minutes=room.absence_delay_min)
 
     @staticmethod
     def _needs_hot_water(inp: ControlInput, d: Decision, now: datetime) -> bool:
@@ -1030,6 +1067,31 @@ class ControlManager:
             if e.domain == "climate" and e.entity_id != rc.climate and not e.disabled_by and e.entity_id not in found:
                 found.append(e.entity_id)
         return found
+
+    @callback
+    def _devices_of(self, entity_ids: list[str]) -> set[str]:
+        ent_reg = er.async_get(self.hass)
+        return {e.device_id for eid in entity_ids if (e := ent_reg.async_get(eid)) is not None and e.device_id}
+
+    @callback
+    def _not_a_room_reading(self, entity_id: str, thermostat_devices: set[str]) -> str | None:
+        """Why a temperature sensor must not count in the room average, or None.
+
+        ``same_device``: the thermostat's own temperature, published again as
+        a separate sensor (Tado, Netatmo, most Zigbee heads). Counting it
+        would give the thermostat, which hangs next to the radiator, double
+        weight. ``device``: the internal temperature of a motion sensor,
+        door contact or plug (a diagnostic entity, usually in whole degrees
+        and warmed by the electronics): it does not measure the air.
+        """
+        entry = er.async_get(self.hass).async_get(entity_id)
+        if entry is None:
+            return None
+        if entry.device_id and entry.device_id in thermostat_devices:
+            return "same_device"
+        if entry.entity_category is not None or entity_id.endswith("_device_temperature"):
+            return "device"
+        return None
 
     def _heat_request_full(self, rc: RoomConfig) -> bool:
         """Is the thermostat asking (nearly) full heat right now?"""

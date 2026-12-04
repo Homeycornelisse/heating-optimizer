@@ -14,6 +14,9 @@ const I18N = {
     dhwTitle: "Warm water", dhwNow: "Nu", dhwMode_auto: "aan (Tado-schema)", dhwMode_heat: "aan", dhwMode_off: "uit",
     dhwOffWindow: "uit van {a} tot {b}", dhwNeedsActive: "Het warmwaterschema werkt alleen als de regeling op Actief staat.",
     dhwOverride: "Handmatig aangezet: blijft aan tot het einde van dit venster.",
+    dhwGas: "Warm water en koken vandaag: {v} m³ gas (al het gas min het deel voor verwarming).",
+    dhwNoBoiler: "Je watermeter staat ingesteld, maar om warm water van koud te onderscheiden moet de integratie weten wanneer de ketel brandt. Kies een stroommeting (slimme stekker) of een brandersignaal (bijvoorbeeld OpenTherm 'vlam').",
+    dhwBadUnit: "De gekozen watermeter meet geen volume (m³ of liter), maar bijvoorbeeld kWh. Kies de watermeter zelf, niet een energie- of gasmeter.",
     dhwMinutes: "Warm water vandaag: {m} minuten branden ({p}% van de branduren).",
     dhwNoPattern: "Nog geen vast patroon in je warmwatergebruik gevonden: warm water blijft aan.",
     dhwChipOn: "Warm water beschikbaar", dhwChipOff: "Warm water uit", dhwChipFor: "klaar voor {r}",
@@ -259,7 +262,7 @@ const I18N = {
     maxTemp: "Maximumtemperatuur", minInterval: "Minimale tijd tussen wijzigingen per ruimte", maxChanges: "Maximaal aantal wijzigingen per dag (hele woning)", defaultPreheat: "Standaard voorverwarmtijd zolang er niets is geleerd",
     tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
     changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
-    log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen", log_protect: "beschermd: geen warmte meer gevraagd",
+    log_paused: "gepauzeerd", log_resume: "pauze beëindigd", log_skipped: "overgeslagen", log_error: "fout bij instellen", log_protect: "beschermd: geen warmte meer gevraagd",
     needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
     fromTimes: "uit tijd-entiteiten", noComfortToday: "geen comforttijd (begin en eind gelijk)", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
@@ -291,7 +294,7 @@ const I18N = {
     comp_stale: "Compensatie uit: de kamersensor gaf al 6 uur dezelfde waarde (lege batterij?).",
     comp_window: "Compensatie uit zolang het raam open is.",
     compensateLabel: "Regel op het gemiddelde van alle thermostaten en temperatuursensoren in deze ruimte (uit: alleen de thermostaat; de rest is dan ter info)",
-    goal: "doel", sendsShort: "thermostaat op", avgWord: "gemiddeld", ignored: "(genegeerd)", restInfo: "andere sensoren ter info",
+    goal: "doel", sendsShort: "thermostaat op", avgWord: "gemiddeld", ignored: "(genegeerd)", skip_same_device: "(is de thermostaat zelf, telt niet dubbel)", skip_device: "(apparaattemperatuur, meet de lucht niet)", restInfo: "andere sensoren ter info",
     whyThermoOnly: "Regelt op de thermostaat: {t}", whySensorBad: "Kamersensor onbetrouwbaar, regelt op de thermostaat: {t}",
     whyThermoInfo: "Regelt op de thermostaat: {t} (kamersensor {r}, ter info)",
     whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
@@ -309,6 +312,9 @@ const I18N = {
     dhwTitle: "Hot water", dhwNow: "Now", dhwMode_auto: "on (Tado schedule)", dhwMode_heat: "on", dhwMode_off: "off",
     dhwOffWindow: "off from {a} to {b}", dhwNeedsActive: "The hot water schedule only works when control is Active.",
     dhwOverride: "Switched on by hand: stays on until the end of this window.",
+    dhwGas: "Hot water and cooking today: {v} m³ of gas (all gas minus the part for heating).",
+    dhwNoBoiler: "Your water meter is set, but to tell hot from cold water the integration has to know when the boiler burns. Choose a power measurement (smart plug) or a burner signal (e.g. OpenTherm 'flame').",
+    dhwBadUnit: "The chosen water meter does not measure volume (m³ or litres) but e.g. kWh. Choose the water meter itself, not an energy or gas meter.",
     dhwMinutes: "Hot water today: {m} minutes of burning ({p}% of burner hours).",
     dhwNoPattern: "No regular pattern in your hot water use found yet: hot water stays on.",
     dhwChipOn: "Hot water available", dhwChipOff: "Hot water off", dhwChipFor: "ready for {r}",
@@ -554,7 +560,7 @@ const I18N = {
     maxTemp: "Maximum temperature", minInterval: "Minimum time between changes per room", maxChanges: "Maximum changes per day (whole home)", defaultPreheat: "Default preheat time until learned",
     tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
     changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
-    log_paused: "paused", log_skipped: "skipped", log_error: "error while setting", log_protect: "protected: no more heat requested",
+    log_paused: "paused", log_resume: "pause ended", log_skipped: "skipped", log_error: "error while setting", log_protect: "protected: no more heat requested",
     needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
     fromTimes: "from time entities", noComfortToday: "no comfort time (start equals end)", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
@@ -586,7 +592,7 @@ const I18N = {
     comp_stale: "Compensation off: the room sensor reported the same value for 6 hours (empty battery?).",
     comp_window: "Compensation off while the window is open.",
     compensateLabel: "Regulate on the average of all thermostats and temperature sensors in this room (off: thermostat only; the rest is for information)",
-    goal: "target", sendsShort: "thermostat at", avgWord: "average", ignored: "(ignored)", restInfo: "other sensors for information",
+    goal: "target", sendsShort: "thermostat at", avgWord: "average", ignored: "(ignored)", skip_same_device: "(the thermostat itself, not counted twice)", skip_device: "(device temperature, does not measure the air)", restInfo: "other sensors for information",
     whyThermoOnly: "Regulates on the thermostat: {t}", whySensorBad: "Room sensor unreliable, regulates on the thermostat: {t}",
     whyThermoInfo: "Regulates on the thermostat: {t} (room sensor {r}, for information)",
     whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
@@ -1252,7 +1258,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const label = (p) => (p.name || p.entity_id).replace(/ (temperatuur|temperature)$/i, "");
     if (s.parts && s.parts.length > 1) {
       if (c.compensate === false) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal} (${this._t("restInfo")})`;
-      const list = s.parts.map((p) => `${label(p)} ${f(p.value)}${p.kind === "sensor" && !p.trusted ? " " + this._t("ignored") : ""}`).join(" + ");
+      const list = s.parts.map((p) => `${label(p)} ${f(p.value)}${p.kind === "sensor" && !p.trusted ? " " + this._t(p.skip ? "skip_" + p.skip : "ignored") : ""}`).join(" + ");
       return s.usable.length > 1 ? `${list} → ${this._t("avgWord")} ${f(s.now)}${goal}${sends}` : `${list}${goal}${sends}`;
     }
     if (!room.sources.temperature) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal}`;
@@ -2488,7 +2494,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
     if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
-    if (!b.power_entity && !b.flow_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
+    if (!b.power_entity && !b.burner_entity && !b.flow_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
     return `
       <div class="card boiler">
         <div class="bhead">${pic}<div class="btext"><div class="bname">${esc(known ? [b.brand, b.model].filter(Boolean).join(" ") : this._t("bUnknown"))}</div>${lines.map((l) => `<div class="muted">${esc(l)}</div>`).join("")}</div>
@@ -2504,6 +2510,11 @@ class HeatingOptimizerPanel extends HTMLElement {
     const d = r.dhw;
     const day = r.burner || r.day;
     const parts = [];
+    if (r.dhw_gas_today != null) {
+      parts.push(`<p class="body14">${esc(this._t("dhwGas").replace("{v}", this._fmtNumber(r.dhw_gas_today, 2)))}</p>`);
+    }
+    if (r.water_problem === "no_boiler_signal") parts.push(`<p class="muted">${esc(this._t("dhwNoBoiler"))}</p>`);
+    if (r.water_problem === "unit") parts.push(`<p class="warnline">${esc(this._t("dhwBadUnit"))}</p>`);
     if (day?.hot_water_minutes != null) {
       const share = day.hours ? Math.round((day.hot_water_minutes / 60 / day.hours) * 100) : null;
       parts.push(`<p class="body14">${esc(this._t("dhwMinutes").replace("{m}", day.hot_water_minutes).replace("{p}", share ?? "–"))}</p>`);

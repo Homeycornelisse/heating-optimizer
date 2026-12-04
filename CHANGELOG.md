@@ -2,6 +2,27 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [Unreleased]
+
+### Opgelost
+- **Afwezigheid werkt nu ook na een handmatige wijziging, ook buiten comforttijd.**
+  Wie een ruimte binnenloopt en de thermostaat hoger zet, pauzeerde de regeling
+  tot de volgende schemawissel; "eco bij afwezigheid" deed dan niets meer. Nu
+  eindigt zo'n pauze (handmatig of door een automatisering) zodra de ruimte
+  langer dan "afwezig na" leeg is, mits er na de wijziging iemand in de ruimte
+  was. Opwarmen vanuit de app vóór je thuis bent blijft dus staan.
+- **Gemiddelde van sensoren telt de thermostaat niet meer dubbel.** De eigen
+  temperatuursensor van een thermostaat (Tado, Netatmo, de meeste Zigbee-koppen)
+  hoort bij hetzelfde apparaat en telt niet meer als extra meting. Interne
+  apparaattemperaturen (bewegingssensoren, deurcontacten: diagnostische
+  entiteiten, vaak in hele graden) tellen ook niet mee. Het paneel zegt per
+  sensor waarom.
+- **Warm water zichtbaar zonder slimme stekker.** De ketelanalyse in het paneel
+  gebruikt nu ook een brandersignaal (bijv. OpenTherm "vlam"). Daarnaast altijd,
+  met alleen een gasmeter: "warm water en koken vandaag" in m³. Een gekozen
+  "watermeter" die geen volume meet (kWh) of een watermeter zonder ketelsignaal
+  geeft een uitleg in plaats van niets.
+
 ## [0.18.0-beta.1] - 2026-11-30
 
 Eerste bèta na de engineering audit. Bevat de audit (`docs/ENGINEERING_AUDIT.md`)
