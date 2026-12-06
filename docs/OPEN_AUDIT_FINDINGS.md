@@ -72,6 +72,7 @@ alle verwarmde ruimtes, en het rendement blijft een aanname.
 | HO-A-024 | Gemiddeld | Herweging bij een ontbrekend onderdeel (comfortsensor weg: 60 → 53) | Deels: meetdekking maakt het zichtbaar | Ontbrekend onderdeel verandert de totaalscore niet ongemerkt |
 | HO-A-026 | Gemiddeld | Gewichten en hellingen van de score zijn niet gekalibreerd | Open; benoemd als eigen methodiek | Kalibratie op praktijkdata of externe beoordeling |
 | HO-A-031 | Gemiddeld | Brander uit één vermogensdrempel (pomp vs brander) | Deels: direct brandersignaal mogelijk (fase 1c) | Detectie gevalideerd per keteltype |
+| HO-A-081 | Hoog | Indirecte branderdetectie per installatie afstellen | Deels: hysterese, gascheck, typeplaatje en voorstel in 0.18.0-beta.2; praktijkvalidatie met OpenTherm-vlamsignaal open |
 | HO-A-043 | Gemiddeld | Geen melding na herhaald falende opdrachten of lang onbereikbare thermostaat | Deels: lus stopt niet, herstel getest (fase 2e) | Repair-melding met test |
 | HO-A-050 | Gemiddeld | Onzekerheid gemeten besparing mist parameteronzekerheid en autocorrelatie | Deels: besparing tegen bevroren referentie met marge (fase 2d), marge niet opnieuw beoordeeld | Marge volgens een gedocumenteerde methode (bijv. ASHRAE G14-principe) met referentietest |
 | HO-A-053 | Gemiddeld | Seizoensgas mengt basistemperaturen | Open | Eén basis of energiesignatuur |

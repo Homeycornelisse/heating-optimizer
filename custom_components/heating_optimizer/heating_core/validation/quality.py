@@ -64,14 +64,22 @@ class QualityReport:
 
 
 def quality_score(report: QualityReport) -> float:
-    """0..100 score: coverage weighted, minus penalties for warnings/errors."""
+    """0..100 score: coverage weighted, minus penalties for warnings/errors.
+
+    Each *kind* of problem (code and severity) counts once: nine identical
+    jumps of a thermostat that measures its own radiator are one problem,
+    not nine. Before, they took the score to 0 % although the room had data
+    all the time, which read as "no data". The affected periods are still
+    excluded from the analysis; this is only the summary number.
+    """
     if report.total_samples == 0:
         return 0.0
     score = 100.0 * report.coverage
-    for issue in report.issues:
-        if issue.severity == IssueSeverity.ERROR:
+    kinds = {(issue.code, issue.severity) for issue in report.issues}
+    for _code, severity in kinds:
+        if severity == IssueSeverity.ERROR:
             score -= 25
-        elif issue.severity == IssueSeverity.WARNING:
+        elif severity == IssueSeverity.WARNING:
             score -= 10
     return max(0.0, min(100.0, round(score, 1)))
 

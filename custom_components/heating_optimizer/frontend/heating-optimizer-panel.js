@@ -32,7 +32,7 @@ const I18N = {
     bypassActive: "Rustig opwarmen: {r} is te warm door de radiator zonder thermostaatkop. Andere ruimtes warmen in stapjes van een halve graad op.",
     bBurner: "Brandersignaal (optioneel)", dhwEntity: "Warmwaterentiteit", dhwOffFrom: "Uit vanaf", dhwOffTo: "Weer aan om", dhwAway: "Ook uit als iedereen weg is",
     dhwHelp: "Kies voor 'uit vanaf' en 'weer aan om' een tijd-entiteit (bijvoorbeeld bedtijd en opstaantijd) of typ een tijd zoals 23:00. In dat venster gaat het warme water uit; daarna terug naar de stand van daarvoor. Let op: in dat venster is er ook geen warm water uit de kraan.",
-    bWater: "Watermeter", bWaterHelp: "Draait de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als warm water.",
+    bWater: "Watermeter of debietsensor", bWaterHelp: "Een meterstand (m³ of liter) of een debietsensor (l/min, l/u, m³/u). Brandt de ketel terwijl er water stroomt en geen ruimte warmte vraagt, dan telt dat als waarschijnlijk warm water; tijdens warmtevraag als mogelijk warm water.",
     mfDelete: "Verwijderen", mfDeleteConfirm: "Deze instelling uit de vergelijking halen?",
     mfTitle: "Maximale aanvoertemperatuur", mfSetting: "Instelling", mfFrom: "Vanaf", mfGas: "m³ gas per graaddag",
     mfHelp: "Dit is een logboek, geen knop: de temperatuur zelf stel je in de Tado-app of op de ketel in. Noteer hier elke keer de nieuwe waarde; de integratie vergelijkt dan per instelling je gasverbruik, gecorrigeerd voor het weer.",
@@ -41,7 +41,7 @@ const I18N = {
     log_set_dhw: "warm water",
     bPowerNow: "Vermogen nu", bKwh: "Stroom 24 uur",
     bTitle: "Ketel", bUnknown: "Ketel (nog geen gegevens)", bYear: "Bouwjaar", bService: "Laatste onderhoud", bDue: "volgend onderhoud", bDueSoon: "onderhoud nodig vóór",
-    bNow: "Ketel nu", bOn: "draait", bOff: "staat stil", bHours: "Branduren", bStarts: "Starts", bMedian: "Gemiddelde brandduur", bFlow: "Aanvoer", bReturn: "Retour",
+    bNow: "Ketel nu", bOn: "draait", bOff: "staat stil", bHours: "Branduren", bStarts: "Starts", bMedian: "Mediane brandduur", bFlow: "Aanvoer", bReturn: "Retour",
     bLast24: "Laatste 24 uur.", bCycling: "De ketel pendelt: veel korte branderbeurten. Dat kost rendement en slijt de ketel. Vaak staat de ketel te hoog ingesteld of staan er te weinig radiatoren open; laat de installateur kijken.",
     bNoDemand: "{m} minuten draaide de ketel terwijl geen ruimte warmte vroeg: meestal warm water (douchen, kraan).",
     bKeepWarm: "{m} minuten brandde de ketel zonder dat een ruimte warmte vroeg én zonder dat er water liep. Meestal is dat het warmhouden van het warme water (comfortstand), zodat het snel uit de kraan komt. Dat kost gas zonder dat je het merkt; het warmwaterschema 's nachts helpt hiertegen.",
@@ -49,10 +49,173 @@ const I18N = {
     bCondensing: "Het retourwater is onder 55 °C: de ketel condenseert.",
     bNoData: "Kies een stroommeting (slimme stekker) of aanvoer/retour, dan ziet de integratie wat de ketel doet.",
     bDetails: "Gegevens", bBrand: "Merk", bModel: "Type", bYearL: "Bouwjaar", bServiceL: "Laatste onderhoud", bPhoto: "Foto",
-    bPhotoHelp: "Zet een foto in de map www van Home Assistant en vul in: /local/ketel.jpg.",
+    bPhotoHelp: "Upload hier een foto, kies er een die je al in Home Assistant hebt geüpload, of zet hem in de map www en vul in: /local/ketel.jpg.",
+    bPhotoPick: "Geüploade afbeelding kiezen", bPhotoUpload: "Foto uploaden", bPhotoNone: "Geen", bPhotoBusy: "Bezig met uploaden…", bPhotoFail: "Uploaden lukte niet: {e}",
     bMeasure: "Metingen", bPower: "Stroommeting of aan/uit", bRunT: "Draait boven (W)", bBurnT: "Brander aan boven (W)",
-    bThreshHelp: "Standaard telt alles boven 20 W als 'draait'. Is de pomp en de brander apart te zien (bijvoorbeeld pomp 60 W, brander 75 W), vul dan ook de brandergrens in.",
+    bThreshHelp: "Alles vanaf 'draait boven' (standaard 20 W) is ketelactiviteit. Vul de brandergrens in boven het vermogen van de pomp, in het dal tussen pomp en brander (bijvoorbeeld pomp 54-60 W, brander 70-90 W: grens 66 W). Ligt de grens in het pompvermogen, dan telt elke schommeling als een start.",
     bFlowL: "Aanvoertemperatuur", bReturnL: "Retourtemperatuur",
+    tOk: "Op temperatuur",
+    tBitCold: "Iets te koud",
+    tCold: "Te koud",
+    tBitWarm: "Iets te warm",
+    tWarm: "Te warm",
+    tWarming: "Warmt op",
+    hHealthy: "Gezond",
+    hDry: "Droog",
+    hTooDry: "Te droog",
+    hHumid: "Vochtig",
+    hTooHumid: "Te vochtig",
+    stHeat: "Verwarmt",
+    stHold: "Houdt warm",
+    stIdle: "Rust",
+    stOff: "Uit",
+    heatLabel: "Verwarming",
+    demandSub: "warmtevraag {p} %",
+    goalSub: "regeldoel {t}",
+    bUncertainPill: "Onzeker",
+    tCooling: "Koelt af",
+    bNowBurn: "Brander aan",
+    bNowPump: "Pomp",
+    bNowIdle: "Stand-by",
+    cycShort_ok: "Geen",
+    cycShort_suspected: "Vermoedelijk",
+    cycShort_repeated: "Herhaald",
+    cycShort_insufficient: "Te weinig data",
+    cycShort_unreliable: "Geen oordeel",
+    cycShort_not_applicable: "N.v.t.",
+    explain: "Uitleg",
+    limitShort: "stookgrens {t} °C",
+    kBoiler: "Ketel",
+    kBoilerFlow: "aanvoer {f} · retour {r}",
+    kBoilerStarts: "{n} starts in 24 uur",
+    kBoilerOpen: "Ketel openen",
+    kBoilerNoFlow: "aanvoer/retour: niet gemeten",
+    gasSummary: "{m} · {c}",
+    bEstimated: "Geschat op basis van elektrisch vermogen.",
+    bUncertain: "onzeker: zie betrouwbaarheid", bUncertainNote: "De detectie is onbetrouwbaar: de getallen hieronder zijn niet bruikbaar voor conclusies.",
+    bConfirmed: "Gemeten met een direct brandersignaal.",
+    bActivityOnly: "Er is geen brandergrens ingesteld: alleen 'ketel actief' (pomp en/of brander) is te zien, niet de brander zelf.",
+    bStateBurner: "brander aan (geschat)",
+    bStatePump: "pomp, brander uit",
+    bStateIdle: "stand-by",
+    bStartsEst: "Branderstarts (geschat)",
+    bStartsConf: "Branderstarts",
+    bStartsAct: "Starts ketel actief",
+    bRaw: "ruw: {n} drempelovergangen",
+    bBurnHours: "Brandduur",
+    bMeanRun: "gemiddeld {m} min",
+    bPump: "Pomp actief",
+    bPumpOnly: "{h} u zonder brander",
+    bDhw: "Warm water",
+    bUnknownVal: "onbekend",
+    bCycle: "Pendelen",
+    bReliab: "Betrouwbaarheid detectie",
+    bCost: "Elektriciteit 24 uur",
+    cyc_ok: "geen pendelen gezien",
+    cyc_suspected: "vermoedelijk pendelen",
+    cyc_repeated: "herhaald vermoedelijk pendelen",
+    cyc_insufficient: "te weinig meetgegevens",
+    cyc_unreliable: "geen oordeel: detectie onbetrouwbaar",
+    cyc_not_applicable: "niet van toepassing",
+    cycConfirmed: " (bevestigd)",
+    rel_high: "hoog",
+    rel_medium: "redelijk",
+    rel_low: "laag",
+    rel_insufficient: "onvoldoende",
+    rr_direct_signal: "Direct brandersignaal.",
+    rr_no_burner_threshold: "Geen brandergrens ingesteld: pomp en brander zijn niet te scheiden.",
+    rr_threshold_in_steady_band: "De brandergrens ({w} W) ligt in een vast vermogensniveau: {p}% van de actieve tijd zit binnen enkele watt van de grens. Elke kleine schommeling lijkt dan een start.",
+    rr_fluctuating_power: "Het vermogen schommelt rond de grens: {raw} ruwe drempelovergangen voor {n} gefilterde starts.",
+    rr_levels_not_separable: "In het vermogen is geen apart niveau voor pomp en brander te zien.",
+    rr_gas_confirms: "De gasmeter bevestigt de branderuren uur voor uur: brandertijd × {rate} m³/u voorspelt het gas met een typische fout van {e}%.",
+    rr_rate_below_minimum: "Volgens deze branderuren zou de ketel {rate} m³ gas per uur branden, minder dan zijn laagste stand ({lo} m³/u volgens het typeplaatje). Dat kan niet: de branderuren zijn te hoog geschat.",
+    rr_rate_above_maximum: "Volgens deze branderuren zou de ketel {rate} m³ gas per uur branden, meer dan zijn hoogste stand ({hi} m³/u volgens het typeplaatje). De branderuren zijn te laag geschat.",
+    cause_load_below_minimum: "Het huis vroeg gemiddeld {a} kW tijdens warmtevraag, terwijl de brander niet lager kan dan {m} kW (typeplaatje). Onder zijn minimum moet een ketel aan en uit schakelen; dat is een eigenschap van ketel en huis, geen regelfout.",
+    bMinIn: "Minimale belasting CV (kW)", bMaxIn: "Maximale belasting (kW)",
+    bPlateHelp: "Staat op het typeplaatje als 'Nom. bel. bovenw. CV' (laagste getal) en 'Nom. bel. bovenw. WW' (hoogste getal), bijvoorbeeld 8,0 en 36,3 kW. Hiermee controleert de integratie of de geschatte branderuren bij het gasverbruik passen.",
+    loadLine: "Gemiddelde gasbelasting tijdens warmtevraag: {a} kW; laagste branderstand {m} kW ({p}%).",
+    rr_gas_not_decisive: "De gasmeter kan hier niet beslissen: lopen pomp- en brandertijd gelijk op, dan past het gas bij beide ({rate} m³ per 'branderuur' is laag voor een brander).",
+    rr_gas_doubtful: "De gasmeter bevestigt de branderuren maar matig: typische fout {e}% per uur, {rate} m³ gas per branderuur.",
+    rr_gas_contradicts: "De gasmeter spreekt de branderuren tegen (typische fout {e}% per uur, {rate} m³ per branderuur).",
+    rr_partial_coverage: "Voor een deel van de periode ontbreken metingen ({c}% gemeten).",
+    rr_low_coverage: "Te weinig metingen ({c}% van de periode).",
+    rr_no_boiler_data: "Geen ketelmeting ingesteld.",
+    rr_not_gas_boiler: "Geen cv-ketel: deze beoordeling geldt alleen voor een gasketel.",
+    bLevels: "Gevonden vermogensniveaus: {l}.",
+    bSuggest: "Voorstel: brandergrens {w} W, in het dal tussen pomp en brander{gas}. Dit is een detectie-instelling, geen ketelinstelling.",
+    bSuggestGas: "; met de gasmeter voorspelt {g} W het gasverbruik per uur het best (typische fout {e}%)",
+    bSuggestUse: "Neem over in instellingen",
+    bActTitle: "Waar ging de brandertijd heen (24 uur)",
+    bActTitleAct: "Waar ging de actieve keteltijd heen (24 uur)",
+    act_space_heating: "Ruimteverwarming (een ruimte vroeg warmte)",
+    act_dhw_likely: "Warm water, waarschijnlijk (water liep, geen warmtevraag)",
+    act_dhw_possible: "Mogelijk warm water (water liep tijdens warmtevraag)",
+    act_keep_warm: "Warmhouden (korte beurt zonder warmtevraag of water)",
+    act_unassigned: "Niet toe te wijzen",
+    act_insufficient_data: "Onvoldoende gegevens (geen watermeting)",
+    act_pump_only: "Pomp zonder brander (buiten de brandertijd)",
+    act_unknown: "Geen meting (buiten de brandertijd)",
+    dhwUnknown: "Warmwaterproductie kon niet betrouwbaar worden vastgesteld.",
+    dhwr_no_water_sensor: "Er is geen watermeter of debietsensor gekozen.",
+    dhwr_water_kind_unknown: "Het type watersensor is onduidelijk: kies het type bij Ketel → bewerken.",
+    dhwr_too_little_water_data: "Te weinig watergegevens.",
+    dhwr_no_heat_demand_data: "Zonder warmtevraag per ruimte is warm water niet van verwarming te onderscheiden.",
+    dhwr_meter_timing_estimated: "Een meterstand zegt niet precies wanneer het water liep: tijdstip en duur zijn geschat.",
+    dhwr_partial_water_data: "Voor een deel van de dag ontbreken watergegevens.",
+    dhwLine: "Warm water (24 uur): {m} min waarschijnlijk, {p} min mogelijk (water liep terwijl ook een ruimte warmte vroeg).",
+    dhwSignal: "Gemeten met een direct warmwatersignaal.",
+    dhwNotHot: "Water dat loopt bewijst geen warm water: ook de wc en de tuinkraan tellen mee. Daarom staat gelijktijdig gebruik als 'mogelijk'.",
+    gasTitle: "Gas en kosten deze maand",
+    gasTotal: "Gemeten gas (totaal)",
+    gasHeating: "Ruimteverwarming (geschat)",
+    gasOther: "Warm water, koken en niet toegewezen",
+    gasDhw: "Warm water apart",
+    gasDhwNo: "niet apart te bepalen: één gasmeter meet warm water en koken samen",
+    gasPrice: "Gebruikt tarief: {p} per m³ ({s}).",
+    gasPriceNone: "Geen gastarief ingesteld: kosten onbekend.",
+    gps_fixed: "vast tarief uit de instellingen",
+    gps_entity_now: "huidige waarde van de prijsentiteit",
+    gps_entity_hourly: "per uur uit de prijsentiteit",
+    gasBand: "band {lo} tot {hi} m³",
+    gasConf: "Betrouwbaarheid verdeling: {c}.",
+    conf_high: "hoog",
+    conf_medium: "redelijk",
+    conf_low: "laag",
+    conf_insufficient: "onvoldoende",
+    gasNoData: "Nog geen gasgegevens voor deze maand.",
+    gasHow: "Totaal: de uurstatistiek van de gasmeter vanaf de 1e van de maand 00:00 lokale tijd ({tz}); {h} van {n} uur met gegevens. Verwarming: per uur met warmtevraag het gas boven de mediaan van uren zonder warmtevraag ({b} m³ per uur). De rest is warm water, koken en niet toegewezen gas. Kosten: m³ × tarief. Branderduur wordt niet omgerekend naar gas. Warmtevraag was bekend in {k}% van de uren met gas. Andere apps (zoals Tado) schatten met een eigen methode en dekking; verschillen zijn daardoor te verwachten.",
+    detHow: "Detectie: brander aan vanaf {on} W, weer uit onder {off} W (hysterese). Een nieuwe toestand moet {c} s aanhouden; uit-dips korter dan {b} s tussen twee beurten tellen als één beurt. Ruw: {raw} drempelovergangen; {rej} korte pieken genegeerd, {br} korte dips overbrugd. Ketel actief vanaf {pon} W. Ontbrekende metingen tellen als onbekend, niet als 'uit' ({m} van {h} uur gemeten). Dit zijn detectie-instellingen, geen eigenschappen van de ketel.",
+    detHowDirect: "Detectie: direct brandersignaal; elke overgang naar 'aan' is een bevestigde start ({m} van {h} uur gemeten).",
+    cycHow: "Pendelen: minstens 3 korte branderbeurten (< 10 min) binnen een willekeurig uur (schuivend venster, dus ook over een uurgrens heen) met een typische pauze < 15 min, terwijl er warmtevraag is. Beurten voor warm water en de laatste korte beurt van een warmtevraag tellen niet. Alleen beoordeeld bij een betrouwbare detectie en minstens 12 uur meting ({m} uur gemeten).",
+    cycCounts: "{n} beurten: {normal} normaal (≥ 10 min), {short} kort zonder pendelen (waarvan {end} aan het eind van een warmtevraag), {cyc} in pendelreeksen, {hw} warm water. Pendelen in {ch} van {dh} uren met warmtevraag.",
+    cycInstaller: "Echt pendelen wijst vaak op een ketelvermogen of -instelling die niet bij het huis past. Laat dat beoordelen door een erkend installateur; Heating Optimizer verandert geen ketelinstellingen.",
+    causesTitle: "Mogelijke oorzaken (advies)",
+    cause_boiler_cycles_within_demand: "{p}% van de starts gebeurt terwijl er al minstens 10 minuten warmte gevraagd wordt: de ketel schakelt zichzelf aan en uit. Dat ligt bij ketel of installatie, niet bij de ruimteregeling.",
+    cause_setpoint_changes: "{p}% van de starts volgt binnen 10 minuten op een hogere doeltemperatuur ({o} daarvan door Heating Optimizer).",
+    cause_staggered_room_demand: "{p}% van de starts gebeurt terwijl maar één ruimte warmte vraagt, met {g} korte pauzes (< 15 min) tussen warmtevragen.",
+    cause_frequent_setpoint_changes: "Veel wijzigingen van de doeltemperatuur: {r}.",
+    causesNone: "Geen duidelijke oorzaak in de regeling gevonden.",
+    causesShadow: "Schaduwschatting, er is niets aangepast: korte pauzes tussen warmtevragen overbruggen zou {a} in plaats van {b} warmtevraag-starts geven. Het effect op branderstarts, comfort, gas, opwarmtijd en doorverwarmen is uit deze gegevens niet te bepalen.",
+    causesInsufficient: "Oorzaken worden alleen gezocht bij een betrouwbare branderdetectie en warmtevraag per ruimte.",
+    causesStats: "Van {n} starts: {w} tijdens een lopende warmtevraag, {d} bij het begin van een warmtevraag, {x} zonder warmtevraag.",
+    bWaterKind: "Type watersensor",
+    wk_auto: "Automatisch (uit de eenheid)",
+    wk_meter_m3: "Meterstand in m³",
+    wk_meter_l: "Meterstand in liter",
+    wk_flow_l_min: "Debiet in l/min",
+    wk_flow_l_h: "Debiet in l/u",
+    wk_flow_m3_h: "Debiet in m³/u",
+    wk_unknown: "onbekend",
+    bWaterKindNow: "Watersensor herkend als: {k} ({s}).",
+    wks_user: "zelf gekozen",
+    wks_unit: "uit de eenheid",
+    wks_unclear: "onduidelijk, kies het type",
+    bBurnOffT: "Brander uit onder (W)",
+    bRunOffT: "Ketel stil onder (W)",
+    bConfirmS: "Bevestigingstijd (s)",
+    bBridgeS: "Korte onderbreking tot (s)",
+    bDetectHelp: "Hysterese: de brander gaat 'aan' vanaf de brandergrens en pas weer 'uit' onder de uit-grens (standaard 3 W lager). Bevestigingstijd (standaard 30 s): kortere pieken tellen niet. Korte onderbreking (standaard 60 s): kortere uit-dips tussen twee beurten tellen als één beurt. Leeg laten = standaard.",
+    bDhwSignal: "Warmwatersignaal (optioneel)",
     hiddenWord: "verborgen", testSent: "Verstuurd ✓", notifications: "Meldingen", notifyTo: "Meldingen gaan naar", testNotify: "Testmelding sturen",
     notifyNoTarget: "Nog geen ontvanger ingesteld. Kies je telefoon via Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Meldingen.",
     nt_airing: "Luchten klaar", ntd_airing: "Raam of deur open en de kamer is afgekoeld tot het doel: je kunt weer dichtdoen.",
@@ -231,6 +394,70 @@ const I18N = {
     heatingNow: "Verwarmt nu",
     notHeating: "Verwarmt niet",
     roomQuality: "Datakwaliteit ruimte",
+    comfortAdvice: "Comfortadvies",
+    stLine: "Ketelstarts: {w} per graaddag deze week, {b} vóór de regeling ({pct}). Per dag: {wd} tegen {bd}.",
+    stLineNoDd: "Ketelstarts per dag: {wd} deze week, {bd} vóór de regeling.",
+    stFew: "Ketelstarts: nog te weinig betrouwbaar getelde dagen om te vergelijken ({w} deze week, {b} ervoor). Dagen waarop de branderdetectie twijfelachtig was, tellen niet mee.",
+    dfTitle: "Waar komt het verschil vandaan?",
+    dfRoom: "{name}: {hb} → {hw} uur warmtevraag per dag, gemiddeld {tb} → {tw} °C",
+    dfHotWater: "Warm water en koken: {b} → {w} m³ per dag",
+    dfRest: "Niet toe te wijzen: {r} (andere ruimtes, schommeling van dag tot dag)",
+    dfMissing: "Te weinig gegevens van vóór de regeling voor: {list}",
+    dfHotWaterName: "warm water en koken",
+    dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
+    dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
+    bkLast24: "Laatste 24 uur", bkBurner: "brander", bkPumpOnly: "alleen pomp (wacht)", bkStartsLine: "{n} starts in 24 uur · meestal {m} min branden",
+    bkWhere: "Waar ging de brandertijd heen", bkMore: "Meer over de ketel", bkOpen: "Naar het tabblad Ketel", bkHeat: "verwarmen", bkDhw: "warm water", bkOther: "overig",
+    bkUnsure: "onzeker", bkWeakLine: "Detectie nog onbetrouwbaar: zie het voorstel onder Meer over de ketel.", bkNoTimeline: "Geen brandermomenten bekend: stel een stroommeting of branderdrempel in.",
+    rmLearned: "Wat de app over deze ruimte geleerd heeft", rmLearning: "nog aan het leren", rmAll: "Alle meetwaarden", rmToday: "Temperatuur en warmtevraag",
+    rmComfortProgress: "{d} van {n} dagen gemeten · advies over {l} dagen",
+    ctlPlanComfort: "Comfort tot {t}, dan {e}°", ctlPlanEco: "{c}° vanaf {t}", ctlPlanPresence: "{c}° zodra er iemand is, anders {e}°",
+    ctlPlanOverride: "Met de hand tot {t}", ctlFollowsOwn: "volgt het eigen schema van de thermostaat",
+    ctlMonitor: "Bewaken: minimaal {l}° (veiligheidsgrens)", ctlRoomOff: "Uit: alleen vorstbeveiliging", ctlNow: "nu",
+    ctlSensorOffline: "Aanwezigheidssensor offline: {n}. De ruimte blijft op eco tot hij weer werkt.",
+    ctlSt_heat: "Verwarmt", ctlSt_comfort: "Comfort", ctlSt_eco: "Eco", ctlSt_off: "Uit", ctlSt_override: "Met de hand", ctlSt_window: "Raam open", ctlSt_preheat: "Voorverwarmen",
+    ctlModeLabel: "Automatische regeling", ctlSeasonLabel: "Seizoen", ctlPlanNone: "Vandaag geen comforttijd",
+    ovWeekLabel: "Gas deze week, vergeleken met normaal bij dit weer",
+    ovUsed: "{m} m³ gebruikt", ovExpected: "{e} m³ verwacht",
+    ovMore: "Meer dan normaal", ovLess: "Minder dan normaal", ovSame: "Normaal", ovSpread: "Normale schommeling",
+    ovNoCtl: "zonder regeling", ovCtl: "met regeling", ovExp: "verwacht",
+    ovNoWeek: "Nog geen vergelijking: daarvoor zijn eerst meer stookdagen nodig.",
+    ovWhere: "Waar komt het verschil vandaan?", ovWhereFoot: "m³ deze week, geschat uit de warmtevraag per ruimte", ovHotWater: "Warm water", ovRest: "Overig",
+    ovStarts: "Ketelstarts", ovPerDd: "per graaddag", ovWas: "was {v}", ovFewDays: "nog te weinig dagen geteld",
+    ovCost: "Kosten deze maand", ovCostSub: "verwarming", ovNow: "nu {v} / uur", ovDegree: "1° lager: −{v} / mnd",
+    ovBench: "Jaarverbruik vergeleken met vergelijkbare huishoudens", ovHome: "Jouw woning",
+    ovBetter: "{p}% zuiniger", ovWorse: "{p}% meer", ovEqual: "Ongeveer gelijk", ovUnsure: "nog onzeker",
+    ovRooms: "Ruimtes", ovGoal: "doel {t}", ovScore: "Stookscore",
+    rs_comfort: "comfort", rs_eco: "eco", rs_preheat: "voorverwarmen", rs_coast: "uitlopen", rs_window_open: "raam open", rs_away: "afwezig",
+    rs_presence: "aanwezig", rs_absent: "niemand", rs_override: "met de hand", rs_manual_change: "met de hand", rs_summer: "zomer",
+    rs_summer_cold: "te koud", rs_no_effect: "geen warmte", rs_automation: "automatisering", rs_not_configured: "niet ingesteld",
+    uwTitle: "Gas deze week",
+    uwMore: "{pct}% meer dan normaal voor dit weer",
+    uwLess: "{pct}% minder dan normaal voor dit weer",
+    uwSame: "net als normaal voor dit weer",
+    uwSpread: " (binnen de normale schommeling)",
+    uwSub_reference: "Vergeleken met je verbruik vóór de automatische regeling, bij hetzelfde weer.",
+    uwSub_before_control: "Vergeleken met je verbruik vóór de automatische regeling, bij hetzelfde weer.",
+    uwSub_before_week: "Vergeleken met je verbruik van vóór deze week, bij hetzelfde weer.",
+    uwExplain: "Deze week ({from} t/m {until}) gebruikte je {m} m³ gas. Bij hetzelfde weer gebruikte je huis vroeger ongeveer {e} m³: {f} m³ vaste lasten (warm water en koken) en {h} m³ verwarming. Verschil: {d} m³. Een verschil tot {mg} m³ valt binnen de normale schommeling van dag tot dag. Dit is het model van je huis, geleerd uit {mfrom} t/m {muntil}: {b} m³ per dag vast, plus {s} m³ per graaddag (elke graad dat het buiten een dag kouder is dan {l} °C).",
+    uwDay: "{day}: {g} m³, verwacht {e} m³ ({o} °C buiten)",
+    uwRough: "Ruwe vergelijking: er is nog geen model van je huis (te weinig stookdagen).",
+    bmTitle: "Vergelijkbare huishoudens",
+    bmNoProfile: "Kies met welk soort huishouden je wilt vergelijken: Instellingen → Apparaten en diensten → Heating Optimizer → Configureren → Woning → Vergelijk met.",
+    bmNoModel: "Nog te weinig stookdagen om je verbruik in een normaal jaar te schatten.",
+    bmHome: "Jouw woning in een normaal jaar",
+    bmHomeNote: "uit je verbruik van de afgelopen {d} dagen",
+    bmBefore: "Vóór de automatische regeling",
+    bmCbs: "{profile} (CBS {year}{prov})",
+    bmProv: ", voorlopig",
+    bmLess: "Je gebruikt ongeveer {p} % minder gas dan vergelijkbare huishoudens.",
+    bmMore: "Je gebruikt ongeveer {p} % meer gas dan vergelijkbare huishoudens.",
+    bmSame: "Je gebruikt ongeveer evenveel gas als vergelijkbare huishoudens.",
+    bmUncertain: "Nog onzeker: het gasmodel voorspelt nieuwe dagen gemiddeld {v} % verkeerd. Dit wordt beter met meer koude dagen.",
+    bmExplain: "Allebei inclusief warm water en koken. Een normaal jaar telt hier {dd} graaddagen vanaf jouw stookgrens. Het CBS-cijfer is het gemiddelde werkelijke verbruik van zulke huishoudens in dat jaar. Dit zegt vooral iets over je woning (isolatie, grootte) en je huishouden; of je slimmer stookt dan voorheen staat in de tegel op het overzicht.",
+    warmer: "Warmer",
+    cooler: "Kouder",
+    overrideFailed: "Instellen mislukt",
     current: "Nu",
     target: "Ingesteld",
     off: "uit",
@@ -300,7 +527,7 @@ const I18N = {
     whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
     noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
     maxOffset: "Maximale compensatie van de thermostaatmeting",
-    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_settings: "Instellingen", tab_details: "Details",
+    tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_boiler: "Ketel", tab_settings: "Instellingen", tab_details: "Details",
     needsAttention: "punten vragen aandacht", needsAttentionOne: "punt vraagt aandacht", allGood: "Alles in orde",
     awayNow: "iedereen weg", awayActive: "Afwezigheidsstand actief: iedereen is weg, geregelde ruimtes staan op eco.", moreAdvice: "Alle adviezen staan onder Details.",
     showAll: "Toon ook waarden die nog onbekend zijn", hiddenUnknown: "nog onbekende waarden verborgen",
@@ -330,7 +557,7 @@ const I18N = {
     bypassActive: "Gentle warm-up: {r} is too warm because of the radiator without thermostat head. Other rooms warm up in steps of half a degree.",
     bBurner: "Burner signal (optional)", dhwEntity: "Hot water entity", dhwOffFrom: "Off from", dhwOffTo: "On again at", dhwAway: "Also off when everybody is away",
     dhwHelp: "For 'off from' and 'on again at' pick a time entity (e.g. bedtime and wake-up time) or type a time like 23:00. In that window hot water is off; afterwards back to the previous mode. Note: there is no hot tap water in that window either.",
-    bWater: "Water meter", bWaterHelp: "Boiler time while water flows and no room asks heat counts as hot water.",
+    bWater: "Water meter or flow sensor", bWaterHelp: "A meter reading (m³ or litres) or a flow sensor (l/min, l/h, m³/h). Burner time while water flows and no room asks heat counts as likely hot water; during heat demand as possible hot water.",
     mfDelete: "Remove", mfDeleteConfirm: "Remove this setting from the comparison?",
     mfTitle: "Maximum flow temperature", mfSetting: "Setting", mfFrom: "From", mfGas: "m³ gas per degree day",
     mfHelp: "This is a log, not a control: you set the temperature itself in the Tado app or on the boiler. Note each new value here; the integration then compares your gas use per setting, corrected for the weather.",
@@ -339,7 +566,7 @@ const I18N = {
     log_set_dhw: "hot water",
     bPowerNow: "Power now", bKwh: "Electricity 24 h",
     bTitle: "Boiler", bUnknown: "Boiler (no details yet)", bYear: "Built", bService: "Last service", bDue: "next service", bDueSoon: "service due before",
-    bNow: "Boiler now", bOn: "running", bOff: "idle", bHours: "Burner hours", bStarts: "Starts", bMedian: "Typical run", bFlow: "Flow", bReturn: "Return",
+    bNow: "Boiler now", bOn: "running", bOff: "idle", bHours: "Burner hours", bStarts: "Starts", bMedian: "Median run", bFlow: "Flow", bReturn: "Return",
     bLast24: "Last 24 hours.", bCycling: "The boiler short-cycles: many short burner runs. That costs efficiency and wears the boiler. Often it is set too high or too few radiators are open; have an installer look at it.",
     bNoDemand: "For {m} minutes the boiler ran while no room asked for heat: usually hot water (shower, tap).",
     bKeepWarm: "For {m} minutes the boiler burned while no room asked for heat and no water was used. Usually that is keeping hot water warm (comfort mode) so it comes out of the tap quickly. It costs gas without you noticing; the hot water schedule at night helps.",
@@ -347,10 +574,173 @@ const I18N = {
     bCondensing: "The return water is below 55 °C: the boiler condenses.",
     bNoData: "Pick a power measurement (smart plug) or flow/return, so the integration sees what the boiler does.",
     bDetails: "Details", bBrand: "Brand", bModel: "Model", bYearL: "Year built", bServiceL: "Last service", bPhoto: "Photo",
-    bPhotoHelp: "Put a photo in Home Assistant's www folder and enter: /local/boiler.jpg.",
+    bPhotoHelp: "Upload a photo here, choose one you already uploaded in Home Assistant, or put it in the www folder and enter: /local/boiler.jpg.",
+    bPhotoPick: "Choose an uploaded image", bPhotoUpload: "Upload photo", bPhotoNone: "None", bPhotoBusy: "Uploading…", bPhotoFail: "Upload failed: {e}",
     bMeasure: "Measurements", bPower: "Power or on/off", bRunT: "Running above (W)", bBurnT: "Burner on above (W)",
-    bThreshHelp: "By default everything above 20 W counts as running. If pump and burner show separately (e.g. pump 60 W, burner 75 W), also fill in the burner limit.",
+    bThreshHelp: "Everything from 'running above' (default 20 W) is boiler activity. Set the burner threshold above the pump's power, in the valley between pump and burner (e.g. pump 54-60 W, burner 70-90 W: threshold 66 W). A threshold inside the pump's power counts every wobble as a start.",
     bFlowL: "Flow temperature", bReturnL: "Return temperature",
+    tOk: "On target",
+    tBitCold: "A bit cold",
+    tCold: "Too cold",
+    tBitWarm: "A bit warm",
+    tWarm: "Too warm",
+    tWarming: "Warming up",
+    hHealthy: "Healthy",
+    hDry: "Dry",
+    hTooDry: "Too dry",
+    hHumid: "Humid",
+    hTooHumid: "Too humid",
+    stHeat: "Heating",
+    stHold: "Keeping warm",
+    stIdle: "Idle",
+    stOff: "Off",
+    heatLabel: "Heating",
+    demandSub: "heat demand {p} %",
+    goalSub: "control target {t}",
+    bUncertainPill: "Uncertain",
+    tCooling: "Cooling down",
+    bNowBurn: "Burner on",
+    bNowPump: "Pump",
+    bNowIdle: "Standby",
+    cycShort_ok: "None",
+    cycShort_suspected: "Suspected",
+    cycShort_repeated: "Repeated",
+    cycShort_insufficient: "Too little data",
+    cycShort_unreliable: "No verdict",
+    cycShort_not_applicable: "N/a",
+    explain: "Explanation",
+    limitShort: "heating limit {t} °C",
+    kBoiler: "Boiler",
+    kBoilerFlow: "flow {f} · return {r}",
+    kBoilerStarts: "{n} starts in 24 h",
+    kBoilerOpen: "Open boiler",
+    kBoilerNoFlow: "flow/return: not measured",
+    gasSummary: "{m} · {c}",
+    bEstimated: "Estimated from electrical power.",
+    bUncertain: "uncertain: see reliability", bUncertainNote: "The detection is unreliable: the numbers below cannot support conclusions.",
+    bConfirmed: "Measured with a direct burner signal.",
+    bActivityOnly: "No burner threshold set: only 'boiler active' (pump and/or burner) is visible, not the burner itself.",
+    bStateBurner: "burner on (estimated)",
+    bStatePump: "pump, burner off",
+    bStateIdle: "standby",
+    bStartsEst: "Burner starts (estimated)",
+    bStartsConf: "Burner starts",
+    bStartsAct: "Boiler-active starts",
+    bRaw: "raw: {n} threshold crossings",
+    bBurnHours: "Burner time",
+    bMeanRun: "mean {m} min",
+    bPump: "Pump active",
+    bPumpOnly: "{h} h without burner",
+    bDhw: "Hot water",
+    bUnknownVal: "unknown",
+    bCycle: "Short cycling",
+    bReliab: "Detection reliability",
+    bCost: "Electricity 24 h",
+    cyc_ok: "no short cycling seen",
+    cyc_suspected: "suspected short cycling",
+    cyc_repeated: "repeated suspected short cycling",
+    cyc_insufficient: "too little measured data",
+    cyc_unreliable: "no verdict: detection unreliable",
+    cyc_not_applicable: "not applicable",
+    cycConfirmed: " (confirmed)",
+    rel_high: "high",
+    rel_medium: "medium",
+    rel_low: "low",
+    rel_insufficient: "insufficient",
+    rr_direct_signal: "Direct burner signal.",
+    rr_no_burner_threshold: "No burner threshold set: pump and burner cannot be told apart.",
+    rr_threshold_in_steady_band: "The burner threshold ({w} W) lies inside a steady power level: {p}% of the active time is within a few watts of it. Every small wobble then looks like a start.",
+    rr_fluctuating_power: "The power wobbles around the threshold: {raw} raw crossings for {n} filtered starts.",
+    rr_levels_not_separable: "The power shows no separate level for pump and burner.",
+    rr_gas_confirms: "The gas meter confirms the burner hours hour by hour: burner time × {rate} m³/h predicts the gas with a typical error of {e}%.",
+    rr_rate_below_minimum: "These burner hours mean the boiler burned {rate} m³ gas per hour, below its lowest setting ({lo} m³/h from the rating plate). That is impossible: the burner hours are overestimated.",
+    rr_rate_above_maximum: "These burner hours mean the boiler burned {rate} m³ gas per hour, above its highest setting ({hi} m³/h from the rating plate). The burner hours are underestimated.",
+    cause_load_below_minimum: "The house asked on average {a} kW during heat demand, while the burner cannot go below {m} kW (rating plate). Below its minimum a boiler has to switch on and off; that is a property of boiler and house, not a control fault.",
+    bMinIn: "Minimum heating input (kW)", bMaxIn: "Maximum input (kW)",
+    bPlateHelp: "On the rating plate as the gross heat input for heating (lowest number) and hot water (highest number), e.g. 8.0 and 36.3 kW. The integration then checks whether the estimated burner hours fit the gas use.",
+    loadLine: "Average gas input during heat demand: {a} kW; lowest burner setting {m} kW ({p}%).",
+    rr_gas_not_decisive: "The gas meter cannot decide here: when pump and burner time rise and fall together, the gas fits both ({rate} m³ per 'burner hour' is low for a burner).",
+    rr_gas_doubtful: "The gas meter only partly confirms the burner hours: typical error {e}% per hour, {rate} m³ gas per burner hour.",
+    rr_gas_contradicts: "The gas meter contradicts the burner hours (typical error {e}% per hour, {rate} m³ per burner hour).",
+    rr_partial_coverage: "Measurements are missing for part of the period ({c}% measured).",
+    rr_low_coverage: "Too few measurements ({c}% of the period).",
+    rr_no_boiler_data: "No boiler measurement set up.",
+    rr_not_gas_boiler: "Not a gas boiler: this assessment only applies to a gas boiler.",
+    bLevels: "Power levels found: {l}.",
+    bSuggest: "Suggestion: burner threshold {w} W, in the valley between pump and burner{gas}. This is a detection setting, not a boiler setting.",
+    bSuggestGas: "; against the gas meter {g} W predicts the hourly gas best (typical error {e}%)",
+    bSuggestUse: "Copy to settings",
+    bActTitle: "Where the burner time went (24 h)",
+    bActTitleAct: "Where the active boiler time went (24 h)",
+    act_space_heating: "Space heating (a room asked heat)",
+    act_dhw_likely: "Hot water, likely (water flowed, no heat demand)",
+    act_dhw_possible: "Possibly hot water (water flowed during heat demand)",
+    act_keep_warm: "Keep-warm (short burn without demand or water)",
+    act_unassigned: "Unassigned",
+    act_insufficient_data: "Insufficient data (no water measurement)",
+    act_pump_only: "Pump without burner (outside burner time)",
+    act_unknown: "No measurement (outside burner time)",
+    dhwUnknown: "Hot water production could not be determined reliably.",
+    dhwr_no_water_sensor: "No water meter or flow sensor selected.",
+    dhwr_water_kind_unknown: "The type of water sensor is unclear: choose it under Boiler → edit.",
+    dhwr_too_little_water_data: "Too little water data.",
+    dhwr_no_heat_demand_data: "Without heat demand per room, hot water cannot be told apart from heating.",
+    dhwr_meter_timing_estimated: "A meter reading does not say exactly when water flowed: time and duration are estimated.",
+    dhwr_partial_water_data: "Water data is missing for part of the day.",
+    dhwLine: "Hot water (24 h): {m} min likely, {p} min possible (water flowed while a room also asked heat).",
+    dhwSignal: "Measured with a direct hot water signal.",
+    dhwNotHot: "Flowing water does not prove hot water: toilet and garden tap count too. Use at the same time as heat demand is therefore 'possible'.",
+    gasTitle: "Gas and cost this month",
+    gasTotal: "Measured gas (total)",
+    gasHeating: "Space heating (estimated)",
+    gasOther: "Hot water, cooking and unassigned",
+    gasDhw: "Hot water separately",
+    gasDhwNo: "cannot be determined: one gas meter measures hot water and cooking together",
+    gasPrice: "Tariff used: {p} per m³ ({s}).",
+    gasPriceNone: "No gas tariff set: cost unknown.",
+    gps_fixed: "fixed tariff from the settings",
+    gps_entity_now: "current value of the price entity",
+    gps_entity_hourly: "per hour from the price entity",
+    gasBand: "band {lo} to {hi} m³",
+    gasConf: "Reliability of the split: {c}.",
+    conf_high: "high",
+    conf_medium: "medium",
+    conf_low: "low",
+    conf_insufficient: "insufficient",
+    gasNoData: "No gas data for this month yet.",
+    gasHow: "Total: the gas meter's hourly statistics from the 1st of the month 00:00 local time ({tz}); {h} of {n} hours with data. Heating: per hour with heat demand, the gas above the median of hours without demand ({b} m³ per hour). The rest is hot water, cooking and unassigned gas. Cost: m³ × tariff. Burner time is not turned into gas. Heat demand was known in {k}% of the hours with gas. Other apps (such as Tado) estimate with their own method and coverage, so differences are to be expected.",
+    detHow: "Detection: burner on from {on} W, off again below {off} W (hysteresis). A new state must hold {c} s; off-dips shorter than {b} s between two burns count as one burn. Raw: {raw} threshold crossings; {rej} short spikes ignored, {br} short dips bridged. Boiler active from {pon} W. Missing readings count as unknown, not as 'off' ({m} of {h} hours measured). These are detection settings, not properties of the boiler.",
+    detHowDirect: "Detection: direct burner signal; every change to 'on' is a confirmed start ({m} of {h} hours measured).",
+    cycHow: "Short cycling: at least 3 short burner runs (< 10 min) within any hour (sliding window, so also across a clock hour) with a typical pause < 15 min, while heat is asked. Runs for hot water and the last short run of a heat request do not count. Judged only with reliable detection and at least 12 measured hours ({m} hours measured).",
+    cycCounts: "{n} runs: {normal} normal (≥ 10 min), {short} short without cycling ({end} of them at the end of a heat request), {cyc} in cycling series, {hw} hot water. Short cycling in {ch} of {dh} hours with heat demand.",
+    cycInstaller: "Real short cycling often points to boiler power or a boiler setting that does not suit the house. Have a qualified installer assess it; Heating Optimizer does not change boiler settings.",
+    causesTitle: "Possible causes (advice)",
+    cause_boiler_cycles_within_demand: "{p}% of the starts happen while heat has been asked for at least 10 minutes: the boiler switches itself on and off. That is the boiler or installation, not room control.",
+    cause_setpoint_changes: "{p}% of the starts follow a higher target temperature within 10 minutes ({o} of them by Heating Optimizer).",
+    cause_staggered_room_demand: "{p}% of the starts happen while only one room asks heat, with {g} short pauses (< 15 min) between heat requests.",
+    cause_frequent_setpoint_changes: "Many target temperature changes: {r}.",
+    causesNone: "No clear cause found in the room control.",
+    causesShadow: "Shadow estimate, nothing was changed: bridging short pauses between heat requests would give {a} instead of {b} heat-request starts. The effect on burner starts, comfort, gas, heat-up time and overheating cannot be determined from this data.",
+    causesInsufficient: "Causes are only looked for with reliable burner detection and heat demand per room.",
+    causesStats: "Of {n} starts: {w} during ongoing heat demand, {d} at the start of a heat request, {x} without heat demand.",
+    bWaterKind: "Water sensor type",
+    wk_auto: "Automatic (from the unit)",
+    wk_meter_m3: "Meter reading in m³",
+    wk_meter_l: "Meter reading in litres",
+    wk_flow_l_min: "Flow in l/min",
+    wk_flow_l_h: "Flow in l/h",
+    wk_flow_m3_h: "Flow in m³/h",
+    wk_unknown: "unknown",
+    bWaterKindNow: "Water sensor recognised as: {k} ({s}).",
+    wks_user: "chosen by you",
+    wks_unit: "from the unit",
+    wks_unclear: "unclear, choose the type",
+    bBurnOffT: "Burner off below (W)",
+    bRunOffT: "Boiler idle below (W)",
+    bConfirmS: "Confirmation time (s)",
+    bBridgeS: "Short interruption up to (s)",
+    bDetectHelp: "Hysteresis: the burner goes 'on' from the burner threshold and only 'off' again below the off threshold (default 3 W lower). Confirmation time (default 30 s): shorter spikes do not count. Short interruption (default 60 s): shorter off-dips between two burns count as one burn. Leave empty = default.",
+    bDhwSignal: "Hot water signal (optional)",
     hiddenWord: "hidden", testSent: "Sent ✓", notifications: "Notifications", notifyTo: "Notifications go to", testNotify: "Send test notification",
     notifyNoTarget: "No recipient yet. Pick your phone via Settings → Devices & services → Heating Optimizer → Configure → Notifications.",
     nt_airing: "Airing done", ntd_airing: "Window or door open and the room has cooled to its target: you can close it again.",
@@ -529,6 +919,70 @@ const I18N = {
     heatingNow: "Heating now",
     notHeating: "Not heating",
     roomQuality: "Room data quality",
+    comfortAdvice: "Comfort advice",
+    stLine: "Boiler starts: {w} per degree day this week, {b} before control ({pct}). Per day: {wd} against {bd}.",
+    stLineNoDd: "Boiler starts per day: {wd} this week, {bd} before control.",
+    stFew: "Boiler starts: too few reliably counted days to compare yet ({w} this week, {b} before). Days with a doubtful burner detection do not count.",
+    dfTitle: "Where does the difference come from?",
+    dfRoom: "{name}: {hb} → {hw} hours of heat demand a day, on average {tb} → {tw} °C",
+    dfHotWater: "Hot water and cooking: {b} → {w} m³ a day",
+    dfRest: "Not attributable: {r} (other rooms, day-to-day spread)",
+    dfMissing: "Too little data from before control for: {list}",
+    dfHotWaterName: "hot water and cooking",
+    dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
+    dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
+    bkLast24: "Last 24 hours", bkBurner: "burner", bkPumpOnly: "pump only (waiting)", bkStartsLine: "{n} starts in 24 hours · usually {m} min burning",
+    bkWhere: "Where the burner time went", bkMore: "More about the boiler", bkOpen: "Go to the Boiler tab", bkHeat: "heating", bkDhw: "hot water", bkOther: "other",
+    bkUnsure: "uncertain", bkWeakLine: "Detection not reliable yet: see the suggestion under More about the boiler.", bkNoTimeline: "No burner periods known: set up a power meter or burner threshold.",
+    rmLearned: "What the app learned about this room", rmLearning: "still learning", rmAll: "All measurements", rmToday: "Temperature and heat demand",
+    rmComfortProgress: "{d} of {n} days measured · advice in {l} days",
+    ctlPlanComfort: "Comfort until {t}, then {e}°", ctlPlanEco: "{c}° from {t}", ctlPlanPresence: "{c}° when someone is there, else {e}°",
+    ctlPlanOverride: "By hand until {t}", ctlFollowsOwn: "follows the thermostat's own schedule",
+    ctlMonitor: "Monitor: at least {l}° (safety limit)", ctlRoomOff: "Off: frost protection only", ctlNow: "now",
+    ctlSensorOffline: "Presence sensor offline: {n}. The room stays on eco until it works again.",
+    ctlSt_heat: "Heating", ctlSt_comfort: "Comfort", ctlSt_eco: "Eco", ctlSt_off: "Off", ctlSt_override: "By hand", ctlSt_window: "Window open", ctlSt_preheat: "Preheating",
+    ctlModeLabel: "Automatic control", ctlSeasonLabel: "Season", ctlPlanNone: "No comfort time today",
+    ovWeekLabel: "Gas this week, compared with usual for this weather",
+    ovUsed: "{m} m³ used", ovExpected: "{e} m³ expected",
+    ovMore: "More than usual", ovLess: "Less than usual", ovSame: "As usual", ovSpread: "Normal spread",
+    ovNoCtl: "without control", ovCtl: "with control", ovExp: "expected",
+    ovNoWeek: "No comparison yet: more heating days are needed first.",
+    ovWhere: "Where does the difference come from?", ovWhereFoot: "m³ this week, estimated from heat demand per room", ovHotWater: "Hot water", ovRest: "Other",
+    ovStarts: "Boiler starts", ovPerDd: "per degree day", ovWas: "was {v}", ovFewDays: "too few days counted yet",
+    ovCost: "Cost this month", ovCostSub: "heating", ovNow: "now {v} / hour", ovDegree: "1° lower: −{v} / mo",
+    ovBench: "Yearly use compared with similar households", ovHome: "Your home",
+    ovBetter: "{p}% more economical", ovWorse: "{p}% more", ovEqual: "About the same", ovUnsure: "still uncertain",
+    ovRooms: "Rooms", ovGoal: "target {t}", ovScore: "Heating score",
+    rs_comfort: "comfort", rs_eco: "eco", rs_preheat: "preheating", rs_coast: "coasting", rs_window_open: "window open", rs_away: "away",
+    rs_presence: "present", rs_absent: "nobody", rs_override: "by hand", rs_manual_change: "by hand", rs_summer: "summer",
+    rs_summer_cold: "too cold", rs_no_effect: "no heat", rs_automation: "automation", rs_not_configured: "not set up",
+    uwTitle: "Gas this week",
+    uwMore: "{pct}% more than usual for this weather",
+    uwLess: "{pct}% less than usual for this weather",
+    uwSame: "as usual for this weather",
+    uwSpread: " (within the normal spread)",
+    uwSub_reference: "Compared with your use before automatic control, in the same weather.",
+    uwSub_before_control: "Compared with your use before automatic control, in the same weather.",
+    uwSub_before_week: "Compared with your use before this week, in the same weather.",
+    uwExplain: "This week ({from} to {until}) you used {m} m³ of gas. In the same weather your home used to need about {e} m³: {f} m³ fixed use (hot water and cooking) and {h} m³ heating. Difference: {d} m³. A difference up to {mg} m³ is within the normal day-to-day spread. This is your home's model, learned from {mfrom} to {muntil}: {b} m³ a day fixed, plus {s} m³ per degree day (every degree a day is colder outside than {l} °C).",
+    uwDay: "{day}: {g} m³, expected {e} m³ ({o} °C outside)",
+    uwRough: "Rough comparison: there is no model of your home yet (too few heating days).",
+    bmTitle: "Similar households",
+    bmNoProfile: "Choose which kind of household to compare with: Settings → Devices & services → Heating Optimizer → Configure → Home → Compare with.",
+    bmNoModel: "Not enough heating days yet to estimate your use in a normal year.",
+    bmHome: "Your home in a normal year",
+    bmHomeNote: "from your use over the last {d} days",
+    bmBefore: "Before automatic control",
+    bmCbs: "{profile} (CBS {year}{prov})",
+    bmProv: ", provisional",
+    bmLess: "You use about {p} % less gas than similar households.",
+    bmMore: "You use about {p} % more gas than similar households.",
+    bmSame: "You use about as much gas as similar households.",
+    bmUncertain: "Still uncertain: the gas model predicts new days {v} % off on average. This improves with more cold days.",
+    bmExplain: "Both include hot water and cooking. A normal year counts {dd} degree days from your heating limit here. The CBS figure is the average actual use of such households in that year. This says most about your home (insulation, size) and household; whether you heat smarter than before is in the tile on the overview.",
+    warmer: "Warmer",
+    cooler: "Cooler",
+    overrideFailed: "Setting failed",
     current: "Now",
     target: "Setpoint",
     off: "off",
@@ -598,7 +1052,7 @@ const I18N = {
     whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
     noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
     maxOffset: "Maximum compensation of the thermostat reading",
-    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_settings: "Settings", tab_details: "Details",
+    tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_boiler: "Boiler", tab_settings: "Settings", tab_details: "Details",
     needsAttention: "things need attention", needsAttentionOne: "thing needs attention", allGood: "All good",
     awayNow: "everybody away", awayActive: "Away mode active: everybody is away, controlled rooms are at eco.", moreAdvice: "All recommendations are under Details.",
     showAll: "Also show values that are still unknown", hiddenUnknown: "unknown values hidden",
@@ -676,8 +1130,8 @@ const VENT_TYPES = {
 };
 
 const REASONS = {
-  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam of deur open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", automation: "aangepast door een andere automatisering (zie Reparaties)", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", summer_cold: "zomer, maar de kamer is te koud: toch verwarmen", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan", control_off: "regeling uitgezet: thermostaat terug naar zijn eigen schema", removed: "integratie verwijderd: thermostaat terug naar zijn eigen schema" },
-  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window or door open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", automation: "changed by another automation (see Repairs)", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", summer_cold: "summer, but the room is too cold: heating anyway", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again", control_off: "control switched off: thermostat back to its own schedule", removed: "integration removed: thermostat back to its own schedule" },
+  nl: { comfort: "comfortperiode", eco: "buiten comforttijd", preheat: "voorverwarmen", coast: "uitlopen, verwarming eerder terug", window_open: "raam of deur open", no_schedule: "schema niet beschikbaar", thermostat_unavailable: "thermostaat niet bereikbaar", not_configured: "nog geen comforttijd of thermostaat: maak hieronder een weekschema", manual_change: "handmatige wijziging", override: "met de hand ingesteld", automation: "aangepast door een andere automatisering (zie Reparaties)", presence: "iemand aanwezig", absent: "al een tijd niemand aanwezig", daily_limit: "daglimiet bereikt", summer: "zomer: verwarming rust", summer_cold: "zomer, maar de kamer is te koud: toch verwarmen", no_effect: "radiator geeft geen warmte: tijdelijk geen warmte gevraagd", dhw_off: "uit volgens schema", dhw_on: "weer aan", control_off: "regeling uitgezet: thermostaat terug naar zijn eigen schema", removed: "integratie verwijderd: thermostaat terug naar zijn eigen schema" },
+  en: { comfort: "comfort period", eco: "outside comfort time", preheat: "preheating", coast: "coasting, heating back early", window_open: "window or door open", no_schedule: "schedule unavailable", thermostat_unavailable: "thermostat unavailable", not_configured: "no comfort time or thermostat yet: create a weekly schedule below", manual_change: "manual change", override: "set by hand", automation: "changed by another automation (see Repairs)", presence: "someone present", absent: "nobody present for a while", daily_limit: "daily limit reached", summer: "summer: heating resting", summer_cold: "summer, but the room is too cold: heating anyway", no_effect: "radiator gives no heat: no heat requested for now", dhw_off: "off by schedule", dhw_on: "on again", control_off: "control switched off: thermostat back to its own schedule", removed: "integration removed: thermostat back to its own schedule" },
 };
 
 const PROVENANCE = {
@@ -844,6 +1298,7 @@ const ISSUE_TEXT = {
   en: {},
 };
 
+const BM_PROFILES = {"nl": {"single_new_small_apartment": "Een bewoner in nieuw, klein appartement", "single_old_small_apartment": "Een bewoner in oud, klein appartement", "multi_old_small_apartment": "Twee of meer bewoners in oud, klein appartement", "single_old_small_terraced": "Een bewoner in oude, kleine rijwoning", "single_old_medium_terraced": "Een bewoner in oude, middelgrote rijwoning", "multi_old_small_terraced": "Twee of meer bewoners in oude, kleine rijwoning", "multi_new_medium_terraced": "Twee of meer bewoners in nieuwe, middelgrote rijwoning", "multi_old_medium_terraced": "Twee of meer bewoners in oude, middelgrote rijwoning", "multi_old_large_terraced": "Twee of meer bewoners in oude, grote rijwoning", "multi_old_large_detached": "Twee of meer bewoners in oude, grote vrijstaande woning"}, "en": {"single_new_small_apartment": "One occupant, new small apartment", "single_old_small_apartment": "One occupant, old small apartment", "multi_old_small_apartment": "Two or more occupants, old small apartment", "single_old_small_terraced": "One occupant, old small terraced house", "single_old_medium_terraced": "One occupant, old medium terraced house", "multi_old_small_terraced": "Two or more occupants, old small terraced house", "multi_new_medium_terraced": "Two or more occupants, new medium terraced house", "multi_old_medium_terraced": "Two or more occupants, old medium terraced house", "multi_old_large_terraced": "Two or more occupants, old large terraced house", "multi_old_large_detached": "Two or more occupants, old large detached house"}};
 const GLOSSARY = {
   nl: [
     ["°C bij verschillen", "Waar een verschil tussen twee temperaturen staat (stabiliteit, doorschieting, afwijking), betekent bijvoorbeeld 0,3 °C: drie tiende graad verschil. In oudere versies stond hier K (kelvin); een verschil van 1 K is precies 1 °C."],
@@ -1271,45 +1726,100 @@ class HeatingOptimizerPanel extends HTMLElement {
     const c = entry.control?.rooms?.[room.room_id];
     if (!c) return "";
     const s = this._roomState(room);
-    const st = this._statusWord(room, s);
     const d = c.decision;
     const mode = entry.control.mode;
-    const reason = d ? this._reasonText(d.reason) : this._t("noDecision");
-    const next = this._nextText(c);
-    const icons = [];
-    const srcIcon = { times: "mdi:clock-outline", own: "mdi:calendar-week", schedule: "mdi:calendar-clock", presence: "mdi:account-clock" }[c.schedule_source];
-    if (srcIcon) icons.push(`<ha-icon icon="${srcIcon}" title="${esc(this._sourceText(c))}"></ha-icon>`);
-    if (c.presence) {
-      const on = c.presence.heat_on_presence || c.presence.eco_on_absence;
-      const occ = c.presence.occupied === true ? "mdi:account" : c.presence.occupied === false ? "mdi:account-off-outline" : "mdi:account-question-outline";
-      if (on) icons.push(`<ha-icon icon="${occ}" title="${esc(this._t("presenceTitle"))}"></ha-icon>`);
-    }
-    if (d && (d.compensation === "applied" || d.compensation === "clamped")) icons.push(`<ha-icon icon="mdi:thermometer-check" title="${esc(this._t("compensateLabel"))}"></ha-icon>`);
-    if (d?.compensation === "stale") icons.push(`<ha-icon class="warnicon" icon="mdi:thermometer-alert" title="${esc(this._t("comp_stale"))}"></ha-icon>`);
-    const unconfigured = !this._hasComfortSource(c);
-    const warn = c.paused_until || c.no_effect_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
-    return `
-      <div class="rcard ${c.room_mode !== "off" && mode !== "off" ? "" : "dim"}">
-        <div class="rchead">
-          <span class="rcname">${esc(room.name)}</span>
-          <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
-          ${this._batteryIcon(room)}
-          <select class="rmode" title="${esc(this._t("roomMode"))}" data-act="roommode" data-entity="${esc(c.entities.room_mode || "")}">${["comfort", "eco", "monitor", "off"].map((o) => `<option value="${o}" ${c.room_mode === o ? "selected" : ""}>${esc(this._t("rm_" + o))}</option>`).join("")}</select>
-          <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
-        </div>
-        <div class="rcbody">
-          <div class="rctemp">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small>°C</small></div>
-          <div class="rcside">
-            <div class="rctarget">${esc(this._t("goal"))} <b>${s.off ? esc(this._t("off")) : (d?.setpoint ?? s.target) == null ? "–" : esc(this._fmtNumber(d?.setpoint ?? s.target, 1)) + " °C"}</b></div>
-            <div class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</div>
-          </div>
-        </div>
-        <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
-        ${unconfigured
-          ? `<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button>`
-          : `<div class="rcfoot"><span class="chip ${d?.reason || ""}">${esc(reason)}</span>${next ? `<span class="muted">${esc(this._t("nextChange"))} ${esc(next)}</span>` : ""}<span class="rcicons">${icons.join("")}</span></div>`}
-        ${warn}
+    const f1 = (v) => this._fmtNumber(v, 1);
+    const head = (pill) => `<div class="rchead">
+        <span class="rcname">${esc(room.name)}</span>
+        <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
+        ${this._batteryIcon(room)}
+        <span class="rcright">${pill}
+        <select class="rmode" title="${esc(this._t("roomMode"))}" data-act="roommode" data-entity="${esc(c.entities.room_mode || "")}">${["comfort", "eco", "monitor", "off"].map((o) => `<option value="${o}" ${c.room_mode === o ? "selected" : ""}>${esc(this._t("rm_" + o))}</option>`).join("")}</select>
+        <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button></span>
       </div>`;
+    // monitor (only the safety limit) or off: one line
+    if (!c.enabled) {
+      return `<div class="rcard ovcard off">${head("")}
+        <div class="rcoff"><b>${s.now == null ? "–" : esc(f1(s.now)) + "°"}</b> <span class="osub">${esc(this._planLine(c, mode))}</span></div></div>`;
+    }
+    if (!this._hasComfortSource(c) && mode !== "off") {
+      return `<div class="rcard ovcard">${head("")}<button class="linkbtn" data-modal="room" data-room="${esc(room.room_id)}" data-mtab="schedule">${esc(this._t("schedNew"))} ›</button></div>`;
+    }
+    const paused = c.paused_until && c.pause_reason;
+    const override = c.pause_reason === "override" && c.override != null;
+    const reason = d?.reason;
+    const ecoLike = ["eco", "coast", "absent", "away", "summer", "window_open", "no_effect"].includes(reason);
+    const status = reason === "window_open" ? ["warn", "mdi:window-open-variant", "ctlSt_window"]
+      : override || paused ? ["mute", "mdi:hand-back-right-outline", "ctlSt_override"]
+      : s.heating ? ["heat", "mdi:fire", "ctlSt_heat"]
+      : reason === "preheat" ? ["heat", "mdi:clock-fast", "ctlSt_preheat"]
+      : ecoLike ? ["mute", "mdi:weather-night", "ctlSt_eco"]
+      : ["good", "mdi:check", "ctlSt_comfort"];
+    const pill = `<span class="opill ${status[0]}"><ha-icon icon="${status[1]}"></ha-icon>${esc(this._t(status[2]))}</span>`;
+    // dial: current temperature on a 12-24 °C arc, the target as a dot
+    const lo = 12, hi = 24, R = 46, C = 2 * Math.PI * R, arc = 0.75 * C;
+    const frac = (v) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+    const color = s.heating ? "#f57c00" : ecoLike ? "#2a7fd4" : "var(--primary-color, #03a9f4)";
+    const goal = override ? c.override : d?.setpoint ?? s.target;
+    const ang = (v) => (135 + 270 * frac(v)) * Math.PI / 180;
+    const dot = goal != null ? `<circle cx="${55 + R * Math.cos(ang(goal))}" cy="${55 + R * Math.sin(ang(goal))}" r="5" fill="var(--card-background-color, #fff)" stroke="var(--primary-text-color, #212121)" stroke-width="2.5"/>` : "";
+    const dial = `<svg class="rcdial" viewBox="0 0 110 110" width="110" height="110" aria-hidden="true">
+        <circle cx="55" cy="55" r="${R}" fill="none" stroke="rgba(127,127,127,.18)" stroke-width="9" stroke-dasharray="${arc} ${C}" transform="rotate(135 55 55)" stroke-linecap="round"/>
+        ${s.now != null ? `<circle cx="55" cy="55" r="${R}" fill="none" stroke="${color}" stroke-width="9" stroke-dasharray="${Math.max(1, arc * frac(s.now))} ${C}" transform="rotate(135 55 55)" stroke-linecap="round"/>` : ""}
+        ${dot}
+        <text x="55" y="58" text-anchor="middle" font-size="24" font-weight="700" fill="var(--primary-text-color, #212121)">${s.now == null ? "–" : esc(f1(s.now)) + "°"}</text>
+        <text x="55" y="76" text-anchor="middle" font-size="11" fill="var(--secondary-text-color, #666)">${esc(this._t("ctlNow"))}</text></svg>`;
+    const t = this._shownTarget(room, c, s);
+    const target = `<div class="rctarget"><span class="olabel">${esc(this._t("goal"))}</span>
+        <div class="rcstep"><button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="-0.5" aria-label="${esc(this._t("cooler"))}" title="${esc(this._t("cooler"))}">−</button>
+        <b>${t == null ? "–" : esc(f1(t)) + "°"}</b>
+        <button class="stepbtn" data-act="step" data-room="${esc(room.room_id)}" data-delta="0.5" aria-label="${esc(this._t("warmer"))}" title="${esc(this._t("warmer"))}">+</button></div></div>`;
+    const plan = this._planLine(c, mode);
+    // presence-only room whose sensors are all unavailable
+    const pres = c.presence?.sensors || [];
+    const presDead = c.schedule_source === "presence" && pres.length && pres.every((id) => ["unavailable", "unknown", undefined].includes(this._hass.states[id]?.state));
+    const presWarn = presDead ? `<div class="rcwarn"><ha-icon icon="mdi:motion-sensor-off"></ha-icon><span>${esc(this._t("ctlSensorOffline").replace("{n}", pres.map((id) => this._hass.states[id]?.attributes?.friendly_name || id).join(", ")))}</span></div>` : "";
+    const warn = c.paused_until && !override || c.no_effect_until ? this._pauseLine(room, c) : override ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
+    return `<div class="rcard ovcard ${presDead ? "alert" : ""}">${head(pill)}
+      <div class="rcmain">${dial}<div class="rcside">${target}${plan ? `<div class="osub">${esc(plan)}</div>` : ""}</div></div>
+      ${this._dayStrip(c)}
+      ${presWarn}${warn}
+      <div class="rcwhy">${esc(this._whyLine(room, c, s))}</div>
+    </div>`;
+  }
+
+  /** The room's plan in one line: "Comfort until 01:00, then 15°", "No comfort time today", ... */
+  _planLine(c, mode) {
+    const f1 = (v) => this._fmtNumber(v, 1);
+    const hm = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+    const next = c.schedule_next ? hm(c.schedule_next) : null;
+    if (mode === "off") return this._t("ctlFollowsOwn");
+    if (c.room_mode === "off") return this._t("ctlRoomOff");
+    if (c.room_mode === "monitor") return this._t("ctlMonitor").replace("{l}", c.safety_limit == null ? "–" : f1(c.safety_limit));
+    if (c.pause_reason === "override" && c.override != null && c.paused_until) return this._t("ctlPlanOverride").replace("{t}", hm(c.paused_until));
+    if (c.schedule_source === "times" && c.comfort_times && c.comfort_times[0] === c.comfort_times[1]) return this._t("ctlPlanNone");
+    if (c.schedule_source === "presence") return this._t("ctlPlanPresence").replace("{c}", f1(c.comfort)).replace("{e}", f1(c.eco));
+    if (next && c.schedule_state === "on") return this._t("ctlPlanComfort").replace("{t}", next).replace("{e}", f1(c.eco));
+    if (next) return this._t("ctlPlanEco").replace("{c}", f1(c.comfort)).replace("{t}", next);
+    return "";
+  }
+
+  /** Today's comfort periods as a 24-hour strip (comfort warm, eco cool), with a marker for now. */
+  _dayStrip(c) {
+    const hm = (t) => { const [h, m] = String(t).split(":").map(Number); return Number.isFinite(h) ? h + (m || 0) / 60 : null; };
+    let blocks = null;
+    if (c.schedule_source === "times" && c.comfort_times) {
+      const [a, b] = c.comfort_times.map(hm);
+      if (a != null && b != null) blocks = a === b ? [] : a < b ? [[a, b]] : [[0, b], [a, 24]];
+    } else if (c.schedule_source === "own" && Array.isArray(c.own_schedule)) {
+      const day = (new Date().getDay() + 6) % 7;
+      blocks = (c.own_schedule[day] || []).map(([x, y]) => [hm(x), hm(y) || 24]).filter(([x, y]) => x != null && y > x);
+    }
+    if (!blocks) return "";
+    const now = new Date();
+    const pos = ((now.getHours() + now.getMinutes() / 60) / 24) * 100;
+    const segs = blocks.map(([x, y]) => `<i style="left:${(x / 24) * 100}%;width:${((y - x) / 24) * 100}%"></i>`).join("");
+    return `<div class="rcstrip">${segs}<span style="left:${pos}%"></span></div><div class="rcticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
   }
 
   _controlTab(entry) {
@@ -1338,20 +1848,20 @@ class HeatingOptimizerPanel extends HTMLElement {
         .replace("{p}", (ch.change_pct > 0 ? "+" : "") + ch.change_pct + "%").replace("{k}", this._t("change_" + ch.kind));
       if (det.relearn) limitLine += " " + this._t("limitRelearn");
     }
-    const seasonNow = `${this._t("seasonNowLabel")}: <b>${esc(this._t("seasonNow_" + (a.season || "heating")))}</b>${out?.value != null ? ` · ${esc(this._t("outdoor72"))} ${esc(this._fmtNumber(out.value, 1))} °C` : ""}<br>${esc(limitLine)}`;
+    const seasonNow = `${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C ${esc(this._t("outdoor72"))}` : ""}${lim?.value != null ? ` · ${esc(this._t("limitShort").replace("{t}", this._fmtNumber(lim.value, 1)))}` : ""}`;
+    const explain = `<p>${esc(this._t(`modeHelp_${c.mode}`))}</p><p>${esc(limitLine)}</p>`;
     return `
-      <div class="card ctl">
-        <div class="ctlrow">
-          <div><div class="clabel">${esc(this._t("control"))}</div><div class="segs">${modes}</div></div>
-          <div><div class="clabel">${esc(this._t("season"))}</div><div class="segs">${seasons}</div></div>
+      <div class="ovcard ctltop">
+        <div class="ctlsegs">
+          <div><div class="olabel">${esc(this._t("ctlModeLabel"))}</div><div class="segs">${modes}</div></div>
+          <div><div class="olabel">${esc(this._t("ctlSeasonLabel"))}</div><div class="segs">${seasons}</div></div>
           <button class="iconbtn big" data-modal="home" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
         </div>
-        <p class="muted">${esc(this._t(`modeHelp_${c.mode}`))}</p>
-        <p class="muted">${seasonNow}</p>
+        <details class="oinfo" style="margin-top:10px"><summary><span class="olabel">${seasonNow}</span><span class="ibtn">i</span></summary><div class="oexplain">${explain}</div></details>
         ${c.away ? `<p class="warnline">${esc(this._t("awayActive"))}</p>` : ""}
         ${c.bypass_hot?.length ? `<p class="okline">${esc(this._t("bypassActive").replace("{r}", c.bypass_hot.join(", ")))}</p>` : ""}
       </div>
-      <div class="rcards">${entry.rooms.map((r) => this._roomCtlCard(r, entry)).join("")}</div>`;
+      <div class="ctlgrid">${entry.rooms.map((r) => this._roomCtlCard(r, entry)).join("")}</div>`;
   }
 
   /* ------------------------------------------------------------- modals */
@@ -1615,9 +2125,53 @@ class HeatingOptimizerPanel extends HTMLElement {
     this._render();
   }
 
+  /** Target shown in a room card: a value being chosen, a hand-set one, or the program's. */
+  _shownTarget(room, c, s) {
+    const pending = this._pendingTarget?.[room.room_id];
+    // keep showing the chosen value until the server confirms it
+    if (pending != null && c?.override === pending && !this._stepTimers?.[room.room_id]) delete this._pendingTarget[room.room_id];
+    else if (pending != null) return pending;
+    if (c?.pause_reason === "override" && c.override != null) return c.override;
+    if (s.off && !c?.decision) return null;
+    return c?.decision?.setpoint ?? s.target ?? null;
+  }
+
+  /** − / + in a room card: show at once, send one command after the last tap. */
+  _step(el) {
+    const roomId = el.dataset.room;
+    const entry = this._data?.entries?.[0];
+    const room = entry?.rooms?.find((r) => r.room_id === roomId);
+    if (!room) return;
+    const c = entry.control?.rooms?.[roomId];
+    const s = this._roomState(room);
+    const base = this._shownTarget(room, c, s) ?? s.now ?? 20;
+    const next = Math.min(25, Math.max(5, Math.round((base + Number(el.dataset.delta)) * 2) / 2));
+    this._pendingTarget = { ...(this._pendingTarget || {}), [roomId]: next };
+    this._stepTimers = this._stepTimers || {};
+    clearTimeout(this._stepTimers[roomId]);
+    this._stepTimers[roomId] = setTimeout(async () => {
+      delete this._stepTimers[roomId];
+      try {
+        const res = await this._hass.callWS({ type: "heating_optimizer/override", room_id: roomId, temperature: next });
+        // the thermostat may round or limit the value: show what was really set
+        if (this._pendingTarget?.[roomId] === next && res?.temperature != null) this._pendingTarget[roomId] = res.temperature;
+        this._error = null;
+      } catch (err) {
+        if (this._pendingTarget?.[roomId] === next) delete this._pendingTarget[roomId];
+        this._error = `${this._t("overrideFailed")}: ${err?.message || String(err)}`;
+        window.alert(this._error);
+      }
+      this._dataKey = null;
+      await this._load();
+      this._render();
+    }, 1200);
+    this._render();
+  }
+
   async _act(el) {
     const act = el.dataset.act;
     if (act.startsWith("sched-")) return this._schedAct(el);
+    if (act === "step") return this._step(el);
     try {
       if (act === "mode" && el.dataset.entity) {
         await this._hass.callService("select", "select_option", { entity_id: el.dataset.entity, option: el.dataset.val });
@@ -1687,23 +2241,72 @@ class HeatingOptimizerPanel extends HTMLElement {
   _liveHtml(room, compact = false) {
     const s = this._roomState(room);
     if (compact) {
+      const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+      const d = c?.decision;
+      const reason = c?.pause_reason && c?.paused_until ? c.pause_reason : d?.reason;
+      const goal = c?.pause_reason === "override" && c.override != null ? c.override : d?.setpoint ?? s.target;
+      const warn = (room.batteries || []).some((b) => b.low) || c?.no_effect_until || (c?.comfort_problems || []).length;
       const st = this._statusWord(room, s);
-      return `<span class="cnow">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1)) + "°"}</span>
-        <span class="ctarget">${(() => { const g = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target; return s.off ? esc(this._t("off")) : g == null ? "" : "→ " + esc(this._fmtNumber(g, 1)) + "°"; })()}</span>
-        <span class="rcstatus ${st.cls}"><ha-icon icon="${st.icon}"></ha-icon>${esc(st.text)}</span>`;
+      const pill = warn ? `<span class="opill warn" title="${esc(this._t("stHold"))}"><ha-icon icon="mdi:alert-outline"></ha-icon></span>`
+        : st.cls === "heat" || s.heating ? `<span class="opill heat" title="${esc(this._t("stHeat"))}"><ha-icon icon="mdi:fire"></ha-icon></span>`
+        : s.off ? `<span class="opill mute" title="${esc(this._t("off"))}"><ha-icon icon="mdi:power"></ha-icon></span>`
+        : ["eco", "coast", "absent", "away", "summer"].includes(reason) ? `<span class="opill mute"><ha-icon icon="mdi:weather-night"></ha-icon></span>` : "";
+      const rs = reason ? this._t("rs_" + reason) : "";
+      const goalLine = s.off ? this._t("off") : [goal != null ? this._t("ovGoal").replace("{t}", this._fmtNumber(goal, 1) + "°") : "", rs.startsWith("rs_") ? "" : rs].filter(Boolean).join(" · ");
+      return `<div class="rh"><span class="rn">${esc(room.name)}</span><span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>${pill}</div>
+        <div class="rt">${s.now == null ? "–" : esc(this._fmtNumber(s.now, 1))}<small> °C</small></div>
+        <div class="rg">${esc(goalLine)}</div>`;
     }
     const deg = (v) => (v == null ? "–" : `${this._fmtNumber(v, 1)} °C`);
-    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? (VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] : null;
+    // the letters A-D of the ventilation classes help in the editor, not on a tile
+    const ventType = room.ventilation_type && room.ventilation_type !== "unknown" ? String((VENT_TYPES[this._lang] || VENT_TYPES.en)[room.ventilation_type] || "").replace(/\s*\([A-D]\)$/, "") : null;
     const ventState = s.vent && !["unavailable", "unknown"].includes(s.vent.state)
       ? (s.vent.attributes?.percentage != null && s.vent.state === "on" ? `${s.vent.attributes.percentage} %` : this._hass.formatEntityState ? this._hass.formatEntityState(s.vent) : s.vent.state)
       : null;
-    return `
-      <div class="stat"><div class="slabel">${esc(this._t("current"))}</div><div class="svalue">${esc(deg(s.now))}</div></div>
-      <div class="stat"><div class="slabel">${esc(this._t("target"))}</div><div class="svalue">${s.off ? esc(this._t("off")) : esc(deg(s.target))}</div></div>
-      <div class="stat ${s.heating ? "heating" : ""}"><div class="slabel">${esc(this._t("status"))}</div>
-        <div class="svalue"><ha-icon icon="${this._statusWord(room, s).icon}"></ha-icon> ${esc(this._statusWord(room, s).text)}</div></div>
-      ${s.rh != null ? `<div class="stat ${s.rh < 40 || s.rh > 60 ? "hum-warn" : ""}"><div class="slabel">${esc(this._t("humidity"))}</div><div class="svalue">${esc(this._fmtNumber(s.rh, 0))} %</div><div class="slabel">${esc(s.rh < 40 ? this._t("dry") : s.rh > 60 ? this._t("humid") : this._t("healthy"))}${s.now != null ? ` · ${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C` : ""}</div></div>` : ""}
-      ${ventType || ventState ? `<div class="stat"><div class="slabel">${esc(this._t("ventilation"))}</div><div class="svalue small">${esc(ventType || "")}${ventState ? `<br>${esc(this._t("ventLevel"))}: ${esc(ventState)}` : ""}</div></div>` : ""}`;
+    const t = this._roomTones(room, s);
+    const icon = (ic, tone) => `<span class="sicon tone-${tone}"><ha-icon icon="${ic}"></ha-icon></span>`;
+    const pill = (tone, text) => `<span class="pill tone-${tone}"><i></i>${esc(text)}</span>`;
+    const tile = (tone, ic, label, value, extra = "") => `<div class="stat tone-${tone}"><div class="slabel">${icon(ic, tone)}<span>${esc(label)}</span></div><div class="svalue">${value}</div>${extra}</div>`;
+    const goalSub = t.goal != null && s.target != null && Math.abs(t.goal - s.target) >= 0.05 ? `<div class="ssub">${esc(this._t("goalSub").replace("{t}", deg(t.goal)))}</div>` : "";
+    return [
+      tile(t.temp.tone, "mdi:thermometer", this._t("current"), esc(deg(s.now)), t.temp.text ? pill(t.temp.tone, t.temp.text) : ""),
+      tile("info", "mdi:target", this._t("target"), s.off ? esc(this._t("off")) : esc(deg(s.target)), goalSub),
+      tile(t.heat.tone, t.heat.icon, this._t("heatLabel"), s.pct != null ? `${esc(this._fmtNumber(s.pct, 0))} %` : esc(t.heat.text),
+        `${pill(t.heat.tone, t.heat.text)}`),
+      s.rh != null ? tile(t.hum.tone, "mdi:water-percent", this._t("humidity"), `${esc(this._fmtNumber(s.rh, 0))} %`,
+        `${pill(t.hum.tone, t.hum.text)}${s.now != null ? `<div class="ssub">${esc(this._t("dewPoint"))} ${esc(this._fmtNumber(this._dew(s.now, s.rh), 1))} °C</div>` : ""}`) : "",
+      ventType || ventState ? tile("info", "mdi:fan", this._t("ventilation"), `<span class="svtext">${esc(ventType || ventState)}</span>`,
+        ventType && ventState ? `<div class="ssub">${esc(this._t("ventLevel"))}: ${esc(ventState)}</div>` : "") : "",
+    ].join("");
+  }
+
+  /** Calm status per tile: a tone (good / warn / bad / info / muted) and one word. */
+  _roomTones(room, s) {
+    const goal = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target;
+    const dev = s.now != null && goal != null && !s.off ? s.now - goal : null;
+    let temp = { tone: "muted", text: "" };
+    if (dev != null) {
+      if (Math.abs(dev) <= 0.5) temp = { tone: "good", text: this._t("tOk") };
+      else if (dev < 0 && s.heating) temp = { tone: "warn", text: this._t("tWarming") };
+      else if (dev < 0) temp = dev >= -1.5 ? { tone: "warn", text: this._t("tBitCold") } : { tone: "bad", text: this._t("tCold") };
+      else if (!s.heating) temp = { tone: "info", text: this._t("tCooling") }; // after comfort time: cooling to the lower target
+      else temp = dev <= 1.5 ? { tone: "warn", text: this._t("tBitWarm") } : { tone: "bad", text: this._t("tWarm") };
+    }
+    const w = this._statusWord(room, s);
+    const heat = {
+      heat: { tone: "bad", text: this._t("stHeat"), icon: "mdi:radiator" },
+      hold: { tone: "warn", text: this._t("stHold"), icon: "mdi:radiator" },
+      off: { tone: "muted", text: this._t("stOff"), icon: "mdi:radiator-off" },
+    }[w.cls] || { tone: s.heating === false ? "good" : "muted", text: s.heating === false ? this._t("stIdle") : "–", icon: "mdi:radiator-disabled" };
+    let hum = { tone: "muted", text: "" };
+    if (s.rh != null) {
+      if (s.rh < 30) hum = { tone: "bad", text: this._t("hTooDry") };
+      else if (s.rh < 40) hum = { tone: "warn", text: this._t("hDry") };
+      else if (s.rh <= 60) hum = { tone: "good", text: this._t("hHealthy") };
+      else if (s.rh <= 70) hum = { tone: "warn", text: this._t("hHumid") };
+      else hum = { tone: "bad", text: this._t("hTooHumid") };
+    }
+    return { goal, temp, heat, hum };
   }
 
   _updateLive() {
@@ -1729,28 +2332,49 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _roomCard(room, currency) {
     const p = room.profile;
-    const open = this._openRooms.has(room.room_id);
     const s = this._roomState(room);
+    const c = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+    const mode = this._data?.entries?.[0]?.control?.mode;
     const issues = p ? p.issues.filter((i) => i.severity !== "info") : [];
+    const plan = c ? this._planLine(c, mode) : "";
+    const h = this._roomTones(room, s).heat;
+    // four learned facts as tiles
+    const facts = ["recovery_minutes_per_degree", "cooling_rate", "heating_hours_per_day", "setpoint_deviation"].map((k) => {
+      const v = p?.values?.[k];
+      const txt = v && v.confidence !== "insufficient" ? this._fmtValue(k, v, currency) : null;
+      const label = (METRICS[this._lang]?.[k] || METRICS.en[k] || [k])[0];
+      return `<div class="rfact"><div class="olabel">${esc(label)}</div><div class="rfv">${txt == null ? "–" : esc(txt)}</div>${txt == null ? `<div class="osub">${esc(this._t("rmLearning"))}</div>` : ""}</div>`;
+    }).join("");
+    const ca = p?.comfort_advice;
+    const comfort = room.comfort_text ? `<div class="ovcard">${this._oinfo(this._t("comfortAdvice"))}
+        ${ca && ca.status === "learning"
+          ? `<div class="rprog"><i style="width:${Math.min(100, (ca.days / (ca.days_needed || 90)) * 100)}%"></i></div><div class="osub">${esc(this._t("rmComfortProgress").replace("{d}", ca.days).replace("{n}", ca.days_needed || 90).replace("{l}", Math.max(0, (ca.days_needed || 90) - ca.days)))}</div>`
+          : `<p class="rctext">${esc(room.comfort_text)}</p>`}</div>` : "";
     return `
-      <details class="room card" data-room="${esc(room.room_id)}" ${open ? "open" : ""}>
+      <details class="room card ovcard" data-room="${esc(room.room_id)}" open>
         <summary class="rhead">
           <div class="rtitle">
-            <ha-icon icon="mdi:door"></ha-icon>
             <span class="rname">${esc(room.name)}</span>
+            ${h.text && h.text !== "–" ? `<span class="pill tone-${h.tone}"><i></i>${esc(h.text)}</span>` : ""}
             <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
-            ${room.recommendations.length ? `<span class="chip adv">${room.recommendations.length} ${esc(room.recommendations.length === 1 ? this._t("adviceOne") : this._t("advice").toLowerCase())}</span>` : ""}
-            <span class="chev">▾</span>
           </div>
+          ${plan ? `<div class="osub">${esc(plan)}</div>` : ""}
           <div class="live" id="live-${esc(room.room_id)}">${this._liveHtml(room)}</div>
         </summary>
-        <div class="rbody">
-          <div class="chartbox" id="chart-${esc(room.room_id)}">${open ? this._chartHtml(room) : ""}</div>
-          ${p ? this._groupedMetrics(p, currency) : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
-          ${p ? `<div class="metric static"><span class="mlabel">${esc(this._t("roomQuality"))}</span><span class="mvalue">${esc(this._fmtNumber(p.data_quality, 0))} %</span></div>` : ""}
+      </details>
+      <div class="rgrid">
+        <div class="ovcard rg-chart">${this._oinfo(this._t("rmToday"), `<p>${esc(this._t("chartHint"))}</p>`)}<div class="chartbox" id="chart-${esc(room.room_id)}">${this._chartHtml(room)}</div></div>
+        <div class="rg-side">
+          <div class="ovcard">${this._oinfo(this._t("rmLearned"))}<div class="rfacts">${facts}</div></div>
+          ${comfort}
           ${room.recommendations.map((r) => this._adviceCard(r, currency)).join("")}
-          ${issues.length ? `<h4>${esc(this._t("dataQuality"))}</h4>${this._issueList(issues)}` : ""}
         </div>
+      </div>
+      <details class="ovcard rall"><summary class="olabel">${esc(this._t("rmAll"))}</summary>
+        <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
+        ${p ? this._groupedMetrics(p, currency) : `<p class="muted">${esc(this._t("noAnalysis"))}</p>`}
+        ${p ? `<div class="metric static"><span class="mlabel">${esc(this._t("roomQuality"))}</span><span class="mvalue">${esc(this._fmtNumber(p.data_quality, 0))} %</span></div>` : ""}
+        ${issues.length ? `<h4>${esc(this._t("dataQuality"))}</h4>${this._issueList(issues)}` : ""}
       </details>`;
   }
 
@@ -1958,6 +2582,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     const c = this._charts[room.room_id];
     if (!box || !c || c.error) return;
     const svgBox = box.querySelector(".svgbox");
+    if (!svgBox) return; // no chart drawn (no data yet): nothing to bind
     const tip = box.querySelector(".tip");
     const slider = box.querySelector('input[type="range"]');
     let raf = 0;
@@ -2154,9 +2779,15 @@ class HeatingOptimizerPanel extends HTMLElement {
       : `<div class="ring ${verdict}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" class="trk"/><circle cx="18" cy="18" r="15.9" class="val" stroke-dasharray="${score} 100"/></svg><span>${score}</span></div>`;
     const list = reasons.filter((r) => r.code !== "summer" && r.code !== "no_rooms").slice(0, 5)
       .map((r) => `<li class="${r.sign < 0 ? "neg" : r.sign > 0 ? "pos" : ""}"><ha-icon icon="${r.sign < 0 ? "mdi:alert-circle-outline" : r.sign > 0 ? "mdi:check-circle-outline" : "mdi:minus-circle-outline"}"></ha-icon><span>${esc(this._reasonLine(r, entry))}${r.hidden ? ` <span class="muted">(${esc(this._t("hiddenWord"))})</span>` : ""}</span>${r.points ? `<em>−${r.points}</em>` : score == null && r.part_score != null ? `<em>${esc(this._t("partScore").replace("{n}", r.part_score))}</em>` : ""}</li>`).join("");
+    return this._scoreCard(entry, verdict, ring, cov, sub, list, covParts, reasons);
+  }
+
+  /** Small status labels above the overview: season, control, hot water, batteries, data. */
+  _statusChips(entry) {
+    const a = entry.assessment || {};
     const out = entry.result?.values?.outdoor_now;
     const quality = entry.result?.data_quality;
-    const chips = [
+    return [
       `<span class="hchip" data-tab="control"><ha-icon icon="${a.season === "summer" ? "mdi:weather-sunny" : "mdi:snowflake"}"></ha-icon>${esc(this._t("seasonNow_" + (a.season || "heating")))}${out?.value != null ? ` · ${esc(this._fmtNumber(out.value, 1))} °C` : ""}</span>`,
       entry.control ? `<span class="hchip" data-tab="control"><ha-icon icon="mdi:thermostat-auto"></ha-icon>${esc(this._t("control"))}: ${esc(this._t("mode_" + entry.control.mode))}${entry.control.away ? " · " + esc(this._t("awayNow")) : ""}</span>` : "",
       (() => {
@@ -2173,15 +2804,17 @@ class HeatingOptimizerPanel extends HTMLElement {
       (() => { const n = entry.rooms.reduce((a, r) => a + (r.batteries || []).filter((b) => b.low).length, 0); return n ? `<span class="hchip warn" data-tab="control"><ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>${esc(this._t("batChip").replace("{n}", n))}</span>` : ""; })(),
       quality != null && quality < 70 ? `<span class="hchip warn" data-tab="details"><ha-icon icon="mdi:database-alert-outline"></ha-icon>${esc(this._t("dataShaky"))}</span>` : "",
     ].join("");
+  }
+
+  _scoreCard(entry, verdict, ring, cov, sub, list, covParts, reasons) {
     return `
-      <div class="hero ${verdict}">
+      <div class="hero compact ${verdict}">
         <div class="htop">
           ${ring}
           <div class="htext">
             <div class="hverdict">${esc(this._t("verdict_" + verdict))}</div>
             ${cov.coverage != null && verdict !== "summer" ? `<div class="hcov">${esc(this._t("covLine").replace("{c}", cov.coverage).replace("{r}", this._t("rel_" + cov.reliability_cls)))} · ${esc(this._t("cov_" + cov.cls))}</div>` : ""}
             <div class="hsub">${esc(sub)}</div>
-            <div class="hchips">${chips}</div>
           </div>
         </div>
         ${list || covParts ? `<details class="hwhy"><summary>${esc(this._t("whyScore"))}</summary><ul>${list}</ul>${covParts}<p class="muted">${esc(this._t("scoreHelp"))}</p>${this._howCalc(entry, reasons)}</details>` : ""}
@@ -2199,9 +2832,11 @@ class HeatingOptimizerPanel extends HTMLElement {
         esc(this._t("kpiCostNowSub").replace("{day}", this._money(hc.per_day, currency)))));
       tiles.push(tile("mdi:thermometer-minus", this._t("kpiDegree"), `${esc(this._money(hc.per_degree_month, currency, 0))}<small> / ${esc(this._t("monthShort"))}</small>`, esc(this._t("kpiDegreeSub"))));
     }
+    const uw = entry.result?.use_week;
+    if (uw && uw.status === "ok") tiles.push(this._useWeekTile(uw));
     const w = v.gas_per_dd_week;
     const b = v.gas_per_dd_baseline;
-    if (w && w.value != null) {
+    if ((!uw || uw.status === "no_model") && w && w.value != null) {
       let main = esc(this._t("kpiUseNoBaseShort"));
       let cls = "";
       if (b && b.value) {
@@ -2215,8 +2850,10 @@ class HeatingOptimizerPanel extends HTMLElement {
         .replace("{week}", this._fmtNumber(w.value, 2))
         .replace("{base}", b && b.value ? this._fmtNumber(b.value, 2) : "–")
         .replace("{limit}", entry.result?.values?.heating_limit?.value != null ? this._fmtNumber(entry.result.values.heating_limit.value, 1) : "18");
-      tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p></details>`);
+      tiles.push(`<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("kpiUse"))}</div><div class="kvalue">${main}</div><div class="ksub">${esc(this._t("kpiUseSub"))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p><p class="kexplain muted">${esc(this._t("uwRough"))}</p></details>`);
     }
+    const bt = this._boilerKpi();
+    if (bt) tiles.push(bt);
     if (this._known(v.heating_cost_month)) {
       tiles.push(tile("mdi:cash", this._t("kpiMonth"), esc(this._money(v.heating_cost_month.value, currency)),
         this._known(v.heating_cost_today) ? esc(this._t("kpiToday").replace("{v}", this._money(v.heating_cost_today.value, currency))) : ""));
@@ -2225,6 +2862,30 @@ class HeatingOptimizerPanel extends HTMLElement {
       tiles.push(tile("mdi:trending-down", this._t("kpiSaved"), `${esc(this._fmtNumber(v.measured_savings_percent.value, 0))} %`, this._known(v.measured_savings_cost) ? esc(this._money(v.measured_savings_cost.value, currency)) : "", "good"));
     }
     return tiles.length ? `<div class="kpis">${tiles.join("")}</div>` : "";
+  }
+
+  /** Overview tile: what the boiler does now, flow/return, starts and short-cycling at a glance. */
+  _boilerKpi() {
+    const r = this._boiler;
+    this._loadBoiler(); // at most once a minute
+    if (!r || r.error || (!r.boiler?.power_entity && !r.boiler?.burner_entity && r.flow == null)) return "";
+    const a = r.analysis;
+    const state = r.burner_now === true ? ["bad", this._t("bNowBurn")] : r.now ? ["info", r.burner_now === false ? this._t("bNowPump") : this._t("bOn")] : ["muted", this._t("bNowIdle")];
+    const deg = (v) => `${this._fmtNumber(v, 0)} °C`;
+    const subs = [];
+    if (r.power_now != null) subs.push(`${this._fmtNumber(r.power_now, 0)} W`);
+    const flowLine = r.flow != null || r.return != null
+      ? `<div class="ksub kflow">${esc(this._t("kBoilerFlow").replace("{f}", r.flow != null ? deg(r.flow) : "–").replace("{r}", r.return != null ? deg(r.return) : "–"))}</div>`
+      : `<div class="ksub kflow muted">${esc(this._t("kBoilerNoFlow"))}</div>`;
+    const est = a?.starts?.confirmed ?? a?.starts?.estimated;
+    if (est != null) subs.push(this._t("kBoilerStarts").replace("{n}", est));
+    const cy = a?.cycling?.status;
+    const ctone = { ok: "good", suspected: "warn", repeated: "bad" }[cy] || "muted";
+    const pills = cy && cy !== "not_applicable" ? `<span class="pill tone-${ctone}"><i></i>${esc(this._t("bCycle"))}: ${esc(this._t("cycShort_" + cy))}</span>` : "";
+    return `<div class="kpi kboiler" data-tab="boiler" title="${esc(this._t("kBoilerOpen"))}">
+      <div class="klabel"><ha-icon icon="mdi:water-boiler"></ha-icon>${esc(this._t("kBoiler"))}</div>
+      <div class="kvalue"><i class="vdot tone-${state[0]}"></i>${esc(state[1])}</div>
+      ${subs.length ? `<div class="ksub">${esc(subs.join(" · "))}</div>` : ""}${flowLine}${pills}</div>`;
   }
 
   _reassure(entry, currency) {
@@ -2237,9 +2898,9 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     parts.push(this._t("reassure2"));
     if (this._known(v.annual_heating_gas)) {
-      parts.push(this._t("reassure3").replace("{m3}", this._fmtNumber(v.annual_heating_gas.value, 0)).replace("{ref}", this._fmtNumber(entry.assessment?.reference_household_gas || 1100, 0)));
+      parts.push(this._t("reassure3").replace("{m3}", this._fmtNumber(v.annual_heating_gas.value, 0)).replace("{ref}", this._fmtNumber(entry.result?.benchmark?.cbs_m3 || entry.assessment?.reference_household_gas || 1100, 0)));
     }
-    return `<div class="card reassure"><div class="rtitle2"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><b>${esc(this._t("reassureTitle"))}</b></div>${parts.map((t) => `<p>${esc(t)}</p>`).join("")}</div>`;
+    return `<details class="card fold reassure"><summary><span class="sicon tone-info"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon></span><span class="ftitle">${esc(this._t("reassureTitle"))}</span></summary><div class="fbody">${parts.map((t) => `<p>${esc(t)}</p>`).join("")}</div></details>`;
   }
 
   _todoList(entry, currency) {
@@ -2274,24 +2935,155 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   _overviewTab(entry, currency) {
     const rooms = entry.rooms.map((r) => `
-      <div class="mini" data-room-link="${esc(r.room_id)}">
-        <div class="mname">${esc(r.name)} <span class="liveopen" data-open-room="${esc(r.room_id)}">${this._openIcon(r)}</span>${(r.batteries || []).some((b) => b.low) ? this._batteryIcon(r) : ""}</div>
-        <div class="live small" id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div>
-      </div>`).join("");
+      <div class="ovroom" data-room-link="${esc(r.room_id)}"><div id="live-${esc(r.room_id)}" data-compact="1">${this._liveHtml(r, true)}</div></div>`).join("");
+    const cell = (cls, html) => (html ? `<div class="${cls}">${html}</div>` : "");
     return `
-      ${this._hero(entry, currency)}
-      ${this._kpis(entry, currency)}
-      ${this._reassure(entry, currency)}
-      ${this._todoList(entry, currency)}
-      <h2>${esc(this._t("rooms"))}</h2>
-      ${rooms ? `<div class="minis">${rooms}</div>` : `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`}`;
+      <div class="ovstatus">${this._statusChips(entry)}</div>
+      <div class="ovgrid">
+        ${cell("ov-hero", this._weekCard(entry))}
+        ${cell("ov-where", this._whereCard(entry))}
+        ${cell("ov-tiles", this._ovTiles(entry, currency))}
+        ${cell("ov-bench", this._benchCard(entry))}
+        ${cell("ov-rooms", rooms ? `<div class="ovsec">${esc(this._t("ovRooms"))}</div><div class="ovrooms" style="margin-top:10px">${rooms}</div>` : `<div class="ovcard"><p class="muted">${esc(this._t("noRooms"))}</p></div>`)}
+        ${cell("ov-score", this._hero(entry, currency))}
+      </div>
+      ${this._todoList(entry, currency)}`;
+  }
+
+  /** A card label with an (i) that opens the explanation. */
+  _oinfo(label, explainHtml) {
+    if (!explainHtml) return `<div class="oinfo"><div class="olabel">${esc(label)}</div></div>`;
+    return `<details class="oinfo"><summary><span class="olabel">${esc(label)}</span><span class="ibtn">i</span></summary><div class="oexplain">${explainHtml}</div></details>`;
+  }
+
+  /** Hero: this week's gas against the home's own model, as a chart per day. */
+  _weekCard(entry) {
+    const uw = entry.result?.use_week;
+    if (!uw || uw.status === "not_gas") return "";
+    if (uw.status !== "ok") return `<div class="ovcard">${this._oinfo(this._t("ovWeekLabel"))}<p class="muted">${esc(this._t("ovNoWeek"))}</p></div>`;
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const pct = uw.difference_pct;
+    const tone = uw.within_margin || pct == null ? "mute" : pct >= 15 ? "bad" : pct <= -5 ? "good" : "mute";
+    const pill = uw.within_margin ? this._t("ovSpread") : pct == null || Math.abs(pct) < 5 ? this._t("ovSame") : this._t(pct > 0 ? "ovMore" : "ovLess");
+    const rows = uw.rows || [];
+    const top = Math.max(1, ...rows.map((r) => Math.max(r.gas, r.expected)));
+    const step = [0.5, 1, 2, 3, 5, 10, 20].find((x) => top / x <= 3.5) || 50;
+    const max = top * 1.12;
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short" });
+    const before = (iso) => uw.method === "before_control" && uw.model_until && iso <= uw.model_until;
+    const grid = [];
+    for (let v = step; v < max; v += step) grid.push(`<span style="bottom:${(v / max) * 100}%">${esc(n(v, step < 1 ? 1 : 0))} m³</span>`);
+    const cols = rows.map((r) => `<div class="wcol" title="${esc(this._t("uwDay").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected)).replace("{o}", n(r.outdoor)))}">
+        <div class="wbar ${before(r.day) ? "before" : ""}" style="height:${(r.gas / max) * 100}%"></div>
+        <div class="wexp" style="bottom:${(r.expected / max) * 100}%"></div><span class="wday">${esc(day(r.day))}</span></div>`).join("");
+    const anyBefore = rows.some((r) => before(r.day));
+    const legend = `<div class="olegend">${anyBefore ? `<span><b style="background:rgba(127,127,127,.32)"></b>${esc(this._t("ovNoCtl"))}</span><span><b style="background:#f57c00"></b>${esc(this._t("ovCtl"))}</span>` : ""}<span><b style="background:var(--primary-text-color);height:3px;width:12px"></b>${esc(this._t("ovExp"))}</span></div>`;
+    const big = pct == null ? "–" : `${pct > 0 ? "+" : ""}${pct}%`;
+    return `<div class="ovcard">
+      ${this._oinfo(this._t("ovWeekLabel"), this._weekExplain(uw))}
+      <div class="obigrow"><div class="obig ${tone === "bad" ? "tone-txt-bad" : tone === "good" ? "tone-txt-good" : ""}">${esc(big)}</div>
+        <div class="osub">${esc(this._t("ovUsed").replace("{m}", n(uw.measured_m3)))}<br>${esc(this._t("ovExpected").replace("{e}", n(uw.expected_m3)))}</div>
+        <span class="opill ${tone}">${esc(pill)}</span></div>
+      <div class="wchart"><div class="wgrid">${grid.join("")}</div>${cols}</div>
+      ${legend}
+    </div>`;
+  }
+
+  _weekExplain(uw) {
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "short" });
+    const m = uw.model || {};
+    const text = this._t("uwExplain")
+      .replace("{from}", day(uw.week_from)).replace("{until}", day(uw.week_until))
+      .replace("{m}", n(uw.measured_m3)).replace("{e}", n(uw.expected_m3))
+      .replace("{f}", n(uw.expected_fixed_m3)).replace("{h}", n(uw.expected_heating_m3))
+      .replace("{d}", (uw.difference_m3 > 0 ? "+" : "") + n(uw.difference_m3)).replace("{mg}", n(uw.margin_m3))
+      .replace("{mfrom}", uw.model_from ? day(uw.model_from) : "–").replace("{muntil}", uw.model_until ? day(uw.model_until) : "–")
+      .replace("{b}", n(m.base, 2)).replace("{s}", n(m.slope, 3)).replace("{l}", n(m.limit, 1));
+    const rows = (uw.rows || []).map((r) => `<li>${esc(this._t("uwDay").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected)).replace("{o}", n(r.outdoor)))}</li>`).join("");
+    return `<p>${esc(this._t("uwSub_" + (uw.method || "before_week")))}</p><p>${esc(text)}</p><ul>${rows}</ul>`;
+  }
+
+  /** Where this week's difference comes from, as bars around zero. */
+  _whereCard(entry) {
+    const df = entry.result?.difference;
+    if (!df || df.status !== "ok") return "";
+    const n = (x) => this._fmtNumber(x, 1);
+    const items = df.items.filter((i) => i.gas_m3 != null).map((i) => ({ name: i.kind === "hot_water" ? this._t("ovHotWater") : i.name, v: i.gas_m3, kind: i.kind }));
+    if (Math.abs(df.rest_m3) >= 0.05) items.push({ name: this._t("ovRest"), v: df.rest_m3, kind: "rest" });
+    if (!items.length) return "";
+    const maxPos = Math.max(0, ...items.map((i) => i.v));
+    const maxNeg = Math.max(0, ...items.map((i) => -i.v));
+    const span = maxPos + maxNeg || 1;
+    const zero = (maxNeg / span) * 100;
+    const bars = items.map((i) => {
+      const w = (Math.abs(i.v) / span) * 100;
+      const left = i.v >= 0 ? zero : zero - w;
+      const color = i.v < 0 ? "var(--success-color, #2e9d5b)" : i.kind === "room" ? "#f57c00" : i.kind === "hot_water" ? "#f3a24c" : "rgba(127,127,127,.5)";
+      return `<div class="dbar"><span class="dn">${esc(i.name)}</span><div class="dt"><i class="df" style="left:${left}%;width:${Math.max(w, 1.5)}%;background:${color}"></i></div><span class="dv ${i.v > 0 ? "tone-txt-bad" : "tone-txt-good"}">${i.v > 0 ? "+" : "−"}${esc(n(Math.abs(i.v)))}</span></div>`;
+    }).join("");
+    return `<div class="ovcard">${this._oinfo(this._t("ovWhere"), this._diffBreakdown())}${bars}<div class="osub" style="margin-top:6px">${esc(this._t("ovWhereFoot"))}</div></div>`;
+  }
+
+  /** Two tiles: boiler starts per degree day, and heating cost this month. */
+  _ovTiles(entry, currency) {
+    const v = entry.result?.values || {};
+    const hc = entry.result?.heat_cost_now || {};
+    const st = entry.result?.use_week?.starts;
+    const tiles = [];
+    if (st && st.status === "ok" && st.week_per_degree_day != null) {
+      const p = st.difference_pct;
+      const tone = p == null ? "mute" : p > 10 ? "bad" : p < -10 ? "good" : "mute";
+      tiles.push(`<div class="ovcard">${this._oinfo(this._t("ovStarts"), this._startsLine(st))}
+        <div class="omid">${esc(this._fmtNumber(st.week_per_degree_day, 1))}</div><div class="osub">${esc(this._t("ovPerDd"))}</div>
+        ${st.before_per_degree_day != null ? `<span class="opill ${tone}">${p != null && p > 0 ? "↑" : p != null && p < 0 ? "↓" : ""} ${esc(this._t("ovWas").replace("{v}", this._fmtNumber(st.before_per_degree_day, 1)))}</span>` : ""}</div>`);
+    } else if (st && st.status === "too_few_days") {
+      tiles.push(`<div class="ovcard">${this._oinfo(this._t("ovStarts"), this._startsLine(st))}<div class="omid">–</div><div class="osub">${esc(this._t("ovFewDays"))}</div></div>`);
+    } else {
+      const bt = this._boilerKpi();
+      if (bt) tiles.push(bt.replace('class="kpi kboiler"', 'class="ovcard kboiler"'));
+    }
+    if (this._known(v.heating_cost_month) && entry.assessment?.season !== "summer") {
+      tiles.push(`<div class="ovcard">${this._oinfo(this._t("ovCost"))}
+        <div class="omid">${esc(this._money(v.heating_cost_month.value, currency))}</div><div class="osub">${esc(this._t("ovCostSub"))}</div>
+        ${hc.per_hour != null ? `<span class="opill mute">${esc(this._t("ovNow").replace("{v}", this._money(hc.per_hour, currency)))}</span>` : ""}
+        ${hc.per_degree_month ? `<span class="opill good">${esc(this._t("ovDegree").replace("{v}", this._money(hc.per_degree_month, currency, 0)))}</span>` : ""}</div>`);
+    }
+    return tiles.length ? `<div class="ovtiles">${tiles.join("")}</div>` : "";
+  }
+
+  /** This home in a normal year next to similar households (CBS), as two bars. */
+  _benchCard(entry) {
+    const b = entry.result?.benchmark;
+    if (!b || b.status === "not_gas") return "";
+    const label = this._t("ovBench");
+    if (b.status === "no_profile") return `<div class="ovcard">${this._oinfo(label)}<p class="muted">${esc(this._t("bmNoProfile"))}</p></div>`;
+    if (b.status === "no_model") return `<div class="ovcard">${this._oinfo(label)}<p class="muted">${esc(this._t("bmNoModel"))}</p></div>`;
+    const home = b.home_now_m3 ?? b.home_before_m3;
+    const max = Math.max(home || 0, b.cbs_m3 || 0) * 1.06 || 1;
+    const prof = (BM_PROFILES[this._lang] || BM_PROFILES.en)[b.profile] || b.profile;
+    const bar = (name, val, color) => `<div class="bmrow"><span>${esc(name)}</span><b>${esc(this._fmtNumber(val, 0))} m³</b></div><div class="bmt"><i style="width:${(val / max) * 100}%;background:${color}"></i></div>`;
+    const p = b.difference_pct ?? b.difference_before_pct;
+    const pill = p == null ? "" : Math.abs(p) < 5 ? `<span class="opill mute">${esc(this._t("ovEqual"))}</span>`
+      : p < 0 ? `<span class="opill good">${esc(this._t("ovBetter").replace("{p}", Math.abs(p)))}</span>` : `<span class="opill bad">${esc(this._t("ovWorse").replace("{p}", p))}</span>`;
+    const unsure = b.validation_error_pct != null && b.validation_error_pct > 35;
+    const explain = `<p>${esc(this._t("bmExplain").replace("{dd}", this._fmtNumber(b.normal_degree_days ?? 0, 0)))}</p>${unsure ? `<p>${esc(this._t("bmUncertain").replace("{v}", Math.round(b.validation_error_pct)))}</p>` : ""}<p class="muted">${esc(b.source || "")}</p>`;
+    return `<div class="ovcard">${this._oinfo(label, explain)}
+      ${home != null ? bar(this._t("ovHome"), home, "var(--success-color, #2e9d5b)") : ""}
+      ${bar(prof, b.cbs_m3, "rgba(127,127,127,.45)")}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${pill}<span class="osub" style="margin-top:8px">CBS ${esc(b.cbs_year)}${unsure ? " · " + esc(this._t("ovUnsure")) : ""}</span></div></div>`;
   }
 
   _roomsTab(entry, currency) {
     if (!entry.rooms.length) return `<div class="card"><p class="muted">${esc(this._t("noRooms"))}</p></div>`;
-    return `
-      <div class="tabtools"><label class="tgl"><input type="checkbox" class="showall" ${this._showAll ? "checked" : ""}><span>${esc(this._t("showAll"))}</span></label></div>
-      ${entry.rooms.map((r) => this._roomCard(r, currency)).join("")}`;
+    const sel = entry.rooms.find((r) => r.room_id === this._selRoom) || entry.rooms[0];
+    this._selRoom = sel.room_id;
+    this._openRooms = new Set([sel.room_id]); // the chart of the shown room is bound after rendering
+    const chips = entry.rooms.map((r) => {
+      const s = this._roomState(r);
+      return `<button class="rselbtn ${r.room_id === sel.room_id ? "act" : ""}" data-room-select="${esc(r.room_id)}">${esc(r.name)}<span>${s.now == null ? "" : esc(this._fmtNumber(s.now, 1)) + "°"}</span></button>`;
+    }).join("");
+    return `<div class="rsel">${chips}</div>${this._roomCard(sel, currency)}`;
   }
 
 
@@ -2455,7 +3247,95 @@ class HeatingOptimizerPanel extends HTMLElement {
     }
     this._boilerAt = Date.now();
     this._boilerLoading = false;
-    if (this._tab === "settings" && !this._modal) this._render();
+    if (["settings", "overview", "boiler"].includes(this._tab) && !this._modal) this._render();
+  }
+
+  /** The Boiler tab: what it does now, a 24-hour timeline, tiles, where the burner time went, details folded. */
+  _boilerTab(entry) {
+    const r = this._boiler;
+    this._loadBoiler();
+    if (!r) return `<div class="ovcard" style="margin-top:12px"><p class="muted">${esc(this._t("loading"))}</p></div>`;
+    if (r.error) return `<div class="ovcard" style="margin-top:12px"><p class="warnline">${esc(r.error)}</p></div>`;
+    const b = r.boiler || {};
+    const a = r.analysis;
+    const n1 = (v, d = 1) => this._fmtNumber(v, d);
+    const weak = a && a.method === "indirect" && ["low", "insufficient"].includes(a.reliability?.level);
+    const name = b.brand || b.model ? [b.brand, b.model].filter(Boolean).join(" ") : this._t("bUnknown");
+    const pic = b.photo ? `<img class="bkpic" src="${esc(b.photo)}" alt="">` : `<div class="bkpic"><ha-icon icon="mdi:water-boiler"></ha-icon></div>`;
+    const state = r.burner_now === true ? ["heat", "mdi:fire", this._t("bNowBurn")] : r.now ? ["mute", "mdi:pump", r.burner_now === false ? this._t("bNowPump") : this._t("bOn")] : ["mute", "mdi:power-sleep", this._t("bNowIdle")];
+    const cy = a?.cycling?.status;
+    const cyPill = cy && cy !== "not_applicable" ? `<span class="opill ${{ ok: "good", suspected: "warn", repeated: "bad" }[cy] || "mute"}">${esc(this._t("cycShort_" + cy))}</span>` : "";
+    const starts = a?.starts?.confirmed ?? a?.starts?.estimated;
+    const med = a?.burner?.median_minutes;
+    const line = weak ? this._t("bkWeakLine") : starts != null && med != null ? this._t("bkStartsLine").replace("{n}", starts).replace("{m}", n1(med)) : "";
+    const hero = `<div class="ovcard bkhero">
+        <div class="bkrow">${pic}<div class="bktext"><div class="omid">${esc(state[2])}</div>
+          <div class="osub">${r.power_now != null ? `${esc(n1(r.power_now, 0))} W · ` : ""}${esc(name)}</div></div>
+          <button class="iconbtn" data-boiler-edit="1" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>
+        ${cyPill || line ? `<div class="bkline">${cyPill}<span class="osub">${esc(line)}</span></div>` : ""}
+      </div>`;
+    // 24-hour timeline
+    let timeline = "";
+    const tl = a?.timeline;
+    if (a && tl && tl.burner) {
+      const total = (a.period?.hours || 24) * 60;
+      const seg = (list, cls) => (list || []).map(([x, y]) => `<i class="${cls}" style="left:${(x / total) * 100}%;width:${Math.max(0.15, ((y - x) / total) * 100)}%"></i>`).join("");
+      const t = (iso) => new Date(iso).toLocaleTimeString(this._lang, { hour: "2-digit", minute: "2-digit" });
+      const mid = a.period ? new Date((new Date(a.period.start).getTime() + new Date(a.period.end).getTime()) / 2).toISOString() : null;
+      timeline = `<div class="ovcard">${this._oinfo(this._t("bkLast24"), `<p>${esc(this._t(a.method === "direct" ? "bConfirmed" : "bEstimated"))}</p>`)}
+        <div class="bktl">${seg(tl.pump_only, "p")}${seg(tl.burner, "b")}</div>
+        <div class="bkticks"><span>${a.period ? esc(t(a.period.start)) : ""}</span><span>${mid ? esc(t(mid)) : ""}</span><span>${esc(this._t("ctlNow"))}</span></div>
+        <div class="olegend"><span><b style="background:#f57c00"></b>${esc(this._t("bkBurner"))}</span><span><b style="background:rgba(127,127,127,.35)"></b>${esc(this._t("bkPumpOnly"))}</span>${weak ? `<span style="color:var(--warning-color,#b26a00);font-weight:600">${esc(this._t("bUncertainPill"))}</span>` : ""}</div></div>`;
+    } else if (a) {
+      timeline = `<div class="ovcard">${this._oinfo(this._t("bkLast24"))}<p class="muted">${esc(this._t("bkNoTimeline"))}</p></div>`;
+    }
+    // tiles
+    const tile = (label, value, sub, pill) => `<div class="ovcard">${this._oinfo(label)}<div class="omid">${value}</div>${sub ? `<div class="osub">${esc(sub)}</div>` : ""}${pill || ""}</div>`;
+    const tiles = [];
+    const st = entry.result?.use_week?.starts;
+    if (st && st.status === "ok" && st.week_per_degree_day != null) {
+      const p = st.difference_pct;
+      tiles.push(tile(this._t("ovStarts"), esc(n1(st.week_per_degree_day)), this._t("ovPerDd"),
+        st.before_per_degree_day != null ? `<span class="opill ${p > 10 ? "bad" : p < -10 ? "good" : "mute"}">${esc(this._t("ovWas").replace("{v}", n1(st.before_per_degree_day)))}</span>` : ""));
+    }
+    const unc = weak ? `<span class="opill warn">${esc(this._t("bUncertainPill"))}</span>` : "";
+    const u = (sub) => (weak ? [sub, this._t("bUncertain")].filter(Boolean).join(" · ") : sub);
+    if (a?.method === "direct" && a.starts?.confirmed != null) tiles.push(tile(this._t("bStartsConf"), esc(a.starts.confirmed), "", ""));
+    else if (a?.starts?.estimated != null) tiles.push(tile(this._t("bStartsEst"), esc(a.starts.estimated), u(this._t("bRaw").replace("{n}", a.starts.raw ?? "–")), unc));
+    if (a?.burner?.hours != null) tiles.push(tile(this._t("bBurnHours"), `${esc(n1(a.burner.hours))} ${esc(this._t("hourShort"))}`, u(a.burner.mean_minutes != null ? this._t("bMeanRun").replace("{m}", n1(a.burner.mean_minutes)) : ""), unc));
+    if (med != null) tiles.push(tile(this._t("bMedian"), `${esc(n1(med))} min`, u(""), unc));
+    if (a?.dhw) tiles.push(tile(this._t("bDhw"), a.dhw.status === "unknown" || a.dhw.minutes == null ? "–" : `${esc(n1(a.dhw.minutes, 0))} min`, "", ""));
+    if (r.kwh_24h != null) tiles.push(tile(this._t("bCost"), `${esc(n1(r.kwh_24h, 2))} kWh`, r.cost_24h != null ? this._money(r.cost_24h, entry.currency) : "", ""));
+    if (r.flow != null) tiles.push(tile(this._t("bFlow"), `${esc(n1(r.flow))} °C`, r.return != null ? `${this._t("bReturn")} ${n1(r.return)} °C` : "", ""));
+    // where the burner time went (donut)
+    let donut = "";
+    const act = a?.activity || {};
+    const heat = act.space_heating || 0, dhw = (act.dhw_likely || 0) + (act.dhw_possible || 0), other = (act.keep_warm || 0) + (act.unassigned || 0);
+    const sum = heat + dhw + other;
+    if (sum > 0) {
+      const C = 2 * Math.PI * 30;
+      let off = 0;
+      const arc = (v, color) => { const len = (v / sum) * C; const el = `<circle cx="40" cy="40" r="30" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 40 40)"/>`; off += len; return v > 0 ? el : ""; };
+      const pct = (v) => `${Math.round((v / sum) * 100)}%`;
+      donut = `<div class="ovcard">${this._oinfo(this._t("bkWhere"))}<div class="bkdonut">
+        <svg viewBox="0 0 80 80" width="96" height="96">${arc(heat, "#f57c00")}${arc(dhw, "#5aa0e6")}${arc(other, "rgba(127,127,127,.45)")}
+          <text x="40" y="44" text-anchor="middle" font-size="12" font-weight="700" fill="var(--primary-text-color, #212121)">${esc(n1(sum / 60))} ${esc(this._t("hourShort"))}</text></svg>
+        <div class="olegend" style="flex-direction:column;gap:6px"><span><b style="background:#f57c00"></b>${esc(pct(heat))} ${esc(this._t("bkHeat"))}</span><span><b style="background:#5aa0e6"></b>${esc(pct(dhw))} ${esc(this._t("bkDhw"))}</span>${other ? `<span><b style="background:rgba(127,127,127,.45)"></b>${esc(pct(other))} ${esc(this._t("bkOther"))}</span>` : ""}</div></div></div>`;
+    }
+    const notes = [];
+    if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
+    if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
+    if (!b.power_entity && !b.flow_entity && !b.burner_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
+    const method = a ? `<p class="muted">${esc(a.method === "direct" ? this._t("bConfirmed") : a.method === "indirect" ? this._t("bEstimated") : "")}${a.basis === "activity" ? ` ${esc(this._t("bActivityOnly"))}` : ""}</p>` : "";
+    const more = `${method}${a ? this._reliabilityBlock(a) : ""}${a ? this._activityBlock(a) : ""}${this._dhwBlock(r)}${a ? this._cyclingBlock(a, r.causes) : ""}${this._gasBlock(r.gas)}${this._maxFlowBlock(r)}`;
+    return `<div class="bkgrid">
+        <div class="bk-hero">${hero}</div>
+        <div class="bk-tl">${timeline}</div>
+        <div class="bk-tiles"><div class="bktiles">${tiles.join("")}</div></div>
+        <div class="bk-donut">${donut}</div>
+      </div>
+      ${notes.join("")}
+      ${more ? `<div class="ovcard card boiler bkmore"><div class="olabel" style="margin-bottom:4px">${esc(this._t("bkMore"))}</div>${more}</div>` : ""}`;
   }
 
   _boilerCard() {
@@ -2464,6 +3344,7 @@ class HeatingOptimizerPanel extends HTMLElement {
     if (!r) { return `<div class="card"><p class="muted">${esc(this._t("loading"))}</p></div>`; }
     if (r.error) return `<div class="card"><p class="warnline">${esc(r.error)}</p></div>`;
     const b = r.boiler || {};
+    const a = r.analysis;
     const known = b.brand || b.model;
     const svc = b.last_service ? new Date(b.last_service) : null;
     const due = svc ? new Date(svc.getFullYear() + 1, svc.getMonth(), svc.getDate()) : null;
@@ -2472,47 +3353,141 @@ class HeatingOptimizerPanel extends HTMLElement {
     const lines = [];
     if (b.year) lines.push(`${this._t("bYear")} ${b.year}`);
     if (svc) lines.push(`${this._t("bService")} ${svc.toLocaleDateString(this._lang)}${due ? ` · ${this._t(dueSoon ? "bDueSoon" : "bDue")} ${due.toLocaleDateString(this._lang, { month: "long", year: "numeric" })}` : ""}`);
-    const d = r.burner || r.day;
+    const unk = esc(this._t("bUnknownVal"));
+    const toneOf = { bunc: "unc", good: "good", bad: "bad", warn: "warn", muted: "muted", info: "info" };
+    const tile = (label, value, sub, cls = "") => {
+      const tone = toneOf[cls] || "";
+      const dot = tone && tone !== "unc" ? `<i class="vdot tone-${tone}"></i>` : "";
+      const subHtml = tone === "unc" ? `<span class="pill tone-warn"><i></i>${esc(this._t("bUncertainPill"))}</span>${sub && sub !== this._t("bUncertain") ? `<span>${esc(sub.replace(` · ${this._t("bUncertain")}`, ""))}</span>` : ""}<span class="sr">${esc(this._t("bUncertain"))}</span>`
+        : sub ? `<span>${esc(sub)}</span>` : "";
+      return `<div class="bstat${tone ? ` tone-${tone === "unc" ? "warn" : tone}` : ""}"><span class="blabel">${esc(label)}</span><b>${dot}${value}</b>${subHtml}</div>`;
+    };
     const stats = [];
-    if (r.now != null) stats.push(`<div class="bstat ${r.now ? "bon" : ""}"><span>${esc(this._t("bNow"))}</span><b>${esc(r.now ? this._t("bOn") : this._t("bOff"))}</b></div>`);
-    if (r.power_now != null) stats.push(`<div class="bstat"><span>${esc(this._t("bPowerNow"))}</span><b>${esc(this._fmtNumber(r.power_now, 0))} W</b></div>`);
-    if (r.kwh_24h != null) stats.push(`<div class="bstat"><span>${esc(this._t("bKwh"))}</span><b>${esc(this._fmtNumber(r.kwh_24h, 2))} kWh</b>${r.cost_24h != null ? `<span>${esc(this._money(r.cost_24h, this._data?.entries?.[0]?.currency))}</span>` : ""}</div>`);
-    if (d) {
-      stats.push(`<div class="bstat"><span>${esc(this._t("bHours"))}</span><b>${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}</b></div>`);
-      stats.push(`<div class="bstat"><span>${esc(this._t("bStarts"))}</span><b>${d.starts}</b></div>`);
-      if (d.median_run_minutes != null) stats.push(`<div class="bstat"><span>${esc(this._t("bMedian"))}</span><b>${esc(this._fmtNumber(d.median_run_minutes, 0))} min</b></div>`);
+    if (r.now != null) {
+      const state = r.burner_now === true ? this._t("bNowBurn") : r.now ? (r.burner_now === false ? this._t("bNowPump") : this._t("bOn")) : this._t("bNowIdle");
+      stats.push(tile(this._t("bNow"), esc(state), "", r.burner_now === true ? "bad" : r.now ? "info" : "muted"));
     }
-    if (r.flow != null) stats.push(`<div class="bstat"><span>${esc(this._t("bFlow"))}</span><b>${esc(this._fmtNumber(r.flow, 1))} °C</b></div>`);
-    if (r.return != null) stats.push(`<div class="bstat"><span>${esc(this._t("bReturn"))}</span><b>${esc(this._fmtNumber(r.return, 1))} °C</b></div>`);
+    if (r.power_now != null) stats.push(tile(this._t("bPowerNow"), `${esc(this._fmtNumber(r.power_now, 0))} W`));
+    if (r.kwh_24h != null) stats.push(tile(this._t("bCost"), `${esc(this._fmtNumber(r.kwh_24h, 2))} kWh`, r.cost_24h != null ? this._money(r.cost_24h, this._data?.entries?.[0]?.currency) : ""));
+    if (a) {
+      const st = a.starts || {}, bu = a.burner || {}, pu = a.pump || {};
+      // burner numbers from an unreliable detection are marked, never shown as plain facts
+      const weak = a.method === "indirect" && ["low", "insufficient"].includes(a.reliability?.level);
+      const u = (sub) => (weak ? this._t("bUncertain") : sub);
+      const wc = weak ? "bunc" : "";
+      if (a.method === "direct") stats.push(tile(this._t("bStartsConf"), esc(st.confirmed ?? "–")));
+      else if (st.estimated != null) stats.push(tile(this._t("bStartsEst"), esc(st.estimated), weak ? `${this._t("bRaw").replace("{n}", st.raw ?? "–")} · ${this._t("bUncertain")}` : this._t("bRaw").replace("{n}", st.raw ?? "–"), wc));
+      else if (st.activity != null) stats.push(tile(this._t("bStartsAct"), esc(st.activity)));
+      if (bu.hours != null) stats.push(tile(this._t("bBurnHours"), `${esc(this._fmtNumber(bu.hours, 1))} ${esc(this._t("hourShort"))}`, u(bu.mean_minutes != null ? this._t("bMeanRun").replace("{m}", this._fmtNumber(bu.mean_minutes, 1)) : ""), wc));
+      if (bu.median_minutes != null) stats.push(tile(this._t("bMedian"), `${esc(this._fmtNumber(bu.median_minutes, 1))} min`, u(""), wc));
+      if (pu.active_hours != null) stats.push(tile(this._t("bPump"), `${esc(this._fmtNumber(pu.active_hours, 1))} ${esc(this._t("hourShort"))}`, pu.pump_only_hours != null ? this._t("bPumpOnly").replace("{h}", this._fmtNumber(pu.pump_only_hours, 1)) : ""));
+      const dh = a.dhw || {};
+      stats.push(tile(this._t("bDhw"), dh.status === "unknown" || dh.minutes == null ? unk : `${esc(this._fmtNumber(dh.minutes, 0))} min`, u(dh.possible_minutes ? `+ ${this._fmtNumber(dh.possible_minutes, 0)} min ?` : ""), dh.status === "unknown" ? "" : wc));
+      const cy = a.cycling || {};
+      stats.push(tile(this._t("bCycle"), esc(this._t("cycShort_" + cy.status)), cy.confirmed && ["suspected", "repeated"].includes(cy.status) ? this._t("cycConfirmed").trim() : "", { ok: "good", suspected: "warn", repeated: "bad" }[cy.status] || "muted"));
+      stats.push(tile(this._t("bReliab"), esc(this._t("rel_" + a.reliability.level)), "", { high: "good", medium: "warn", low: "bad", insufficient: "bad" }[a.reliability.level]));
+    } else if (r.day) {
+      const d = r.burner || r.day;
+      stats.push(tile(this._t("bHours"), `${esc(this._fmtNumber(d.hours, 1))} ${esc(this._t("hourShort"))}`));
+      stats.push(tile(this._t("bStarts"), esc(d.starts)));
+      if (d.median_run_minutes != null) stats.push(tile(this._t("bMedian"), `${esc(this._fmtNumber(d.median_run_minutes, 0))} min`));
+    }
+    if (r.flow != null) stats.push(tile(this._t("bFlow"), `${esc(this._fmtNumber(r.flow, 1))} °C`));
+    if (r.return != null) stats.push(tile(this._t("bReturn"), `${esc(this._fmtNumber(r.return, 1))} °C`));
     const notes = [];
-    if (d?.short_cycling) notes.push(`<p class="warnline">${esc(this._t("bCycling"))}</p>`);
-    const nd = (r.burner || r.day)?.no_demand_minutes;
-    const hw = (r.burner || r.day)?.hot_water_minutes;
-    if (nd != null && hw != null) {
-      const idle = Math.max(0, nd - hw);
-      if (idle >= 30) notes.push(`<p class="muted">${esc(this._t("bKeepWarm").replace("{m}", idle))}</p>`);
-    } else if (nd != null && nd >= 60) {
-      notes.push(`<p class="muted">${esc(this._t("bNoDemand").replace("{m}", nd))}</p>`);
+    if (a) {
+      notes.push(`<p class="muted">${esc(a.method === "direct" ? this._t("bConfirmed") : a.method === "indirect" ? this._t("bEstimated") : "")}${a.basis === "activity" ? ` ${esc(this._t("bActivityOnly"))}` : ""}</p>`);
     }
     if (r.condensing === false) notes.push(`<p class="warnline">${esc(this._t("bNotCondensing"))}</p>`);
     if (r.condensing === true) notes.push(`<p class="okline">${esc(this._t("bCondensing"))}</p>`);
-    if (!b.power_entity && !b.flow_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
+    if (!b.power_entity && !b.flow_entity && !b.burner_entity) notes.push(`<p class="muted">${esc(this._t("bNoData"))}</p>`);
     return `
       <div class="card boiler">
         <div class="bhead">${pic}<div class="btext"><div class="bname">${esc(known ? [b.brand, b.model].filter(Boolean).join(" ") : this._t("bUnknown"))}</div>${lines.map((l) => `<div class="muted">${esc(l)}</div>`).join("")}</div>
           <button class="iconbtn" data-boiler-edit="1" title="${esc(this._rl("edit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></div>
         ${stats.length ? `<div class="bstats">${stats.join("")}</div><p class="muted small">${esc(this._t("bLast24"))}</p>` : ""}
         ${notes.join("")}
+        ${a ? this._reliabilityBlock(a) : ""}
+        ${a ? this._activityBlock(a) : ""}
         ${this._dhwBlock(r)}
+        ${a ? this._cyclingBlock(a, r.causes) : ""}
+        ${this._gasBlock(r.gas)}
         ${this._maxFlowBlock(r)}
       </div>`;
   }
 
+  _how(items) {
+    const rows = items.filter(Boolean);
+    return rows.length ? `<details class="hhow"><summary>${esc(this._t("howCalc"))}</summary><ul>${rows.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
+  }
+
+  _reliabilityBlock(a) {
+    const rel = a.reliability || {};
+    const det = a.detection || {};
+    const p = det.params || {};
+    const gc = a.gas_check || {};
+    const cov = a.coverage || {};
+    const pct = (x) => (x == null ? "–" : Math.round(x * 100));
+    const reasons = (rel.reasons || []).map((code) => this._t("rr_" + code)
+      .replace("{w}", this._fmtNumber(p.burner_on, 0)).replace("{p}", pct(det.near_threshold_share))
+      .replace("{raw}", det.raw_crossings ?? "–").replace("{n}", a.starts?.estimated ?? "–")
+      .replace("{e}", gc.nrmse != null ? Math.round(gc.nrmse * 100) : "–").replace("{rate}", gc.rate_m3_per_h != null ? this._fmtNumber(gc.rate_m3_per_h, 2) : "–")
+      .replace("{c}", pct(cov.power))
+      .replace("{lo}", a.rating?.rate_range_m3_h ? this._fmtNumber(a.rating.rate_range_m3_h[0], 2) : "–")
+      .replace("{hi}", a.rating?.rate_range_m3_h ? this._fmtNumber(a.rating.rate_range_m3_h[1], 2) : "–"));
+    const lv = a.levels?.levels || [];
+    const levels = lv.length ? this._t("bLevels").replace("{l}", lv.map((x) => `~${this._fmtNumber(x.w, 0)} W (${Math.round(x.share * 100)}%)`).join(", ")) : "";
+    let sug = "";
+    if (a.suggestion?.burner_threshold != null) {
+      const g = a.suggestion.gas_best;
+      const gas = g ? this._t("bSuggestGas").replace("{g}", this._fmtNumber(g.w, 0)).replace("{e}", Math.round(g.nrmse * 100)) : "";
+      sug = `<p class="body14">${esc(this._t("bSuggest").replace("{w}", this._fmtNumber(a.suggestion.burner_threshold, 0)).replace("{gas}", gas))}</p>
+        <div class="sactions"><button class="zbtn" data-boiler-suggest="${esc(g ? g.w : a.suggestion.burner_threshold)}">${esc(this._t("bSuggestUse"))}</button></div>`;
+    }
+    const h = a.period?.hours, m = cov.measured_hours;
+    const how = a.method === "direct"
+      ? this._t("detHowDirect").replace("{m}", this._fmtNumber(m, 1)).replace("{h}", this._fmtNumber(h, 0))
+      : a.method === "indirect" ? this._t("detHow").replace("{on}", p.burner_on != null ? this._fmtNumber(p.burner_on, 0) : "–")
+        .replace("{off}", p.burner_off != null ? this._fmtNumber(p.burner_off, 0) : "–").replace("{c}", this._fmtNumber(p.confirm_s, 0))
+        .replace("{b}", this._fmtNumber(p.bridge_s, 0)).replace("{raw}", det.raw_crossings ?? "–").replace("{rej}", det.rejected_blips ?? 0)
+        .replace("{br}", det.bridged_dips ?? 0).replace("{pon}", this._fmtNumber(p.pump_on, 0)).replace("{m}", this._fmtNumber(m, 1)).replace("{h}", this._fmtNumber(h, 0)) : "";
+    const warn = ["low", "insufficient"].includes(rel.level);
+    const rtone = { high: "good", medium: "warn", low: "bad", insufficient: "bad" }[rel.level] || "muted";
+    return `<details class="fold" ${warn ? "open" : ""}><summary><span class="ftitle">${esc(this._t("bReliab"))}</span><span class="pill tone-${rtone}"><i></i>${esc(this._t("rel_" + rel.level))}</span></summary><div class="fbody">
+      ${reasons.map((x) => `<p class="${warn ? "warnline" : "muted"}">${esc(x)}</p>`).join("")}
+      ${levels ? `<p class="muted">${esc(levels)}</p>` : ""}${sug}${this._how([how])}</div></details>`;
+  }
+
+  _activityBlock(a) {
+    const act = a.activity || {};
+    const order = ["space_heating", "dhw_likely", "dhw_possible", "keep_warm", "unassigned", "insufficient_data"];
+    const extra = ["pump_only", "unknown"];
+    const total = order.reduce((s, k) => s + (act[k] || 0), 0);
+    const rows = [...order, ...extra].filter((k) => act[k] != null && (act[k] > 0 || order.includes(k) && k in act))
+      .map((k) => `<tr${extra.includes(k) ? ' class="muted"' : ""}><td>${esc(this._t("act_" + k))}</td><td>${esc(this._fmtNumber(act[k], 0))} min</td><td>${order.includes(k) && total ? `${Math.round((act[k] / total) * 100)}%` : ""}</td></tr>`).join("");
+    if (!rows) return "";
+    const weak = a.method === "indirect" && ["low", "insufficient"].includes(a.reliability?.level);
+    return `<details class="fold"><summary><span class="ftitle">${esc(this._t(a.basis === "activity" ? "bActTitleAct" : "bActTitle"))}</span></summary><div class="fbody">${weak ? `<p class="warnline">${esc(this._t("bUncertainNote"))}</p>` : ""}<table class="mft${weak ? " weak" : ""}">${rows}</table></div></details>`;
+  }
+
   _dhwBlock(r) {
     const d = r.dhw;
-    const day = r.burner || r.day;
+    const a = r.analysis;
     const parts = [];
-    if (day?.hot_water_minutes != null) {
+    if (a?.dhw) {
+      const dh = a.dhw;
+      if (dh.status === "unknown") {
+        parts.push(`<p class="body14">${esc(this._t("dhwUnknown"))}</p>`);
+      } else {
+        parts.push(`<p class="body14">${esc(this._t("dhwLine").replace("{m}", this._fmtNumber(dh.minutes ?? 0, 0)).replace("{p}", this._fmtNumber(dh.possible_minutes ?? 0, 0)))}</p>`);
+        if (dh.status === "measured") parts.push(`<p class="muted">${esc(this._t("dhwSignal"))}</p>`);
+        else parts.push(`<p class="muted">${esc(this._t("dhwNotHot"))}</p>`);
+      }
+      if (dh.reason) parts.push(`<p class="muted">${esc(this._t("dhwr_" + dh.reason))}</p>`);
+      const w = a.water;
+      if (w) parts.push(`<p class="muted small">${esc(this._t("bWaterKindNow").replace("{k}", this._t("wk_" + w.kind)).replace("{s}", this._t("wks_" + (a.water_kind_source || "unclear"))))}</p>`);
+    } else if ((r.burner || r.day)?.hot_water_minutes != null) {
+      const day = r.burner || r.day;
       const share = day.hours ? Math.round((day.hot_water_minutes / 60 / day.hours) * 100) : null;
       parts.push(`<p class="body14">${esc(this._t("dhwMinutes").replace("{m}", day.hot_water_minutes).replace("{p}", share ?? "–"))}</p>`);
     }
@@ -2538,7 +3513,62 @@ class HeatingOptimizerPanel extends HTMLElement {
       }
       parts.push(`<p class="body14">${line}</p>${smart}${warn}${ovr}`);
     }
-    return parts.length ? `<h4>${esc(this._t("dhwTitle"))}</h4>${parts.join("")}` : "";
+    const dhwPill = a?.dhw ? (a.dhw.status === "unknown" ? `<span class="pill tone-muted"><i></i>${esc(this._t("bUnknownVal"))}</span>` : `<span class="fval">${esc(this._fmtNumber(a.dhw.minutes ?? 0, 0))} min</span>`) : "";
+    return parts.length ? `<details class="fold"><summary><span class="ftitle">${esc(this._t("dhwTitle"))}</span>${dhwPill}</summary><div class="fbody">${parts.join("")}</div></details>` : "";
+  }
+
+  _cyclingBlock(a, causes) {
+    const cy = a.cycling || {};
+    const c = cy.counts || {};
+    const parts = [];
+    const bad = ["suspected", "repeated"].includes(cy.status);
+    const ctone = { ok: "good", suspected: "warn", repeated: "bad" }[cy.status] || "muted";
+    parts.push(`<p class="body14">${esc(this._t("cyc_" + cy.status) + (cy.confirmed && bad ? this._t("cycConfirmed") : ""))}.</p>`);
+    if (c.normal != null) {
+      parts.push(`<p class="muted">${esc(this._t("cycCounts").replace("{n}", cy.runs).replace("{normal}", c.normal).replace("{short}", c.short_normal)
+        .replace("{end}", c.end_of_demand).replace("{cyc}", c.short_cycling).replace("{hw}", c.hot_water).replace("{ch}", cy.cycling_hours).replace("{dh}", cy.demand_hours))}</p>`);
+    }
+    if (bad) parts.push(`<p class="muted">${esc(this._t("cycInstaller"))}</p>`);
+    if (a.load) parts.push(`<p class="muted">${esc(this._t("loadLine").replace("{a}", this._fmtNumber(a.load.avg_input_kw, 1)).replace("{m}", this._fmtNumber(a.load.min_input_kw, 1)).replace("{p}", Math.round(a.load.ratio * 100)))}</p>`);
+    if (causes) {
+      const ca = [];
+      if (causes.status !== "ok") ca.push(`<p class="muted">${esc(this._t("causesInsufficient"))}</p>`);
+      else {
+        ca.push(`<p class="muted">${esc(this._t("causesStats").replace("{n}", causes.starts).replace("{w}", causes.within_demand).replace("{d}", causes.at_demand_start).replace("{x}", causes.without_demand))}</p>`);
+        const list = (causes.contributors || []).map((x) => {
+          const pct = x.share != null ? Math.round(x.share * 100) : "–";
+          const rooms = x.rooms ? Object.entries(x.rooms).map(([k, v]) => `${(this._data?.entries?.[0]?.rooms || []).find((r) => r.room_id === k)?.name || k} ${v}×`).join(", ") : "";
+          return `<li>${esc(this._t("cause_" + x.code).replace("{a}", x.avg_kw != null ? this._fmtNumber(x.avg_kw, 1) : "–").replace("{m}", x.min_kw != null ? this._fmtNumber(x.min_kw, 1) : "–").replace("{p}", pct).replace("{o}", x.by_optimizer ?? 0).replace("{g}", x.short_gaps ?? "–").replace("{r}", rooms))}</li>`;
+        }).join("");
+        ca.push(list ? `<ul>${list}</ul>` : `<p class="muted">${esc(this._t("causesNone"))}</p>`);
+        const sh = causes.shadow;
+        if (sh) ca.push(`<p class="muted">${esc(this._t("causesShadow").replace("{a}", sh.demand_starts_shadow).replace("{b}", sh.demand_starts_now))}</p>`);
+      }
+      parts.push(`<h4>${esc(this._t("causesTitle"))}</h4>${ca.join("")}`);
+    }
+    return `<details class="fold"><summary><span class="ftitle">${esc(this._t("bCycle"))}</span><span class="pill tone-${ctone}"><i></i>${esc(this._t("cycShort_" + cy.status))}</span></summary><div class="fbody">${parts.join("")}${this._how([this._t("cycHow").replace("{m}", this._fmtNumber(cy.measured_hours ?? 0, 1))])}</div></details>`;
+  }
+
+  _gasBlock(g) {
+    if (!g) return "";
+    const cur = this._data?.entries?.[0]?.currency;
+    if (g.total_m3 == null) return `<details class="fold"><summary><span class="ftitle">${esc(this._t("gasTitle"))}</span></summary><div class="fbody"><p class="muted">${esc(this._t("gasNoData"))}</p></div></details>`;
+    const h = g.heating_m3 || {};
+    const m3 = (v) => (v == null ? esc(this._t("bUnknownVal")) : `${esc(this._fmtNumber(v, 1))} m³`);
+    const money = (v) => (v == null ? "" : esc(this._money(v, cur)));
+    const band = h.low != null && h.high != null ? `<br><span class="muted small">(${esc(this._t("gasBand").replace("{lo}", this._fmtNumber(h.low, 1)).replace("{hi}", this._fmtNumber(h.high, 1)))})</span>` : "";
+    const rows = [
+      `<tr><td>${esc(this._t("gasTotal"))}</td><td>${m3(g.total_m3)}</td><td>${money(g.cost?.total?.value)}</td></tr>`,
+      `<tr><td>${esc(this._t("gasHeating"))}</td><td>${m3(h.value)}${band}</td><td>${money(g.cost?.heating?.value)}</td></tr>`,
+      `<tr><td>${esc(this._t("gasOther"))}</td><td>${m3(g.other_m3)}</td><td>${money(g.cost?.other)}</td></tr>`,
+      `<tr class="muted"><td>${esc(this._t("gasDhw"))}</td><td colspan="2">${esc(this._t("gasDhwNo"))}</td></tr>`,
+    ].join("");
+    const price = g.price?.value != null ? this._t("gasPrice").replace("{p}", this._money(g.price.value, cur, 3)).replace("{s}", this._t("gps_" + g.price.source)) : this._t("gasPriceNone");
+    const how = this._t("gasHow").replace("{tz}", g.period?.timezone || "").replace("{h}", g.hours_with_gas_data).replace("{n}", g.hours_in_period)
+      .replace("{b}", g.baseline_m3_per_hour != null ? this._fmtNumber(g.baseline_m3_per_hour, 3) : "–").replace("{k}", g.demand_known_share != null ? Math.round(g.demand_known_share * 100) : "–");
+    const gsum = `<span class="fval">${esc(this._fmtNumber(g.total_m3, 1))} m³${g.cost?.total?.value != null ? ` · ${esc(this._money(g.cost.total.value, cur))}` : ""}</span>`;
+    return `<details class="fold"><summary><span class="ftitle">${esc(this._t("gasTitle"))}</span>${gsum}</summary><div class="fbody"><table class="mft">${rows}</table>
+      <p class="muted small">${esc(price)} ${esc(this._t("gasConf").replace("{c}", this._t("conf_" + (h.confidence || "insufficient"))))}</p>${this._how([how])}</div></details>`;
   }
 
   _maxFlowBlock(r) {
@@ -2551,11 +3581,12 @@ class HeatingOptimizerPanel extends HTMLElement {
       const pct = Math.round(((b.gas_per_dd - a.gas_per_dd) / a.gas_per_dd) * 100);
       verdict = `<p class="body14">${esc(this._t(pct <= 0 ? "mfBetter" : "mfWorse").replace("{a}", this._fmtNumber(a.value, 0)).replace("{b}", this._fmtNumber(b.value, 0)).replace("{p}", Math.abs(pct)))}</p>`;
     }
+    const last = hist.length ? `<span class="fval">${esc(this._fmtNumber(hist[hist.length - 1].value, 0))} °C</span>` : "";
     return `
-      <h4>${esc(this._t("mfTitle"))}</h4>
+      <details class="fold"><summary><span class="ftitle">${esc(this._t("mfTitle"))}</span>${last}</summary><div class="fbody">
       ${rows ? `<table class="mft"><tr><th>${esc(this._t("mfSetting"))}</th><th>${esc(this._t("mfFrom"))}</th><th>${esc(this._t("mfGas"))}</th><th></th></tr>${rows}</table><p class="muted small">${esc(this._t("mfHelp"))}</p>` : `<p class="muted">${esc(this._t("mfHelp"))}</p>`}
       ${verdict}
-      <div class="sactions"><input class="num" type="number" min="25" max="90" step="1" data-mf-new="1" placeholder="°C"><button class="zbtn" data-mf-add="1">${esc(this._t("mfAdd"))}</button></div>`;
+      <div class="sactions"><input class="num" type="number" min="25" max="90" step="1" data-mf-new="1" placeholder="°C"><button class="zbtn" data-mf-add="1">${esc(this._t("mfAdd"))}</button></div></div></details>`;
   }
 
   _boilerEditHtml(entry) {
@@ -2577,18 +3608,28 @@ class HeatingOptimizerPanel extends HTMLElement {
         ${row(this._t("bModel"), txt("model"))}
         ${row(this._t("bYearL"), txt("year", "number"))}
         ${row(this._t("bServiceL"), txt("last_service", "date"))}
-        ${row(this._t("bPhoto"), txt("photo"))}
+        ${row(this._t("bPhoto"), this._photoPicker(e))}
         <p class="muted">${esc(this._t("bPhotoHelp"))}</p>
         <h4>${esc(this._t("bMeasure"))}</h4>
         ${row(this._t("bPower"), ent("power_entity", { domains: ["sensor", "binary_sensor", "switch"] }))}
         ${row(this._t("bBurner"), ent("burner_entity", { domains: ["binary_sensor", "sensor"] }))}
         ${row(this._t("bRunT"), txt("run_threshold", "number"))}
+        ${row(this._t("bRunOffT"), txt("run_off_threshold", "number"))}
         ${row(this._t("bBurnT"), txt("burner_threshold", "number"))}
+        ${row(this._t("bBurnOffT"), txt("burner_off_threshold", "number"))}
         <p class="muted">${esc(this._t("bThreshHelp"))}</p>
+        ${row(this._t("bConfirmS"), txt("confirm_seconds", "number"))}
+        ${row(this._t("bBridgeS"), txt("bridge_seconds", "number"))}
+        <p class="muted">${esc(this._t("bDetectHelp"))}</p>
+        ${row(this._t("bMinIn"), txt("min_input_kw", "number"))}
+        ${row(this._t("bMaxIn"), txt("max_input_kw", "number"))}
+        <p class="muted">${esc(this._t("bPlateHelp"))}</p>
         ${row(this._t("bFlowL"), ent("flow_entity", { domains: ["sensor"], dc: ["temperature"] }))}
         ${row(this._t("bReturnL"), ent("return_entity", { domains: ["sensor"], dc: ["temperature"] }))}
         ${row(this._t("bWater"), ent("water_entity", { domains: ["sensor"] }))}
+        ${row(this._t("bWaterKind"), `<select class="ent" data-be="water_kind">${["auto", "meter_m3", "meter_l", "flow_l_min", "flow_l_h", "flow_m3_h"].map((k) => `<option value="${k}" ${(e.water_kind || "auto") === k ? "selected" : ""}>${esc(this._t("wk_" + k))}</option>`).join("")}</select>`)}
         <p class="muted">${esc(this._t("bWaterHelp"))}</p>
+        ${row(this._t("bDhwSignal"), ent("dhw_signal_entity", { domains: ["binary_sensor", "sensor"] }))}
         <h4>${esc(this._t("dhwTitle"))}</h4>
         ${row(this._t("dhwEntity"), ent("dhw_entity", { domains: ["water_heater"] }))}
         ${row(this._t("dhwOffFrom"), ent("dhw_off_start", { domains: ["input_datetime", "input_text", "text", "sensor"] }))}
@@ -2603,9 +3644,53 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`;
   }
 
+  _photoPicker(e) {
+    const imgs = this._images || [];
+    const opts = imgs.map((i) => {
+      const url = `/api/image/serve/${i.id}/512x512`;
+      return `<option value="${esc(url)}" ${e.photo && e.photo.includes(`/${i.id}/`) ? "selected" : ""}>${esc(i.name || i.id)}</option>`;
+    }).join("");
+    return `<div class="photopick">
+      ${e.photo ? `<img class="bprev" src="${esc(e.photo)}" alt="">` : ""}
+      ${imgs.length ? `<select class="ent" data-be-img aria-label="${esc(this._t("bPhotoPick"))}"><option value="">${esc(this._t("bPhotoPick"))}</option>${opts}</select>` : ""}
+      <label class="zbtn upl"><ha-icon icon="mdi:upload"></ha-icon> ${esc(this._t(e.uploading ? "bPhotoBusy" : "bPhotoUpload"))}<input type="file" accept="image/png,image/jpeg,image/gif" data-be-upload hidden></label>
+      <input class="ent" type="text" data-be="photo" value="${esc(e.photo ?? "")}" placeholder="/local/ketel.jpg">
+    </div>`;
+  }
+
+  async _loadImages() {
+    try {
+      this._images = await this._hass.callWS({ type: "image/list" });
+    } catch (_err) {
+      this._images = []; // image upload not available: the text field still works
+    }
+    if (this._modal?.kind === "boiler") this._render();
+  }
+
   _bindBoilerEditor(root) {
     const e = this._bedit;
     if (!e) return;
+    root.querySelector("[data-be-img]")?.addEventListener("change", (ev) => {
+      if (ev.target.value) { e.photo = ev.target.value; this._render(); }
+    });
+    root.querySelector("[data-be-upload]")?.addEventListener("change", async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      e.uploading = true; e.msg = ""; this._render();
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await this._hass.fetchWithAuth("/api/image/upload", { method: "POST", body: fd });
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText || ""}`.trim());
+        const item = await res.json();
+        e.photo = `/api/image/serve/${item.id}/512x512`;
+        await this._loadImages();
+      } catch (err) {
+        e.msg = this._t("bPhotoFail").replace("{e}", err?.message || String(err)); e.ok = false;
+      }
+      e.uploading = false;
+      this._render();
+    });
     root.querySelectorAll("[data-be]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.be] = el.value.trim(); }));
     root.querySelectorAll("[data-be-bool]").forEach((el) => el.addEventListener("change", () => { e[el.dataset.beBool] = el.checked; }));
     root.querySelectorAll("[data-be-room]").forEach((el) => el.addEventListener("change", () => {
@@ -2613,12 +3698,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     }));
     root.querySelector("[data-be-save]")?.addEventListener("click", async () => {
       const boiler = {};
-      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "burner_entity", "flow_entity", "return_entity", "water_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
+      for (const k of ["brand", "model", "last_service", "photo", "power_entity", "burner_entity", "flow_entity", "return_entity", "water_entity", "water_kind", "dhw_signal_entity", "dhw_entity", "dhw_off_start", "dhw_off_end"]) if (e[k]) boiler[k] = e[k];
       if (e.dhw_away_off) boiler.dhw_away_off = true;
       if (e.dhw_smart) boiler.dhw_smart = true;
       if (Array.isArray(e.dhw_rooms) && e.dhw_rooms.length) boiler.dhw_rooms = e.dhw_rooms;
       if (Array.isArray(e.max_flow_history) && e.max_flow_history.length) boiler.max_flow_history = e.max_flow_history;
-      for (const k of ["year", "run_threshold", "burner_threshold"]) if (e[k] !== "" && e[k] != null && !Number.isNaN(Number(e[k]))) boiler[k] = Number(e[k]);
+      for (const k of ["year", "run_threshold", "run_off_threshold", "burner_threshold", "burner_off_threshold", "confirm_seconds", "bridge_seconds", "min_input_kw", "max_input_kw"]) if (e[k] !== "" && e[k] != null && !Number.isNaN(Number(e[k]))) boiler[k] = Number(e[k]);
       try {
         await this._hass.callWS({ type: "heating_optimizer/boiler_save", boiler });
         this._modal = null; this._bedit = null;
@@ -2640,7 +3725,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <h2>${esc(this._rl("rooms"))}</h2>
       <div class="card">${roomList}<div class="sactions"><button class="zbtn act" data-room-edit="">${esc(this._rl("addRoom"))}</button></div></div>
       <h2>${esc(this._t("bTitle"))}</h2>
-      ${this._boilerCard()}
+      <div class="card"><div class="sactions"><button class="zbtn act" data-tab="boiler">${esc(this._t("bkOpen"))}</button><button class="zbtn" data-boiler-edit="1">${esc(this._rl("edit"))}</button></div></div>
       <h2>${esc(this._t("notifications"))}</h2>
       <div class="card">
         ${n.enabled
@@ -2692,6 +3777,87 @@ class HeatingOptimizerPanel extends HTMLElement {
       </div>`;
   }
 
+  /** Boiler starts this week against before control (analytics/use_week.py). */
+  _startsLine(st) {
+    if (!st || st.status === "no_comparison") return "";
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    if (st.status === "too_few_days") return `<p class="kexplain muted small">${esc(this._t("stFew").replace("{w}", st.week_days).replace("{b}", st.before_days))}</p>`;
+    let text;
+    if (st.difference_pct != null) {
+      const pct = `${st.difference_pct > 0 ? "+" : ""}${st.difference_pct}%`;
+      text = this._t("stLine").replace("{w}", n(st.week_per_degree_day)).replace("{b}", n(st.before_per_degree_day)).replace("{pct}", pct);
+    } else {
+      text = this._t("stLineNoDd");
+    }
+    text = text.replace("{wd}", n(st.week_per_day)).replace("{bd}", n(st.before_per_day));
+    return `<p class="kexplain">${esc(text)}</p>`;
+  }
+
+  /** The items that explain this week's difference (analytics/difference.py). */
+  _diffBreakdown() {
+    const df = this._data?.entries?.[0]?.result?.difference;
+    if (!df || df.status !== "ok") return "";
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const m3 = (x) => (x == null ? "" : ` <b>${x > 0 ? "+" : ""}${esc(n(x))} m³</b>`);
+    const lines = df.items.map((i) => {
+      if (i.kind === "hot_water") return `<li>${esc(this._t("dfHotWater").replace("{b}", n(i.per_day_before, 2)).replace("{w}", n(i.per_day_week, 2)))}${m3(i.gas_m3)}</li>`;
+      const text = this._t("dfRoom").replace("{name}", i.name).replace("{hb}", n(i.hours_per_day_before)).replace("{hw}", n(i.hours_per_day_week))
+        .replace("{tb}", n(i.temperature_before)).replace("{tw}", n(i.temperature_week));
+      return `<li>${esc(text)}${m3(i.gas_m3)}</li>`;
+    });
+    if (Math.abs(df.rest_m3) >= 0.05) lines.push(`<li class="muted">${esc(this._t("dfRest").replace("{r}", `${df.rest_m3 > 0 ? "+" : ""}${n(df.rest_m3)} m³`))}</li>`);
+    const missing = (df.missing || []).map((x) => (x === "hot_water" ? this._t("dfHotWaterName") : x));
+    return `<div class="kexplain dfbox"><b>${esc(this._t("dfTitle"))}</b><ul>${lines.join("")}</ul>
+      ${missing.length ? `<p class="muted small">${esc(this._t("dfMissing").replace("{list}", missing.join(", ")))}</p>` : ""}
+      <p class="muted small">${esc(this._t(df.divided_by_hours ? "dfNote" : "dfNotDivided").replace("{h}", `${df.heating_difference_m3 > 0 ? "+" : ""}${n(df.heating_difference_m3)} m³`))}</p></div>`;
+  }
+
+  /** Overview tile: this week's gas against the home's own model, in the same weather. */
+  _useWeekTile(uw) {
+    const pct = uw.difference_pct;
+    let main = this._t("uwSame");
+    if (pct != null && Math.abs(pct) >= 5) main = this._t(pct > 0 ? "uwMore" : "uwLess").replace("{pct}", Math.abs(pct));
+    if (uw.within_margin && pct != null && Math.abs(pct) >= 5) main += this._t("uwSpread");
+    const cls = uw.within_margin || pct == null ? "" : pct >= 15 ? "bad" : pct <= -5 ? "good" : "";
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "short" });
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const m = uw.model || {};
+    const explain = this._t("uwExplain")
+      .replace("{from}", day(uw.week_from)).replace("{until}", day(uw.week_until))
+      .replace("{m}", n(uw.measured_m3)).replace("{e}", n(uw.expected_m3))
+      .replace("{f}", n(uw.expected_fixed_m3)).replace("{h}", n(uw.expected_heating_m3))
+      .replace("{d}", (uw.difference_m3 > 0 ? "+" : "") + n(uw.difference_m3)).replace("{mg}", n(uw.margin_m3))
+      .replace("{mfrom}", uw.model_from ? day(uw.model_from) : "–").replace("{muntil}", uw.model_until ? day(uw.model_until) : "–")
+      .replace("{b}", n(m.base, 2)).replace("{s}", n(m.slope, 3)).replace("{l}", n(m.limit, 1));
+    const rows = (uw.rows || []).map((r) => this._t("uwDay").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected)).replace("{o}", n(r.outdoor)));
+    return `<details class="kpi ${cls} kpiwide"><summary><div class="klabel"><ha-icon icon="mdi:fire"></ha-icon>${esc(this._t("uwTitle"))}</div><div class="kvalue">${esc(main)}</div><div class="ksub">${esc(this._t("uwSub_" + (uw.method || "before_week")))} <span class="kmore">${esc(this._t("whatMeans"))}</span></div></summary><p class="kexplain">${esc(explain)}</p><ul class="kexplain uwdays">${rows.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>${this._diffBreakdown()}${this._startsLine(uw.starts)}</details>`;
+  }
+
+  /** This home in a normal year next to similar households (CBS). */
+  _benchmarkBlock(entry) {
+    const b = entry.result?.benchmark;
+    if (!b || b.status === "not_gas") return "";
+    const head = `<h2>${esc(this._t("bmTitle"))}</h2>`;
+    if (b.status === "no_profile") return `${head}<div class="card"><p class="muted">${esc(this._t("bmNoProfile"))}</p></div>`;
+    if (b.status === "no_model") return `${head}<div class="card"><p class="muted">${esc(this._t("bmNoModel"))}</p></div>`;
+    const m3 = (v) => `${this._fmtNumber(v, 0)} m³`;
+    const label = (BM_PROFILES[this._lang] || BM_PROFILES.en)[b.profile] || b.profile;
+    const rows = [];
+    if (b.home_now_m3 != null) rows.push([this._t("bmHome"), m3(b.home_now_m3), b.model_days ? this._t("bmHomeNote").replace("{d}", b.model_days) : ""]);
+    if (b.home_before_m3 != null) rows.push([this._t("bmBefore"), m3(b.home_before_m3), ""]);
+    rows.push([this._t("bmCbs").replace("{profile}", label).replace("{year}", b.cbs_year).replace("{prov}", b.cbs_provisional ? this._t("bmProv") : ""), m3(b.cbs_m3), ""]);
+    const p = b.difference_pct ?? b.difference_before_pct;
+    const verdict = p == null ? "" : Math.abs(p) < 5 ? this._t("bmSame") : this._t(p < 0 ? "bmLess" : "bmMore").replace("{p}", Math.abs(p));
+    const unsure = b.validation_error_pct != null && b.validation_error_pct > 35 ? this._t("bmUncertain").replace("{v}", Math.round(b.validation_error_pct)) : "";
+    return `${head}<div class="card bm">
+      ${rows.map(([l, v, n]) => `<div class="metric static"><span class="mlabel">${esc(l)}${n ? `<br><small class="muted">${esc(n)}</small>` : ""}</span><span class="mvalue">${esc(v)}</span></div>`).join("")}
+      ${verdict ? `<p><b>${esc(verdict)}</b></p>` : ""}
+      ${unsure ? `<p class="warnline">${esc(unsure)}</p>` : ""}
+      <p class="muted small">${esc(this._t("bmExplain").replace("{dd}", this._fmtNumber(b.normal_degree_days ?? 0, 0)))}</p>
+      <p class="muted small">${esc(b.source || "")}</p>
+    </div>`;
+  }
+
   _detailsTab(entry, currency) {
     const v = entry.result?.values || {};
     const recs = entry.recommendations || [];
@@ -2708,6 +3874,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       <h2>${esc(this._t("advice"))} (${recs.length})</h2>
       ${recs.length ? recs.map((r) => this._adviceCard(r, currency)).join("") : `<div class="card"><p class="muted">${esc(this._t("noAdvice"))}</p></div>`}
       ${this._referenceBlock(entry)}
+      ${this._benchmarkBlock(entry)}
       <h2>${esc(this._t("dataQuality"))} (${allIssues.length})</h2>
       <div class="card">
         <div class="metric static"><span class="mlabel">${esc(this._t("dataQuality"))}</span><span class="mvalue">${entry.result?.data_quality == null ? esc(this._t("unknown")) : `${esc(this._fmtNumber(entry.result.data_quality, 0))} %`}</span></div>
@@ -2736,6 +3903,7 @@ class HeatingOptimizerPanel extends HTMLElement {
         overview: () => this._overviewTab(entry, currency),
         rooms: () => this._roomsTab(entry, currency),
         control: () => this._controlTab(entry),
+        boiler: () => this._boilerTab(entry),
         settings: () => this._settingsTab(entry),
         details: () => this._detailsTab(entry, currency),
       }[tab]();
@@ -2752,8 +3920,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         <div class="last">${esc(this._t("lastAnalysis"))}: ${esc(last)}</div>
         <button class="refresh" ${this._refreshing ? "disabled" : ""}>${esc(this._refreshing ? this._t("refreshing") : this._t("refresh"))}</button>
       </div>
-      <nav class="tabs">${["overview", "rooms", "control", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
-      <div class="content">${body}</div>
+      <nav class="tabs">${["overview", "rooms", "control", "boiler", "settings", "details"].map((t) => `<button class="tab ${(this._tab || "overview") === t ? "act" : ""}" data-tab="${t}">${esc(this._t("tab_" + t))}</button>`).join("")}</nav>
+      <div class="content ${["overview", "control", "rooms", "boiler"].includes(this._tab || "overview") ? "wide" : ""}">${body}</div>
       ${entry ? this._modalHtml(entry) : ""}`;
     this._updateMenuButton();
     for (const room of entry?.rooms || []) if (this._openRooms.has(room.room_id)) this._bindChart(room);
@@ -2763,10 +3931,10 @@ class HeatingOptimizerPanel extends HTMLElement {
       el.addEventListener("click", () => {
         const room = el.dataset.roomLink;
         this._tab = room ? "rooms" : el.dataset.tab;
-        if (room) this._openRooms.add(room);
+        if (room) this._selRoom = room;
         try { localStorage.setItem("ho_tab", this._tab); } catch (e) { /* ignore */ }
         this._render();
-        if (room) this.shadowRoot.querySelector(`details.room[data-room="${CSS.escape(room)}"]`)?.scrollIntoView({ block: "start" });
+        if (room) window.scrollTo?.({ top: 0 });
       });
     });
     this.shadowRoot.querySelectorAll("input.showall").forEach((el) => el.addEventListener("change", () => {
@@ -2836,10 +4004,17 @@ class HeatingOptimizerPanel extends HTMLElement {
       try { await this._hass.callWS({ type: "heating_optimizer/reference_reset", reason: reason.trim() }); } catch (err) { this._error = err?.message || String(err); }
       await this._load();
     }));
+    root.querySelectorAll("[data-boiler-suggest]").forEach((el) => el.addEventListener("click", () => {
+      // Opens the editor with the suggestion filled in; nothing is saved until the user saves.
+      this._bedit = { ...(this._boiler?.boiler || {}), burner_threshold: Number(el.dataset.boilerSuggest), burner_off_threshold: "" };
+      this._modal = { kind: "boiler" };
+      this._render();
+    }));
     root.querySelectorAll("[data-boiler-edit]").forEach((el) => el.addEventListener("click", () => {
       this._bedit = { ...(this._boiler?.boiler || {}) };
       this._modal = { kind: "boiler" };
       this._render();
+      this._loadImages();
     }));
     root.querySelectorAll("[data-notify-type]").forEach((el) => el.addEventListener("change", async () => {
       const types = [...root.querySelectorAll("[data-notify-type]")].filter((x) => x.checked).map((x) => x.dataset.notifyType);
@@ -2866,6 +4041,10 @@ class HeatingOptimizerPanel extends HTMLElement {
         else this._openSched.delete(el.dataset.schedRoom);
       });
     });
+    this.shadowRoot.querySelectorAll("[data-room-select]").forEach((el) => el.addEventListener("click", () => {
+      this._selRoom = el.dataset.roomSelect;
+      this._render();
+    }));
     this.shadowRoot.querySelectorAll("details.room").forEach((el) => {
       el.addEventListener("toggle", () => {
         const id = el.dataset.room;
@@ -2886,6 +4065,158 @@ class HeatingOptimizerPanel extends HTMLElement {
 }
 
 const STYLE = `
+  /* ---------- boiler tab (0.18.0-beta.12) ---------- */
+  .bkgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 12px 0 14px; align-items: start; }
+  .bkrow { display: flex; align-items: center; gap: 14px; }
+  .bkpic { width: 58px; height: 58px; border-radius: 16px; background: rgba(245,124,0,.13); display: grid; place-items: center; object-fit: cover; flex: none; color: #e86f00; }
+  .bkpic ha-icon { --mdc-icon-size: 32px; }
+  .bktext { flex: 1; min-width: 0; } .bktext .omid { margin-top: 0; }
+  .bkline { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .bkline .opill { margin: 0; }
+  .bktl { position: relative; height: 26px; border-radius: 8px; background: rgba(127,127,127,.1); margin-top: 12px; overflow: hidden; }
+  .bktl i { position: absolute; top: 0; bottom: 0; }
+  .bktl i.p { background: rgba(127,127,127,.35); }
+  .bktl i.b { background: #f57c00; }
+  .bkticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary-text-color, #666b72); margin: 4px 0 8px; }
+  .bktiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .bktiles .ovcard { padding: 14px; }
+  .bkdonut { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+  .bkmore { padding: 12px 16px; }
+  @media (min-width: 1000px) {
+    .bkgrid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: "hero donut" "tl tl" "tiles tiles"; }
+    .bk-hero { grid-area: hero; } .bk-tl { grid-area: tl; } .bk-tiles { grid-area: tiles; } .bk-donut { grid-area: donut; }
+    .bktiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  }
+  /* ---------- rooms tab (0.18.0-beta.12) ---------- */
+  .rsel { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; margin-bottom: 10px; scrollbar-width: none; }
+  .rselbtn { font: inherit; font-size: 14px; display: inline-flex; gap: 8px; align-items: baseline; white-space: nowrap; border: 1px solid var(--divider-color, #e3e5e8); background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .rselbtn span { color: var(--secondary-text-color, #666b72); font-size: 13px; }
+  .rselbtn.act { background: var(--primary-color, #03a9f4); border-color: var(--primary-color, #03a9f4); color: #fff; font-weight: 600; }
+  .rselbtn.act span { color: rgba(255,255,255,.85); }
+  details.room.ovcard { margin: 0 0 14px; padding: 16px; }
+  details.room.ovcard > summary { list-style: none; cursor: default; }
+  details.room.ovcard > summary::-webkit-details-marker { display: none; }
+  details.room.ovcard .rtitle { display: flex; align-items: center; gap: 10px; }
+  details.room.ovcard .rname { font-size: 20px; font-weight: 600; }
+  details.room.ovcard .live { margin-top: 12px; }
+  .rgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .rg-side { display: grid; gap: 14px; min-width: 0; }
+  .rg-chart .chartbox { margin-top: 8px; }
+  .rg-chart .hint, .rg-chart .charttitle { display: none; }
+  .rfacts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .rfact { background: rgba(127,127,127,.07); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+  .rfact .olabel { font-size: 12px; }
+  .rfv { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .rprog { height: 8px; border-radius: 6px; background: rgba(127,127,127,.15); overflow: hidden; margin: 12px 0 6px; }
+  .rprog i { display: block; height: 100%; background: var(--primary-color, #03a9f4); border-radius: 6px; }
+  .rctext { font-size: 13.5px; margin: 8px 0 0; }
+  .rall { margin-top: 14px; }
+  .rall > summary { cursor: pointer; padding: 2px 0; }
+  .rg-side .advice, .rg-side .card { margin: 0; }
+  @media (min-width: 1000px) { .rgrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+  /* ---------- control tab (0.18.0-beta.12) ---------- */
+  .content.wide .ctltop { margin-top: 10px; }
+  .ctlsegs { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
+  .ctlsegs .segs { margin: 6px 0 0; display: inline-flex; gap: 2px; padding: 3px; border: none; border-radius: 12px; background: rgba(127,127,127,.14); }
+  .ctlsegs .seg { border-radius: 9px; padding: 7px 16px; color: var(--secondary-text-color, #666b72); font-weight: 500; }
+  .ctlsegs .seg.act, .ctlsegs .seg.act.off, .ctlsegs .seg.act.shadow, .ctlsegs .seg.act.active { background: var(--card-background-color, #fff); color: var(--primary-text-color, #212121); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .ctlsegs .iconbtn.big { margin-left: auto; }
+  .ctlgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 14px 0; align-items: start; }
+  .rcard.ovcard { margin: 0; }
+  .rcard .rchead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .rcard .rcname { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rcard .rcright { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+  .rcard .rcright .opill { margin: 0; }
+  .rcard .rcright .opill ha-icon { --mdc-icon-size: 15px; }
+  .rcmain { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 8px; }
+  .rcside .rctarget { display: block; }
+  .rcstep { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 8px; }
+  .rcstep b { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+  .rcstep .stepbtn { width: 42px; height: 42px; font-size: 22px; margin: 0; border: 1.5px solid var(--divider-color, #e3e5e8); }
+  .rcstrip { position: relative; height: 10px; border-radius: 6px; background: #cfe2f6; margin-top: 12px; overflow: hidden; }
+  .rcstrip i { position: absolute; top: 0; bottom: 0; background: #ffc58a; }
+  .rcstrip span { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--primary-text-color, #212121); border-radius: 2px; }
+  .rcticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary-text-color, #666b72); margin-top: 3px; }
+  .rcwarn { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(217,138,0,.13); font-size: 13px; }
+  .rcwarn ha-icon { color: #c47a00; flex: none; }
+  .rcard.alert { border-color: rgba(217,138,0,.55); }
+  .rcard.off { padding: 12px 16px; }
+  .rcoff { margin-top: 4px; display: flex; gap: 8px; align-items: baseline; }
+  .rcoff b { font-size: 18px; }
+  .rcwhy { margin-top: 10px; font-size: 11.5px; color: var(--secondary-text-color, #666b72); }
+  @media (min-width: 700px) { .ctlgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1100px) { .ctlgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* ---------- overview (0.18.0-beta.11): graphic cards, text behind (i) ---------- */
+  .content.wide { max-width: 1240px; }
+  .ovstatus { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .ovgrid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 10px 0 14px; align-items: start; }
+  .ovcard { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #e3e5e8); border-radius: 18px; padding: 16px; box-shadow: var(--ha-card-box-shadow, none); min-width: 0; }
+  .ovtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
+  .ovtiles .ovcard { padding: 14px; }
+  .oinfo > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .oinfo > summary::-webkit-details-marker { display: none; }
+  .olabel { font-size: 13px; color: var(--secondary-text-color, #666b72); flex: 1; min-width: 0; }
+  .ibtn { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--secondary-text-color, #666b72); color: var(--secondary-text-color, #666b72); font: 700 11px/1 Roboto, sans-serif; display: inline-grid; place-items: center; flex: none; opacity: .7; }
+  .oinfo[open] .ibtn { background: var(--primary-color, #03a9f4); border-color: var(--primary-color, #03a9f4); color: #fff; opacity: 1; }
+  .oexplain { font-size: 13.5px; line-height: 1.45; margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .oexplain p { margin: 4px 0; } .oexplain ul { margin: 6px 0; padding-left: 18px; }
+  .obigrow { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .obig { font-size: 44px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .omid { font-size: 26px; font-weight: 700; letter-spacing: -.5px; line-height: 1.1; margin-top: 8px; }
+  .osub { font-size: 12.5px; color: var(--secondary-text-color, #666b72); line-height: 1.35; }
+  .tone-txt-bad { color: var(--error-color, #d64545); } .tone-txt-good { color: var(--success-color, #2e9d5b); }
+  .opill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; margin-top: 8px; white-space: nowrap; }
+  .opill.bad { background: rgba(214,69,69,.13); color: var(--error-color, #d64545); }
+  .opill.good { background: rgba(46,157,91,.14); color: var(--success-color, #2e9d5b); }
+  .opill.heat { background: rgba(245,124,0,.14); color: #e86f00; }
+  .opill.mute { background: rgba(127,127,127,.12); color: var(--secondary-text-color, #666b72); }
+  .opill.warn { background: rgba(217,138,0,.15); color: #c47a00; }
+  .obigrow .opill { margin: 0 0 4px auto; }
+  .wchart { position: relative; display: flex; gap: 8px; height: 140px; margin: 16px 0 24px 34px; }
+  .wgrid { position: absolute; inset: 0 0 0 -34px; pointer-events: none; }
+  .wgrid span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, #e3e5e8); font-size: 10px; color: var(--secondary-text-color, #666b72); padding-top: 1px; }
+  .wcol { flex: 1; position: relative; min-width: 0; }
+  .wbar { position: absolute; bottom: 0; left: 12%; right: 12%; border-radius: 7px 7px 4px 4px; background: #f57c00; }
+  .wbar.before { background: rgba(127,127,127,.32); }
+  .wexp { position: absolute; left: 3%; right: 3%; height: 3px; background: var(--primary-text-color, #212121); border-radius: 2px; }
+  .wday { position: absolute; bottom: -19px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--secondary-text-color, #666b72); }
+  .olegend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--secondary-text-color, #666b72); }
+  .olegend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .dbar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr 52px; align-items: center; gap: 8px; font-size: 13px; margin: 8px 0; }
+  .dbar .dn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dbar .dt { height: 10px; background: rgba(127,127,127,.12); border-radius: 6px; position: relative; }
+  .dbar .df { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+  .dbar .dv { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bmrow { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--secondary-text-color, #666b72); margin: 10px 0 5px; }
+  .bmrow b { color: var(--primary-text-color, #212121); white-space: nowrap; }
+  .bmt { height: 10px; background: rgba(127,127,127,.12); border-radius: 6px; overflow: hidden; }
+  .bmt i { display: block; height: 100%; border-radius: 6px; }
+  .ovrooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ovroom { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #e3e5e8); border-radius: 16px; padding: 12px; cursor: pointer; min-width: 0; }
+  .ovroom .rh { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; min-width: 0; }
+  .ovroom .rh .rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ovroom .rh .opill { margin: 0 0 0 auto; padding: 2px 7px; }
+  .ovroom .rh .opill ha-icon { --mdc-icon-size: 15px; }
+  .ovroom .rt { font-size: 27px; font-weight: 700; letter-spacing: -.5px; margin-top: 6px; }
+  .ovroom .rt small { font-size: 14px; color: var(--secondary-text-color, #666b72); font-weight: 500; }
+  .ovroom .rg { font-size: 12px; color: var(--secondary-text-color, #666b72); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ovsec { font-size: 13px; color: var(--secondary-text-color, #666b72); margin: 4px 4px -6px; }
+  .hero.compact { margin: 0; border-radius: 18px; }
+  .hero.compact .hverdict { font-size: 17px; }
+  @media (min-width: 700px) {
+    .ovgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .ov-hero, .ov-bench, .ov-rooms, .ov-score { grid-column: 1 / -1; }
+    .ovrooms { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .obig { font-size: 52px; }
+    .wchart { height: 170px; }
+  }
+  @media (min-width: 1100px) {
+    .ovgrid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: "hero where" "hero tiles" "bench rooms" "score rooms"; }
+    .ov-hero { grid-area: hero; } .ov-where { grid-area: where; } .ov-tiles { grid-area: tiles; } .ov-bench { grid-area: bench; } .ov-rooms { grid-area: rooms; } .ov-score { grid-area: score; }
+    .ov-hero, .ov-bench, .ov-rooms, .ov-score { grid-column: auto; }
+    .ovrooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wchart { height: 200px; }
+  }
   :host { display: block; background: var(--primary-background-color); color: var(--primary-text-color); min-height: 100vh; font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
   .toolbar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 12px; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); position: sticky; top: 0; z-index: 2; }
   .ttl { font-size: 20px; flex: 1; display: flex; align-items: baseline; gap: 8px; }
@@ -2899,13 +4230,13 @@ const STYLE = `
   .card { background: var(--card-background-color, #fff); border-radius: var(--ha-card-border-radius, 12px); box-shadow: var(--ha-card-box-shadow, none); border: 1px solid var(--divider-color); padding: 8px 16px; margin-bottom: 12px; }
   .notice { border-left: 4px solid var(--warning-color, #ff9800); }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .tile { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; }
+  .tile { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 12px; min-width: 0; overflow-wrap: break-word; }
   .tlabel { font-size: 13px; color: var(--secondary-text-color); }
   .tvalue { font-size: 22px; margin: 4px 0; }
   .unknown { color: var(--secondary-text-color); font-style: italic; }
   .metric { border-bottom: 1px solid var(--divider-color); }
   .metric:last-child { border-bottom: none; }
-  .metric summary, .metric.static { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
+  .metric summary, .metric.static { display: flex; align-items: center; gap: 6px 10px; padding: 10px 0; cursor: pointer; list-style: none; flex-wrap: wrap; min-width: 0; }
   .metric summary::-webkit-details-marker { display: none; }
   .metric summary::before { content: "ⓘ"; color: var(--secondary-text-color); font-size: 13px; }
   .metric.static::before { content: ""; width: 13px; }
@@ -2970,7 +4301,7 @@ const STYLE = `
   .toprecs { margin: 6px 0; padding-left: 18px; line-height: 1.8; }
   .toprecs li, [data-tab].muted { cursor: pointer; }
   .tabtools { display: flex; justify-content: flex-end; margin: 4px 0 8px; font-size: 13px; }
-  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tags { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
   .prov { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--secondary-background-color, #eee); color: var(--primary-text-color); white-space: nowrap; }
   .cert { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--secondary-text-color); box-sizing: border-box; }
@@ -2995,13 +4326,24 @@ const STYLE = `
   .rhead { display: block; padding: 14px 16px; cursor: pointer; list-style: none; }
   .rtitle { display: flex; align-items: center; gap: 10px; }
   details.room[open] > .rhead .chev { transform: rotate(180deg); }
-  .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
-  .stat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 8px 12px; }
-  .stat.heating { background: rgba(245,124,0,.14); }
-  .stat.heating ha-icon { color: #f57c00; }
-  .stat.hum-warn { background: rgba(3,169,244,.12); }
-  .slabel { font-size: 12px; color: var(--secondary-text-color); }
-  .svalue { font-size: 20px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .live { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+  /* Status tones: calm neutral tiles, colour only on the status itself. */
+  .tone-good { --tone: var(--success-color, #2e7d32); --tone-bg: rgba(46,125,50,.12); }
+  .tone-warn { --tone: var(--warning-color, #e65100); --tone-bg: rgba(230,81,0,.12); }
+  .tone-bad { --tone: var(--error-color, #c62828); --tone-bg: rgba(198,40,40,.12); }
+  .tone-info { --tone: var(--primary-color, #1976d2); --tone-bg: rgba(25,118,210,.10); }
+  .tone-muted { --tone: var(--secondary-text-color, #757575); --tone-bg: rgba(127,127,127,.12); }
+  .stat { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .slabel { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--secondary-text-color); min-width: 0; }
+  .slabel > span:last-child { min-width: 0; overflow-wrap: break-word; line-height: 1.2; }
+  .sicon { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--tone-bg); color: var(--tone); }
+  .sicon ha-icon { --mdc-icon-size: 16px; display: block; }
+  .svalue { font-size: 22px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--primary-text-color); min-width: 0; overflow-wrap: break-word; }
+  .svalue.small, .svtext { font-size: 16px; font-weight: 500; }
+  .ssub { font-size: 12px; color: var(--secondary-text-color); overflow-wrap: break-word; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; padding: 2px 9px 2px 8px; border-radius: 999px; background: var(--tone-bg); color: var(--tone); font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .rtitle .pill { margin-left: 4px; }
   .svalue.small { font-size: 14px; font-weight: 400; display: block; }
   .chartbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
   .zooms { display: inline-flex; gap: 4px; }
@@ -3024,6 +4366,11 @@ const STYLE = `
   .chip { font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--secondary-background-color, #eee); }
   .chip.on { background: rgba(255,152,0,.2); color: var(--warning-color, #ef6c00); }
   .chip.adv { background: rgba(3,169,244,.15); color: var(--primary-color); }
+  .stepbtn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; margin: 0 4px; touch-action: manipulation; }
+  .stepbtn:active { background: var(--secondary-background-color); }
+  .comfortadv { display: flex; gap: 10px; align-items: flex-start; background: rgba(76,175,80,.10); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+  .comfortadv p { margin: 2px 0 0; }
+  .comfortadv ha-icon { color: var(--success-color, #4caf50); flex: none; }
   .rbody { padding: 0 16px 12px; }
   .chartbox { margin: 4px 0 8px; }
   .charttitle { font-size: 13px; color: var(--secondary-text-color); margin-bottom: 4px; }
@@ -3092,7 +4439,7 @@ const STYLE = `
   .hwhy li.neg ha-icon { color: var(--warning-color, #ef6c00); }
   .hwhy li.pos ha-icon { color: var(--success-color, #2e7d32); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; }
+  .kpi { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: 12px; padding: 10px 12px; min-width: 0; overflow-wrap: break-word; }
   .klabel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); }
   .klabel ha-icon { --mdc-icon-size: 16px; }
   .kvalue { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
@@ -3105,7 +4452,7 @@ const STYLE = `
   .kmore { color: var(--primary-color); white-space: nowrap; }
   .kexplain { font-size: 13px; line-height: 1.5; margin: 8px 0 2px; }
   details.kpi[open] { grid-column: 1 / -1; }
-  .reassure { border-left: 4px solid var(--primary-color); font-size: 14px; line-height: 1.5; }
+  .reassure { font-size: 14px; line-height: 1.5; }
   .reassure p { margin: 6px 0; }
   .rtitle2 { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
   .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -3146,7 +4493,7 @@ const STYLE = `
   .rctemp { font-size: 34px; font-weight: 300; line-height: 1; }
   .rctemp small { font-size: 15px; margin-left: 2px; color: var(--secondary-text-color); }
   .rcside { display: grid; gap: 4px; font-size: 13px; }
-  .rcstatus { display: inline-flex; align-items: center; gap: 4px; color: var(--secondary-text-color); }
+  .rcstatus:not(.pill) { display: inline-flex; align-items: center; gap: 4px; color: var(--secondary-text-color); }
   .rcstatus ha-icon { --mdc-icon-size: 18px; }
   .rcstatus.heat { color: #e65100; }
   .rcstatus.hold { color: #f57c00; }
@@ -3214,11 +4561,43 @@ const STYLE = `
   .bpic.icon ha-icon { --mdc-icon-size: 36px; color: var(--secondary-text-color); }
   .btext { flex: 1; min-width: 0; }
   .bname { font-weight: 600; font-size: 16px; }
-  .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 2px; }
-  .bstat { background: var(--secondary-background-color, #f3f3f3); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: grid; }
-  .bstat span { color: var(--secondary-text-color); }
-  .bstat b { font-size: 16px; }
-  .bstat.bon b { color: #e65100; }
+  .bstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 2px; }
+  .bstat { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); border-radius: 12px; padding: 10px 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .bstat span { color: var(--secondary-text-color); overflow-wrap: break-word; }
+  .bstat .blabel { font-size: 13px; font-weight: 500; }
+  h4.hpill { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bstat b { font-size: 17px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; display: flex; align-items: baseline; gap: 7px; }
+  .bstat .pill { color: var(--tone); }
+  .vdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); transform: translateY(-1px); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  details.fold { border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
+  details.fold > summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--secondary-text-color, #727272); border-bottom: 2px solid var(--secondary-text-color, #727272); transform: rotate(45deg); transition: transform .15s; flex: none; }
+  details.fold[open] > summary::after { transform: rotate(-135deg); }
+  details.fold .ftitle { font-weight: 600; font-size: 15px; }
+  details.fold .fval { color: var(--secondary-text-color); font-size: 14px; font-variant-numeric: tabular-nums; }
+  details.fold .fbody { padding: 0 0 12px; }
+  details.fold.inline { border-top: none; }
+  details.fold.inline > summary { padding: 4px 0; }
+  details.fold.inline .ftitle { font-weight: 500; font-size: 14px; color: var(--primary-color, #03a9f4); }
+  details.card.fold { border-top: none; }
+  details.card.fold > summary { padding: 4px 0; }
+  .kpi.kboiler { cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .kpi.kboiler .kvalue { display: flex; align-items: center; gap: 8px; }
+  .kpi.kboiler .vdot { width: 10px; height: 10px; }
+  .photopick { display: grid; gap: 6px; min-width: 0; }
+  .bprev { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--secondary-background-color, #eee); }
+  .zbtn.upl { display: inline-flex; align-items: center; gap: 6px; justify-self: start; cursor: pointer; }
+  .zbtn.upl ha-icon { --mdc-icon-size: 18px; }
+  .mft.weak td { color: var(--secondary-text-color); }
+  .boiler h4 { margin: 14px 0 4px; }
+  .boiler .mft { table-layout: fixed; }
+  .boiler .mft td { overflow-wrap: break-word; vertical-align: top; }
+  .boiler .mft td:nth-child(2) { text-align: right; padding-left: 8px; width: 30%; }
+  .boiler .mft td:nth-child(3) { text-align: right; white-space: nowrap; padding-left: 8px; width: 22%; }
+  .boiler .mft td[colspan] { text-align: left; width: auto; }
+  .boiler ul { margin: 4px 0; padding-left: 18px; font-size: 14px; }
 
   .mft { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0; }
   .mft th { text-align: left; color: var(--secondary-text-color); font-weight: normal; border-bottom: 1px solid var(--divider-color); padding: 4px 0; }

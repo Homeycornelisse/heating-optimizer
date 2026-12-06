@@ -19,6 +19,7 @@ for a while (``resume_after``), unless it is below the safety limit.
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import logging
@@ -107,6 +108,11 @@ BINARY_ON = {"on", "open"}
 #: available; nothing is switched. Tests enable it to keep the logic covered.
 DHW_CONTROL_ENABLED = False
 
+#: Reasons of the normal daily rhythm; changes between them are rate limited.
+EVERYDAY_REASONS = frozenset({"comfort", "preheat", "eco", "coast"})
+#: A thermostat reporting one of our own commands this late is still an echo.
+ECHO_WINDOW = timedelta(minutes=10)
+
 
 @dataclass
 class RoomControl:
@@ -143,8 +149,23 @@ class RoomControl:
     last_reason: str | None = None
     last_command: float | None = None
     last_command_at: datetime | None = None
+    #: commands sent recently (value, time): a cloud thermostat may report an
+    #: older one of these late, which is not a manual change
+    recent_commands: deque = field(default_factory=lambda: deque(maxlen=6))
+    #: when the reason last changed between the everyday reasons (comfort,
+    #: preheat, eco, coast): such a change acts at once only once per
+    #: minimum interval, so a decision on the edge cannot flip back and forth
+    reason_changed_at: datetime | None = None
+    #: hysteresis for the controller (see ControlInput.preheat_for/coast_for)
+    preheat_for: datetime | None = None
+    coast_for: datetime | None = None
     paused_until: datetime | None = None
     pause_reason: str | None = None
+    #: room temperature the user chose in the panel (pause_reason "override")
+    override: float | None = None
+    #: thermostat value set by hand elsewhere (pause_reason "manual_change"),
+    #: restored after an open window or door
+    hold_command: float | None = None
     #: the pause started while nobody was home (e.g. an "away" automation
     #: switched the thermostat off): it ends as soon as someone is home
     pause_while_away: bool = False
@@ -313,6 +334,11 @@ class ControlManager:
         self._dhw_profile_at: datetime | None = None
         self._window_since: dict[str, datetime] = {}
         self._contexts: deque[str] = deque(maxlen=100)
+        #: one evaluation at a time: every sensor update starts one, and an
+        #: evaluation waits on (cloud) thermostats; overlapping runs sent
+        #: contradicting commands that arrived in the wrong order
+        self._eval_lock = asyncio.Lock()
+        self._eval_again = False
         self._listeners: list = []
         self._entity_listeners: list = []
 
@@ -728,6 +754,8 @@ class ControlManager:
             max_offset=self.state.max_offset,
             thermostat_min=(_float(climate.attributes.get("min_temp")) or 5.0) if climate else 5.0,
             thermostat_max=(_float(climate.attributes.get("max_temp")) or 25.0) if climate else 25.0,
+            preheat_for=room.preheat_for,
+            coast_for=room.coast_for,
         )
 
     def _profile(self, room_id: str):
@@ -768,7 +796,24 @@ class ControlManager:
 
     async def async_evaluate(self, urgent_room: str | None = None) -> None:
         """Decide for every room. ``urgent_room`` skips the minimum interval
-        for that room, for an explicit user action such as a schedule edit."""
+        for that room, for an explicit user action such as a schedule edit.
+
+        Runs one at a time. A request while one is running is not queued
+        once per sensor update: it makes the running one go round once more,
+        with the newest states.
+        """
+        if self._eval_lock.locked() and urgent_room is None:
+            self._eval_again = True
+            return
+        async with self._eval_lock:
+            while True:
+                self._eval_again = False
+                await self._evaluate(urgent_room)
+                urgent_room = None
+                if not self._eval_again:
+                    break
+
+    async def _evaluate(self, urgent_room: str | None) -> None:
         now = dt_util.utcnow()
         today = dt_util.as_local(now).date()
         if self.state.changes_day != today:
@@ -820,6 +865,28 @@ class ControlManager:
             decision = self._room_mode(room, inp, decision, limit, now)
             previous = room.decision.reason if room.decision else None
             room.decision = decision
+            # Hysteresis state for the next decision: what the room started
+            # for. Anything else (window, away, a pause, ...) ends it.
+            room.preheat_for = (
+                (room.preheat_for if decision.details.get("held") else inp.next_change)
+                if decision.reason == "preheat"
+                else None
+            )
+            room.coast_for = (
+                (room.coast_for if decision.details.get("held") else inp.next_change)
+                if decision.reason == "coast"
+                else None
+            )
+            soft_change = previous is not None and decision.reason != previous and {
+                decision.reason, previous
+            } <= EVERYDAY_REASONS
+            if soft_change:
+                recently = room.reason_changed_at is not None and now - room.reason_changed_at < timedelta(
+                    minutes=self.state.min_interval_min
+                )
+                room.reason_changed_at = now
+            else:
+                recently = False
             climate = self.hass.states.get(rc.climate)
             self._observe(room_id, rc, room, climate, limit, now)
             self._check_window_alert(room_id, rc, inp)
@@ -835,14 +902,24 @@ class ControlManager:
                 # automation must not keep the room cold after coming home.
                 room.paused_until = room.pause_reason = None
                 room.pause_while_away = False
+                room.override = room.hold_command = None
                 self._log(room_id, rc, "resumed", None, "resume_after", {})
             # Window opened/closed or everybody left/came home: act at once.
             # Also when the reason changes (e.g. eco -> comfort because a
             # comfort time was just set): that is a new decision, not a
             # small correction the minimum interval is meant to slow down.
-            urgent = room_id == urgent_room or (previous is not None and decision.reason != previous) or bool(
+            # An everyday change (eco -> comfort at the start of a block) acts
+            # at once, but only once per minimum interval: a second change
+            # within it (comfort -> eco -> comfort) waits like any other.
+            urgent = room_id == urgent_room or (
+                previous is not None and decision.reason != previous and not recently
+            ) or bool(
                 {"window_open", "away", "presence", "absent", "summer", "summer_cold", "no_effect"} & {decision.reason, previous}
             )
+            if room.paused_until is not None and (
+                held := self._held_decision(room, decision, limit, climate)
+            ) is not None:
+                room.decision = held  # shown: the hand-set value (or the open window)
             plan = self._plan(room_id, rc, room, decision, climate, limit, raised, urgent, now)
             rows.append(self._csv_row(rc, room, limit, plan, climate, now))
             if self.state.mode != "active" or plan is None:
@@ -949,6 +1026,10 @@ class ControlManager:
             return
         if climate.state != "off" and room.last_command is not None and _same(sp, room.last_command):
             return  # the thermostat (cloud) catching up with our own write
+        if climate.state != "off" and sp is not None and any(
+            _same(sp, value) and now - at <= ECHO_WINDOW for value, at in room.recent_commands
+        ):
+            return  # a late report of one of our own recent commands
         if room.last_command_at is not None and now - room.last_command_at < OWN_WRITE_GRACE:
             # too soon after our own write to judge: look again next cycle
             room.seen, room.seen_context = previous, context
@@ -978,6 +1059,10 @@ class ControlManager:
         below = climate.state == "off" or (sp is not None and sp < limit - 0.05)
         room.paused_until = now + timedelta(minutes=self.state.resume_after_min)
         room.pause_reason = "automation" if automation else "manual_change"
+        room.override = None
+        # a value set by hand is held (and restored after an open window);
+        # a change by another automation or "off" is only left alone
+        room.hold_command = None if automation or climate.state == "off" else sp
         room.pause_while_away = self._away_condition()
         room.verify = None
         details["until"] = room.paused_until.isoformat()
@@ -1059,7 +1144,10 @@ class ControlManager:
         room.foreign_overlay = True
         sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
         self._log(room_id, rc, "foreign_overlay", sp, "foreign_overlay", {})
-        if self.state.mode == "active":
+        # Notify only when it took the place of an own overlay: at the first
+        # start every room still has the old endless overlays, which the
+        # optimizer simply takes over (logged, not notified).
+        if self.state.mode == "active" and room.overlay_until is not None:
             self._alert("foreign_overlay", room_id, {"room": rc.name, "value": _fmt_sp("heat", sp, self.hass)})
 
     def _check_verify(self, room_id: str, rc: RoomConfig, room: RoomControl, climate, now: datetime) -> None:
@@ -1115,6 +1203,27 @@ class ControlManager:
         command = d.command if d.command is not None else d.setpoint
         below = climate.state == "off" or sp is None or sp < limit - 0.05
         if room.paused_until is not None:
+            held = self._held_decision(room, d, limit, climate)
+            if held is not None:
+                # A hand-set value holds (never below the safety limit), but
+                # an open window or door still turns the heating down; closed
+                # again: the hand value. Re-sent only when the valve differs.
+                value = held.command if held.command is not None else held.setpoint
+                # A value from the panel is ours to keep fresh (timer); a value
+                # set in the tado app is left as it is, only restored if the
+                # valve no longer has it (after an open window).
+                why = needs_write(
+                    target=value, current_setpoint=sp, overlay_on=climate.state == "heat",
+                    overlay_until=room.overlay_until, now=now, refresh_before_min=OVERLAY_REFRESH_MIN,
+                    timer=timer and room.pause_reason == "override",
+                ) if climate.state != "off" else "target"
+                if why is None or (
+                    _same(room.last_command, value) and room.last_command_at is not None
+                    and now - room.last_command_at < VERIFY_AFTER
+                ):
+                    return None
+                return {"action": "set", "value": value, "why": why, "limit_raise": True, "blocked": None,
+                        "timer": timer, "held": held}
             # a manual change is respected, unless it is below the safety limit
             if not below or (
                 _same(room.last_command, limit) and room.last_command_at is not None
@@ -1171,6 +1280,7 @@ class ControlManager:
     async def _execute(
         self, room_id: str, rc: RoomConfig, room: RoomControl, climate, d: Decision, plan: dict[str, Any], now: datetime
     ) -> None:
+        d = plan.get("held") or d
         blocked = plan["blocked"]
         if blocked == "min_interval":
             return
@@ -1217,6 +1327,7 @@ class ControlManager:
             if climate.state == "off" and "heat" in (climate.attributes.get("hvac_modes") or []):
                 data["hvac_mode"] = "heat"
         room.last_command, room.last_command_at = value, now
+        room.recent_commands.append((value, now))
         room.last_target, room.last_reason = d.setpoint, d.reason
         if plan["why"] in ("target", "from_off"):
             room.changes_today += 1
@@ -1428,6 +1539,12 @@ class ControlManager:
         if not cfg.get("dhw_smart") or not cfg.get("water_entity"):
             self._dhw_profile = None
             return
+        # A different water sensor (or type) means a different history:
+        # relearn at once instead of waiting an hour (audit HO-A-088).
+        key = (cfg.get("water_entity"), cfg.get("water_kind"), cfg.get("power_entity"))
+        if key != getattr(self, "_dhw_profile_key", None):
+            self._dhw_profile_key = key
+            self._dhw_profile_at = None
         if self._dhw_profile_at is not None and now - self._dhw_profile_at < timedelta(hours=1):
             return
         self._dhw_profile_at = now
@@ -1439,7 +1556,9 @@ class ControlManager:
     async def _dhw_learn(self, cfg: dict[str, Any], now: datetime):
         from homeassistant.components.recorder import get_instance, statistics
 
+        from .boiler_data import water_kind
         from .heating_core.analytics.boiler import hot_water_profile
+        from .heating_core.analytics.water import hourly_liters
 
         water, power = cfg["water_entity"], cfg.get("power_entity")
         ids = {water} | ({power} if power else set())
@@ -1447,22 +1566,19 @@ class ControlManager:
         stats = await get_instance(self.hass).async_add_executor_job(
             statistics.statistics_during_period, self.hass, start, now, ids, "hour", None, {"change", "mean"}
         )
-        st = self.hass.states.get(water)
-        unit = (st.attributes.get("unit_of_measurement") if st is not None else None) or "m³"
-        factor = 1000.0 if unit.lower() in ("m³", "m3") else 1.0
+        # one reading of the water sensor for every analysis: a meter has an
+        # hourly change, a flow sensor an hourly mean rate (audit HO-A-080)
+        kind, _source = water_kind(self.hass, water, cfg.get("water_kind"))
         watts = {r["start"]: r.get("mean") for r in stats.get(power, [])} if power else {}
 
         def as_dt(v):
             return dt_util.utc_from_timestamp(v) if isinstance(v, (int, float)) else v
 
-        rows = []
-        for r in stats.get(water, []):
-            change = r.get("change")
-            rows.append((
-                dt_util.as_local(as_dt(r["start"])),
-                None if change is None else change * factor,
-                watts.get(r["start"]),
-            ))
+        raw = [(r["start"], r.get("change"), r.get("mean")) for r in stats.get(water, [])]
+        rows = [
+            (dt_util.as_local(as_dt(t)), liters, watts.get(t))
+            for t, liters in hourly_liters(raw, kind)
+        ]
         return hot_water_profile(rows)
 
     async def _set_dhw(self, entity: str, mode: str, reason: str) -> None:
@@ -1644,6 +1760,35 @@ class ControlManager:
             return self._no_effect_guard(room_id, rc, room, inp, d, now)
         return d
 
+    def _held_decision(self, room: RoomControl, decision: Decision, limit: float, climate) -> Decision | None:
+        """What a room paused by a hand-set value should get now, or None.
+
+        Only for values set by hand (panel or the thermostat's own app), not
+        for a change by another automation. An open window or door (after its
+        delay) wins; otherwise the hand-set value. Never below the safety
+        limit; a thermostat switched off by hand is not switched on from here
+        (the safety limit is restored separately).
+        """
+        if climate is None or climate.state == "off":
+            return None
+        if room.pause_reason == "override" and room.override is not None:
+            if decision.reason == "window_open":
+                return decision
+            d = compensate_like(decision, room.override, "override") if decision.setpoint is not None else Decision(
+                room.override, "override", command=room.override, compensation="off"
+            )
+        elif room.pause_reason == "manual_change" and room.hold_command is not None:
+            if decision.reason == "window_open":
+                return decision
+            d = Decision(room.hold_command, "manual_change", command=room.hold_command, compensation="off")
+        else:
+            return None
+        command = d.command if d.command is not None else d.setpoint
+        if d.setpoint < limit or command < limit:
+            d = replace(d, setpoint=max(d.setpoint, limit), command=max(command, limit),
+                        details={**d.details, "limit_applied": limit})
+        return d
+
     def resume(self, room_id: str) -> None:
         room = self.state.room(room_id)
         rc = self.rooms.get(room_id)
@@ -1651,4 +1796,62 @@ class ControlManager:
             self._log(room_id, rc, "resumed", None, "resume_now", {})
         room.paused_until = room.pause_reason = None
         room.no_effect_until = room.full_since = None
+        room.override = room.hold_command = None
+        # The user asked for it: act at once, not after the minimum interval.
         self.hass.async_create_task(self.async_evaluate(urgent_room=room_id), eager_start=True)
+
+    async def async_override(self, room_id: str, temperature: float) -> float:
+        """The user sets a room temperature in the panel ("now warmer/cooler").
+
+        With automatic control active, the room keeps this temperature until
+        its next schedule change (4 h without a schedule) and then follows the
+        program again; "resume" ends it earlier. It is written like every
+        other value (on tado: an overlay with a timer, kept fresh) and never
+        below the safety limit. With control off or in shadow mode the
+        thermostat is simply set, as from its own app. The value is the room
+        temperature: with a room sensor the command gets the usual
+        correction. Returns the value set.
+        """
+        rc = self.rooms[room_id]
+        room = self.state.room(room_id)
+        climate = self.hass.states.get(rc.climate) if rc.climate else None
+        if climate is None or climate.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            raise ValueError("thermostat_unavailable")
+        step = _float(climate.attributes.get("target_temp_step")) or 0.5
+        lo = _float(climate.attributes.get("min_temp")) or 5.0
+        hi = _float(climate.attributes.get("max_temp")) or 25.0
+        target = round(round(min(max(temperature, lo), hi) / step) * step, 2)
+        now = dt_util.utcnow()
+        if self.state.mode == "active" and room.mode != "off":
+            if room.limit is not None:
+                target = max(target, room.limit)
+            room.paused_until = self._next_schedule_change(rc) or (now + timedelta(hours=4))
+            room.pause_reason = "override"
+            room.pause_while_away = False
+            room.override, room.hold_command = target, None
+            room.verify = None
+            await self.async_evaluate(urgent_room=room_id)
+            self._notify()
+            return target
+        # control off or shadow: set it once, as from the thermostat's own app
+        room.override, room.hold_command = target, None
+        timer = self.uses_timer(rc)
+        if timer:
+            service, data = ("tado", "set_climate_timer"), {
+                "entity_id": rc.climate, ATTR_TEMPERATURE: target,
+                "time_period": timer_period(self.state.overlay_min),
+            }
+        else:
+            service, data = ("climate", "set_temperature"), {"entity_id": rc.climate, ATTR_TEMPERATURE: target}
+            if climate.state == "off" and "heat" in (climate.attributes.get("hvac_modes") or []):
+                data["hvac_mode"] = "heat"
+        room.last_command, room.last_command_at = target, now
+        room.recent_commands.append((target, now))
+        room.changes_today += 1  # counted, never blocked: the user asked
+        self.state.changes_today += 1
+        if not await self._call(room_id, rc, *service, data, target, "override"):
+            raise ValueError("write_failed")
+        room.overlay_until = now + timedelta(minutes=self.state.overlay_min) if timer else None
+        self._log(room_id, rc, "set", target, "override", {"room_target": target})
+        self._notify()
+        return target

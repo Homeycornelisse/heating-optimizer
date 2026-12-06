@@ -69,6 +69,10 @@ def test_cooling_after_switch_off_identifies_equilibrium():
     assert profile.equilibrium_offset.value == pytest.approx(10.0, abs=0.7)
     recs = {r.code for r in room_recommendations(profile)}
     assert "heat_from_neighbours" in recs
+    # A room with a radiator without thermostat head is warmed by that radiator
+    # whenever the boiler runs: not "kept warm by the rest of the house".
+    recs = {r.code for r in room_recommendations(profile, uncontrolled_radiator=True)}
+    assert "heat_from_neighbours" not in recs
 
 
 def test_without_setpoint_nothing_is_invented():

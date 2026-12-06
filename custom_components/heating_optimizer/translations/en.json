@@ -34,13 +34,15 @@
           "house_type": "House type",
           "construction_year": "Construction year",
           "insulation": "Insulation level",
-          "heating_system": "Heat emission system"
+          "heating_system": "Heat emission system",
+          "comparison_profile": "Compare with (CBS household)"
         },
         "data_description": {
           "house_type": "Rough type of house; only used for estimates when there is little data.",
           "construction_year": "Year the house was built; only used for estimates.",
           "insulation": "How well the house is insulated; only used for estimates.",
-          "heating_system": "Radiators, floor heating or a mix. Floor heating reacts slower, so preheating starts earlier."
+          "heating_system": "Radiators, floor heating or a mix. Floor heating reacts slower, so preheating starts earlier.",
+          "comparison_profile": "Profile of similar households to compare your yearly gas use with (CBS figures). Pick the one closest to your home and household; only used on the details page."
         }
       }
     },
@@ -81,13 +83,15 @@
           "house_type": "House type",
           "construction_year": "Construction year",
           "insulation": "Insulation level",
-          "heating_system": "Heat emission system"
+          "heating_system": "Heat emission system",
+          "comparison_profile": "Compare with (CBS household)"
         },
         "data_description": {
           "house_type": "Rough type of house; only used for estimates when there is little data.",
           "construction_year": "Year the house was built; only used for estimates.",
           "insulation": "How well the house is insulated; only used for estimates.",
-          "heating_system": "Radiators, floor heating or a mix. Floor heating reacts slower, so preheating starts earlier."
+          "heating_system": "Radiators, floor heating or a mix. Floor heating reacts slower, so preheating starts earlier.",
+          "comparison_profile": "Profile of similar households to compare your yearly gas use with (CBS figures). Pick the one closest to your home and household; only used on the details page."
         }
       },
       "analysis": {
@@ -339,6 +343,20 @@
         "room_off": "A room was switched off",
         "foreign_overlay": "Another system steers a thermostat (overlay not from Heating Optimizer)"
       }
+    },
+    "comparison_profile": {
+      "options": {
+        "single_new_small_apartment": "One occupant, new small apartment",
+        "single_old_small_apartment": "One occupant, old small apartment",
+        "multi_old_small_apartment": "Two or more occupants, old small apartment",
+        "single_old_small_terraced": "One occupant, old small terraced house",
+        "single_old_medium_terraced": "One occupant, old medium terraced house",
+        "multi_old_small_terraced": "Two or more occupants, old small terraced house",
+        "multi_new_medium_terraced": "Two or more occupants, new medium terraced house",
+        "multi_old_medium_terraced": "Two or more occupants, old medium terraced house",
+        "multi_old_large_terraced": "Two or more occupants, old large terraced house",
+        "multi_old_large_detached": "Two or more occupants, old large detached house"
+      }
     }
   },
   "entity": {
@@ -429,6 +447,9 @@
       },
       "room_mould_risk_hours": {
         "name": "Mould risk on cold surfaces"
+      },
+      "room_comfort_advice": {
+        "name": "Comfort advice"
       },
       "room_min_safe_temperature": {
         "name": "Lowest safe room temperature"

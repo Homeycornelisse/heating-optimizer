@@ -98,3 +98,20 @@ drie.
 **Nog open:** repair-melding na herhaald mislukte opdrachten aan dezelfde
 thermostaat (HO-A-043, deels: de lus stopt niet en een onbereikbare
 thermostaat herstelt, maar de gebruiker krijgt geen melding na lange uitval).
+
+## Ketelanalyse en pendeladvies (0.18.0-beta.2)
+
+- De ketelanalyse (`boiler_analysis.py`, `burner.py`, `water.py`,
+  `cycling_causes.py`, `boiler_data.py`) leest alleen. Ze roept geen service aan
+  (getest: `test_20_analysis_never_switches_anything`).
+- Een voorgestelde brandergrens wordt nooit automatisch opgeslagen: de knop
+  vult alleen de editor, de gebruiker slaat zelf op. Het is een
+  detectie-instelling, geen ketelinstelling.
+- Het oorzakenmodel geeft advies en een schaduwschatting; de actieve regeling
+  verandert niet omdat de indirecte meting veel starts telt.
+- Geen fysieke ketelparameters, vermogensinstellingen, beveiligingen,
+  hygiëneprogramma's of warmwatertemperaturen worden gewijzigd.
+- **HO-A-041 blijft van kracht**: `DHW_CONTROL_ENABLED = False`; automatisch
+  warm water schakelen blijft uit (getest in `test_20_*` en
+  `test_hot_water_is_never_switched_while_disabled_and_is_restored`).
+

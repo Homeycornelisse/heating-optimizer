@@ -183,6 +183,31 @@ watermeter; de warmwater-entiteit met een "uit"-venster, uit bij
 afwezigheid, slim warm water (leert wanneer je het gebruikt) en ruimtes die
 warm water nodig hebben als ze op comfort gaan.
 
+#### Branderdetectie instellen (0.18.0-beta.2)
+
+1. Kies de stroommeting van de ketel (slimme stekker).
+2. Laat "Draait boven" op 20 W, tenzij je standby hoger ligt.
+3. Kijk na een dag onder *Betrouwbaarheid detectie* naar de **gevonden
+   vermogensniveaus** (bijvoorbeeld ~3 W, ~57 W, ~73 W). Het middelste is
+   meestal de pomp, het hoogste pomp + ventilator (brander). Zet de
+   brandergrens **in het dal ertussen** (hier 66 W), niet op het pompniveau.
+   Met de knop *Neem over in instellingen* wordt het voorstel ingevuld; opslaan
+   doe je zelf.
+4. Vul van het **typeplaatje** de minimale CV-belasting en de maximale
+   belasting in (bovenwaarde, kW; bijvoorbeeld 8,0 en 36,3). Met een gasmeter
+   controleert de integratie dan of de branderuren fysiek kunnen.
+5. Watersensor: meterstand (m³ of liter) of debiet (l/min, l/u, m³/u). Heeft de
+   sensor geen eenheid, kies dan het type.
+6. Foto: kies *Foto uploaden* of een afbeelding die je al in Home Assistant
+   hebt geüpload. Een pad uit de map `www` mag ook (`/local/ketel.jpg`).
+   Afbeeldingen uit image upload staan in `/config/image/` en zijn niet via
+   `/local/` bereikbaar; het paneel gebruikt daarom `/api/image/serve/…`.
+7. Heb je een direct brandersignaal (OpenTherm-vlam) of warmwatersignaal, kies
+   dat: dat is altijd beter dan het vermogen.
+
+Hysterese, bevestigingstijd en korte onderbreking hoef je normaal niet aan te
+passen (leeg = 3 W lager, 30 s, 60 s).
+
 ## Afwezigheid en meldingen
 
 Opties (tandwiel bij de integratie) bevatten twee extra stappen:

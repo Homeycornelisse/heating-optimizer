@@ -1059,3 +1059,285 @@ async def test_radiator_without_effect_never_below_the_safe_floor(hass: HomeAssi
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0, current=14.8))
     await tick(10)
     assert room.decision.reason != "no_effect"
+
+async def follow(hass: HomeAssistant, calls, current: float = 16.0) -> None:
+    """The simulated thermostat takes over the last command, as a real one does."""
+    if calls:
+        hass.states.async_set(
+            "climate.bedroom", "heat", climate_attrs(calls[-1].data["temperature"], current), context=calls[-1].context
+        )
+        await hass.async_block_till_done()
+
+
+async def test_everyday_reason_flip_waits_for_the_minimum_interval(hass: HomeAssistant, freezer) -> None:
+    """eco -> preheat -> eco within the minimum interval: only the first acts at once.
+
+    Each change used to be 'urgent' and skipped the interval, so a decision on
+    the edge sent a new setpoint every few minutes (a boiler start each time).
+    """
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))  # past the start-up hold
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0, current=15.0))
+
+    async def evaluate() -> None:
+        await control.async_evaluate()
+        await follow(hass, calls, current=15.0)
+
+    def schedule(minutes: int) -> None:
+        hass.states.async_set(
+            "schedule.bedroom", "off", {"next_event": (dt_util.utcnow() + timedelta(minutes=minutes)).isoformat()}
+        )
+
+    schedule(240)
+    await evaluate()
+    room = control.state.room(sub)
+    assert room.decision.reason == "eco"
+    sent = len(calls)
+    freezer.tick(timedelta(minutes=20))
+    schedule(30)  # block moved closer: preheat, the first change acts at once
+    await evaluate()
+    assert room.decision.reason == "preheat" and len(calls) == sent + 1
+    freezer.tick(timedelta(minutes=3))
+    schedule(240)  # and away again three minutes later: waits
+    await evaluate()
+    assert room.decision.reason == "eco" and len(calls) == sent + 1
+    freezer.tick(timedelta(minutes=13))
+    schedule(240)
+    await evaluate()
+    assert len(calls) == sent + 2 and calls[-1].data["temperature"] == room.decision.command
+
+
+async def test_window_still_acts_at_once_after_an_everyday_change(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    sent = len(calls)
+    hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+    freezer.tick(timedelta(minutes=3))
+    await control.async_evaluate()
+    assert control.state.room(sub).decision.reason == "window_open" and len(calls) == sent + 1
+
+
+async def test_evaluations_never_overlap(hass: HomeAssistant, freezer) -> None:
+    """A slow (cloud) thermostat: a change during a command waits for it.
+
+    Before, every sensor update started its own run; a run that started
+    while a command was on its way sent a second, different command along
+    with it, and the thermostat could apply them in the wrong order.
+    """
+    import asyncio
+
+    entry, _calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    running, overlaps, seen = 0, 0, []
+
+    async def slow(call):
+        nonlocal running, overlaps
+        running += 1
+        overlaps += running > 1
+        seen.append(call.data["temperature"])
+        if len(seen) == 1:
+            # While this command is on its way, a window opens (long enough).
+            hass.states.async_set("binary_sensor.bedroom_window", "on", {"device_class": "window"})
+            freezer.tick(timedelta(minutes=5))
+            hass.async_create_task(control.async_evaluate())
+        for _ in range(50):  # the loop clock is frozen: yield instead of sleeping
+            await asyncio.sleep(0)
+        hass.states.async_set("climate.bedroom", "heat", climate_attrs(call.data["temperature"]), context=call.context)
+        running -= 1
+
+    hass.services.async_register("climate", "set_temperature", slow)
+    # The thermostat is at neither target, so both decisions need a command.
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(18.0))
+    await hass.async_block_till_done()
+    await control.async_evaluate()
+    await hass.async_block_till_done()
+    assert overlaps == 0
+    assert seen == [20.0, 16.0] and control.state.room(sub).decision.reason == "window_open"
+
+
+async def test_late_report_of_an_own_command_is_not_a_manual_change(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    assert calls[-1].data["temperature"] == 20.0
+    room = control.state.room(sub)
+    room.recent_commands.append((17.0, dt_util.utcnow()))  # an earlier command of ours, still in flight
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(17.0), context=Context())
+    await hass.async_block_till_done()
+    assert room.pause_reason is None and room.paused_until is None
+
+
+async def test_set_by_hand_in_the_panel_holds_until_the_next_schedule_change(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    sent = len(calls)
+
+    value = await control.async_override(sub, 21.3)
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert value == 21.5 and calls[-1].data["temperature"] == 21.5 and len(calls) == sent + 1
+    assert room.pause_reason == "override" and room.override == 21.5
+    nxt = control.comfort_info(control.rooms[sub])["next"]
+    assert room.paused_until == nxt  # until the next schedule change
+    await follow(hass, calls)
+    assert room.pause_reason == "override"  # our own command is no manual change
+
+    # the program does not undo it while it holds
+    freezer.tick(timedelta(minutes=30))
+    await control.async_evaluate()
+    assert calls[-1].data["temperature"] == 21.5
+
+    # "resume" goes back to the program at once, without waiting for the minimum interval
+    await control.async_override(sub, 21.0)
+    await follow(hass, calls)
+    assert calls[-1].data["temperature"] == 21.0
+    control.resume(sub)
+    await hass.async_block_till_done()
+    assert room.override is None and room.paused_until is None
+    assert calls[-1].data["temperature"] == 20.0
+
+
+async def test_set_by_hand_with_control_off_just_sets_the_thermostat(hass: HomeAssistant) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    assert control.state.mode == "off"
+    await control.async_override(sub, 18.0)
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert calls[-1].data["temperature"] == 18.0 and room.paused_until is None
+
+
+async def test_override_via_websocket(hass: HomeAssistant, hass_ws_client) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "heating_optimizer/override", "room_id": sub, "temperature": 19})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["temperature"] == 19.0 and calls[-1].data["temperature"] == 19.0
+    hass.states.async_set("climate.bedroom", "unavailable", {})
+    await client.send_json({"id": 2, "type": "heating_optimizer/override", "room_id": sub, "temperature": 19})
+    msg = await client.receive_json()
+    assert not msg["success"] and msg["error"]["code"] == "thermostat_unavailable"
+    await client.send_json({"id": 3, "type": "heating_optimizer/override", "room_id": "nope", "temperature": 19})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+async def _window(hass, control, freezer, state: str, minutes: float) -> None:
+    hass.states.async_set("binary_sensor.bedroom_window", state, {"device_class": "window"})
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=minutes))
+    await control.async_evaluate()
+    await hass.async_block_till_done()
+
+
+async def test_open_window_turns_a_hand_set_value_down_and_closing_restores_it(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    await control.async_override(sub, 21.0)
+    await follow(hass, calls)
+    room = control.state.room(sub)
+
+    # a door open shorter than the delay changes nothing
+    await _window(hass, control, freezer, "on", 1)
+    assert calls[-1].data["temperature"] == 21.0
+    # open longer than the delay: heating down, the hand value is kept for later
+    await _window(hass, control, freezer, "on", 2)
+    assert calls[-1].data["temperature"] == 16.0 and room.decision.reason == "window_open"
+    assert room.pause_reason == "override" and room.override == 21.0
+    await follow(hass, calls)
+    # closed: back to the hand value at once
+    await _window(hass, control, freezer, "off", 0)
+    assert calls[-1].data["temperature"] == 21.0 and room.pause_reason == "override"
+
+
+async def test_window_closed_after_the_hand_value_ended_goes_back_to_the_program(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    await control.async_override(sub, 22.0)
+    await follow(hass, calls)
+    room = control.state.room(sub)
+    await _window(hass, control, freezer, "on", 3)
+    assert calls[-1].data["temperature"] == 16.0
+    await follow(hass, calls)
+    # the hold ends while the window is open (next schedule change passed)
+    room.paused_until = dt_util.utcnow() - timedelta(minutes=1)
+    await _window(hass, control, freezer, "off", 0)
+    assert room.paused_until is None and room.override is None
+    assert calls[-1].data["temperature"] == 20.0 and room.decision.reason == "comfort"
+
+
+async def test_value_set_in_the_thermostat_app_is_restored_after_an_open_door(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    freezer.tick(timedelta(minutes=3))  # not right after our own write
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(22.0), context=Context())  # Tado app
+    await hass.async_block_till_done()
+    room = control.state.room(sub)
+    assert room.pause_reason == "manual_change" and room.hold_command == 22.0
+    sent = len(calls)
+    await control.async_evaluate()
+    assert len(calls) == sent  # already at the hand value: nothing sent
+    await _window(hass, control, freezer, "on", 3)
+    assert calls[-1].data["temperature"] == 16.0
+    await follow(hass, calls)
+    await _window(hass, control, freezer, "off", 0)
+    assert calls[-1].data["temperature"] == 22.0 and room.pause_reason == "manual_change"
+
+
+async def test_hand_held_thermostat_switched_off_gets_its_safety_limit(hass: HomeAssistant, freezer) -> None:
+    """Switched off by hand is below the safety limit: only the room mode "off" may do that."""
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    await control.async_override(sub, 21.0)
+    await follow(hass, calls)
+    sent = len(calls)
+    freezer.tick(timedelta(minutes=3))
+    hass.states.async_set("climate.bedroom", "off", climate_attrs(21.0))
+    await _window(hass, control, freezer, "on", 3)
+    await _window(hass, control, freezer, "off", 0)
+    assert len(calls) == sent + 1
+    assert calls[-1].data == {"entity_id": "climate.bedroom", "temperature": 12.0, "hvac_mode": "heat"}
+
+
+async def test_hand_value_is_not_repeated_while_a_cloud_thermostat_reports_late(hass: HomeAssistant, freezer) -> None:
+    entry, calls, _ids, sub = await setup(hass)
+    control = entry.runtime_data.control
+    control.state.mode = "active"
+    freezer.tick(timedelta(minutes=16))
+    await control.async_evaluate()
+    await follow(hass, calls)
+    await control.async_override(sub, 21.0)
+    sent = len(calls)
+    for _ in range(5):  # sensor updates while the thermostat still shows the old value
+        freezer.tick(timedelta(minutes=1))
+        await control.async_evaluate()
+    assert len(calls) == sent

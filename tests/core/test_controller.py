@@ -192,3 +192,66 @@ def test_room_comfort_above_house_maximum_wins():
     # the house maximum still caps what the control adds by itself
     d = decide(base(schedule_on=True, comfort=20.0, eco=16.0, max_temperature=21.0, safe_floor=22.5))
     assert d.setpoint <= 21.0
+
+
+# --- hysteresis: a decision on the edge must not flip back and forth ---------
+
+
+def test_preheat_keeps_going_once_started_although_the_room_warmed_up():
+    # 30 min/°C * 1.25: at 15 °C (4 °C lift) 150 min needed, at 17 °C 75 min.
+    block = NOW + timedelta(minutes=140)
+    inp = base(recovery_min_per_degree=30, recovery_confidence="medium", next_change=block)
+    assert decide(inp).reason == "preheat"
+    warmer = replace(inp, current_temperature=17.0)
+    assert decide(warmer).reason == "eco"  # without memory it would stop again
+    d = decide(replace(warmer, preheat_for=block))
+    assert d.reason == "preheat" and d.setpoint == 19.0 and d.details["held"] is True
+
+
+def test_preheat_hold_ends_when_the_schedule_changes_or_the_block_starts():
+    block = NOW + timedelta(minutes=140)
+    inp = base(recovery_min_per_degree=30, recovery_confidence="medium", current_temperature=17.0,
+               preheat_for=block)
+    # The schedule moved the block two hours later: a new decision.
+    assert decide(replace(inp, next_change=block + timedelta(hours=2))).reason == "eco"
+    # A next event reported a few seconds differently is still the same block.
+    assert decide(replace(inp, next_change=block + timedelta(seconds=20))).reason == "preheat"
+    # Window open still wins over the hold.
+    assert decide(replace(inp, next_change=block, window_open=True)).reason == "window_open"
+
+
+def test_coasting_keeps_going_once_started():
+    end = NOW + timedelta(minutes=50)
+    inp = base(schedule_on=True, next_change=end, cooling_rate=0.5, cooling_confidence="high", allowed_drop=0.5)
+    assert decide(inp).reason == "coast"  # 0.5 / 0.5 * 60 = 60 min >= 50
+    faster = replace(inp, cooling_rate=1.0)  # new estimate: 30 min only
+    assert decide(faster).reason == "comfort"
+    d = decide(replace(faster, coast_for=end))
+    assert d.reason == "coast" and d.setpoint == 16.0
+
+
+def test_simulated_morning_preheat_does_not_flip():
+    """A room that warms while preheating and cools on eco, every 5 minutes.
+
+    The room warms faster (20 min/°C) than the learned estimate with its
+    safety margin (33 min/°C), as rooms do. Without memory the decision then
+    went back to eco after a few minutes and to preheat again (a boiler start
+    every few minutes). The caller keeps ``preheat_for`` as the integration
+    does, and between the first preheat and the block it stays preheat.
+    """
+    block = NOW + timedelta(minutes=120)
+    temp, preheat_for, reasons = 16.0, None, []
+    for step in range(24):
+        now = NOW + timedelta(minutes=5 * step)
+        d = decide(base(now=now, next_change=block, current_temperature=temp,
+                        recovery_min_per_degree=30, recovery_confidence="high", preheat_for=preheat_for))
+        reasons.append(d.reason)
+        if d.reason == "preheat":
+            preheat_for = preheat_for if d.details.get("held") else block
+            temp += 0.25
+        else:
+            preheat_for = None
+            temp -= 0.05
+    first = reasons.index("preheat")
+    assert all(r == "preheat" for r in reasons[first:])
+    assert reasons[:first] == ["eco"] * first

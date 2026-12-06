@@ -44,6 +44,276 @@ Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachang
 - Herladen van de integratie verloor opgeslagen gegevens die nog niet
   waren weggeschreven.
 
+## [0.18.0-beta.12] - 2026-12-03
+
+### Gewijzigd
+- **Nieuw tabblad Regeling**: bovenaan de regeling (Uit/Schaduw/Actief) en
+  het seizoen als duidelijke schakelaars, met de uitleg achter een (i). Per
+  ruimte een kaart met een draaiknop (temperatuur nu, het doel als stip),
+  het doel met − en +, het plan in één regel ("Comfort tot 01:00, dan 15°",
+  "Vandaag geen comforttijd", "20° zodra er iemand is") en een strook van 24
+  uur met de comforttijd van vandaag. Een ruimte die je uitzet, wordt één
+  regel. Op tablet twee en op computer drie kaarten naast elkaar.
+- Een ruimte op aanwezigheid waarvan alle aanwezigheidssensoren
+  onbeschikbaar zijn, krijgt een waarschuwing op de kaart.
+- **Nieuw tabblad Ruimtes**: bovenaan een rij knoppen om een ruimte te
+  kiezen (met de temperatuur nu); vanuit het overzicht kom je direct bij de
+  aangetikte ruimte. Per ruimte: naam, status en plan, de live tegels, de
+  grafiek (24 uur, 48 uur, 7 dagen), vier tegels met wat de app geleerd heeft
+  (hersteltijd, afkoelsnelheid, verwarmingsuren, afwijking van het doel), het
+  comfortadvies als voortgangsbalk, de adviezen, en alle overige meetwaarden
+  ingeklapt. Uitleg bij de grafiek achter een (i).
+- **Nieuw tabblad Ketel** (de ketel stond eerst onder Instellingen): wat de
+  ketel nu doet (brander, pomp of stand-by) met het oordeel over pendelen,
+  een tijdlijn van de laatste 24 uur (brander en alleen pomp), tegels voor
+  starts per graaddag, branderstarts, brandduur, mediane brandduur, warm
+  water en stroom, en een ring met waar de brandertijd heen ging. De
+  uitgebreide uitleg (betrouwbaarheid, pendelen, gas, aanvoertemperatuur)
+  staat ingeklapt onder "Meer over de ketel". Bij een onbetrouwbare detectie
+  zegt de kop dat eerlijk in plaats van twijfelachtige getallen te tonen.
+- Instellingen toont voor de ketel alleen nog een korte kaart met knoppen
+  naar het tabblad Ketel en de ketelgegevens.
+
+### Opgelost
+- De grafiek van een ruimte zonder grafiekdata gaf een scriptfout bij het
+  openen.
+- Na het laden van de keteldata werd het scherm niet ververst als je op het
+  tabblad Ketel stond: het bleef op "Laden…" hangen.
+
+## [0.18.0-beta.11] - 2026-12-03
+
+Bevat ook 0.18.0-beta.10, dat niet apart is uitgebracht.
+
+### Gewijzigd
+- **Nieuw overzicht**: grafisch en met minder tekst. Bovenaan een statusregel
+  (seizoen, buitentemperatuur, regeling, waarschuwingen). Daaronder "Gas deze
+  week" als groot getal met een staafgrafiek per dag (gemeten tegen
+  verwacht, dagen zonder regeling grijs), "Waar komt het verschil vandaan?"
+  als balken, tegels voor ketelstarts en kosten, de vergelijking met
+  vergelijkbare huishoudens als balken, en de ruimtes als kaarten (live).
+  Uitleg zit achter een (i). De stookscore staat als compacte kaart
+  eronder, met de uitleg ingeklapt. Op tablet en computer staan de kaarten in
+  kolommen. Kleuren hebben een terugvalwaarde, zodat het ook zonder thema
+  klopt.
+- De ingeklapte tekst "Moet de verwarming uit om geld te besparen?" is van
+  het overzicht verdwenen; de vergelijking met vergelijkbare huishoudens
+  vervangt die.
+
+## [0.18.0-beta.10] - 2026-12-03
+
+### Opgelost
+- **"De eerste analyse is nog niet klaar" na het opslaan van een ruimte.**
+  Opslaan herlaadt de integratie, en daarbij ging de vorige analyse verloren
+  tot de nieuwe klaar was. De laatste analyse blijft nu bewaard bij het
+  herladen (niet bij een herstart van Home Assistant).
+- Ketelstarts per dag worden op de achtergrond geteld, na de analyse. Eerder
+  wachtte de analyse (en dus het paneel) op het inlezen van hele dagen
+  ketelvermogen.
+
+## [0.18.0-beta.9] - 2026-12-03
+
+### Gewijzigd
+- **De tegel "Gas deze week" vergelijkt eerlijk.** Niet meer gas per
+  graaddag tegen een gemiddelde van alle eerdere dagen, maar dag voor dag
+  tegen het gasmodel van je eigen huis van vóór de automatische regeling,
+  bij hetzelfde weer. Warm water en koken staan apart, en er staat een
+  marge bij: een verschil binnen de normale schommeling heet ook zo. Eerder
+  leek een zachte week slechter dan hij was. `docs/CALCULATIONS.md` § 21.
+
+### Toegevoegd
+- **"Waar komt het verschil vandaan?"** in dezelfde tegel: per ruimte de
+  uren warmtevraag per dag en de gemiddelde temperatuur ervoor en nu, het
+  geschatte gas daarvan, warm water en koken, en wat niet toe te wijzen is.
+  § 22.
+- **Ketelstarts per graaddag**: starts per volledige dag worden opgeslagen
+  (alleen bij een betrouwbare branderdetectie) en per graaddag en per dag
+  vergeleken met de periode vóór de regeling. § 23.
+
+## [0.18.0-beta.8] - 2026-12-03
+
+### Toegevoegd
+- **Vergelijkbare huishoudens** op de detailpagina: het verbruik van jouw
+  woning in een normaal jaar (uit je eigen gasmodel, vanaf je eigen
+  stookgrens) naast het CBS-gemiddelde van een profiel dat je zelf kiest
+  (Configureren → Woning → Vergelijk met; tien profielen uit "De
+  energierekening januari 2026"). Met bron, jaar, "voorlopig" en een
+  waarschuwing zolang het gasmodel nog onzeker is. Berekening:
+  `docs/CALCULATIONS.md` § 20.
+
+### Gewijzigd
+- De geruststellende zin op het overzicht vergelijkt met het CBS-getal van
+  het gekozen profiel in plaats van een vast landelijk gemiddelde van
+  1.100 m³ (dat blijft alleen zonder gekozen profiel).
+
+## [0.18.0-beta.7] - 2026-12-03
+
+Bevat ook alles van 0.18.0-beta.6 (bediening vanuit het paneel), dat niet
+apart is uitgebracht.
+
+### Opgelost
+- **Datakwaliteit 0 % terwijl er gewoon data was.** Elke waarschuwing kostte
+  10 punten, zonder grens: negen keer dezelfde sprong van een thermostaat die
+  zijn eigen radiator meet, gaf 0 %. Nu telt elk soort probleem één keer. De
+  periodes zelf blijven uitgesloten van de analyse.
+- **"Ruimte wordt warm gehouden door de rest van de woning" bij een ruimte
+  met een radiator zonder thermostaatkop.** Die ruimte wordt door die
+  radiator verwarmd zodra de ketel brandt; het advies verschijnt daar niet
+  meer.
+
+## [0.18.0-beta.6] - 2026-12-03
+
+### Toegevoegd
+- **Verwarming bedienen vanuit het paneel**: op het tabblad Regeling heeft
+  elke ruimte een − en + knop bij het doel (stappen van 0,5 °C). Na de laatste
+  tik gaat één commando naar de thermostaat. Met automatische regeling actief
+  houdt de ruimte die temperatuur vast tot het volgende moment in het schema
+  (zonder schema 4 uur) en volgt dan weer het programma; "Hervatten" gaat
+  eerder terug. Met een ruimtesensor krijgt de thermostaat de gebruikelijke
+  correctie. Met de regeling uit of op schaduw wordt alleen de thermostaat
+  gezet, zoals vanuit zijn eigen app.
+- **Raam of deur open wint ook van een handmatige waarde.** Staat een raam
+  of deur langer open dan de ingestelde tijd, dan gaat de verwarming omlaag,
+  ook als de ruimte met de hand is ingesteld (in het paneel of in de app van
+  de thermostaat). Weer dicht: terug naar de handmatige waarde, of naar het
+  programma als die intussen is afgelopen. Een wijziging door een andere
+  automatisering en een met de hand uitgezette thermostaat blijven ongemoeid.
+
+### Gewijzigd
+- "Hervatten" zet de ruimte meteen terug op het programma, ook als het
+  laatste commando minder dan de minimale tijd tussen wijzigingen geleden was.
+- Een handmatige waarde wordt niet opnieuw gestuurd zolang een
+  (cloud)thermostaat hem nog niet heeft gemeld (10 minuten).
+
+## [0.18.0-beta.5] - 2026-12-01
+
+### Toegevoegd
+- **Comfortadvies per ruimte**: na 90 dagen meten één zin per ruimte met de
+  temperatuur die de beste verhouding tussen comfort en stookkosten geeft
+  (de laagste die comfortabel is voor het soort ruimte, voor gang en overloop
+  hooguit 3 °C kouder dan de woonkamer; hoger alleen als een graad minder dan
+  € 1 per maand kost). Nieuwe sensor "Comfortadvies" per ruimte en een blok in
+  het paneel. De integratie houdt daarvoor een dagboek per ruimte bij, omdat
+  Home Assistant warmtevraag maar ~10 dagen bewaart; bij de eerste start
+  worden die dagen meteen meegenomen. Berekening: `docs/CALCULATIONS.md` § 19.
+
+### Opgelost
+- **Regeling wisselde om de paar minuten tussen voorverwarmen en eco.** Een
+  kamer die voorverwarmt, warmt op; de berekende voorverwarmtijd werd dan
+  korter dan de tijd tot het comfortblok, de kamer ging terug naar eco,
+  koelde af en begon opnieuw. Elke wissel was een korte warmtevraag en een
+  extra start van de ketel. Voorverwarmen houdt nu vast tot het comfortblok
+  begint (of het schema verandert); uitlopen aan het eind van een blok net
+  zo. Geldt voor alle ruimtes.
+- Een wissel tussen comfort, voorverwarmen, eco en uitlopen gaat meteen naar
+  de thermostaat, maar hooguit één keer per minimale tijd tussen
+  wijzigingen. Eerder sloeg elke wissel die tijd over. Raam open, afwezig,
+  zomer en een radiator zonder effect blijven direct.
+- Evaluaties lopen niet meer door elkaar. Elke sensorupdate startte er een,
+  ook terwijl een vorige nog op een (cloud)thermostaat wachtte; zo konden
+  twee tegenstrijdige setpoints in dezelfde seconde vertrekken en in de
+  verkeerde volgorde aankomen.
+- Een thermostaat die een eigen commando van de laatste 10 minuten te laat
+  meldt, telt niet meer als handmatige wijziging (en pauzeert de ruimte
+  niet meer).
+
+## [0.18.0-beta.4] - 2026-11-30
+
+### Toegevoegd
+- Overzicht als dashboard: een keteltegel met wat de ketel nu doet (brander
+  aan, pomp, stand-by), vermogen, aanvoer en retour (als die er zijn), starts
+  in 24 uur en het pendeloordeel. Klikken opent de ketel. Zonder aanvoer- en
+  retoursensor staat er "aanvoer/retour: niet gemeten".
+
+### Gewijzigd
+- Minder tekst in beeld: uitleg staat achter "Uitleg" of in inklapbare
+  secties. Regeling: één statusregel (seizoen, buitentemperatuur, stookgrens),
+  de rest onder "Uitleg". Ketelpagina: betrouwbaarheid, brandertijd, warm
+  water, pendelen, gas en kosten en aanvoertemperatuur zijn inklapbaar, met
+  de kern (statuslabel of getal) in de kop.
+- "Moet de verwarming uit om geld te besparen?" is een inklapbare kaart in
+  dezelfde stijl, zonder zijrand.
+- Statuslabels ook in de ruimtekaarten van overzicht en regeling.
+- Kamer boven het doel terwijl er niet verwarmd wordt: "Koelt af" (neutraal),
+  niet meer "Te warm" in rood.
+- Kortere teksten in de keteltegels ("Brander aan", "Pomp", "Herhaald").
+
+### Opgelost
+- Woorden werden midden in het woord afgebroken ("Luchtvochtighe id",
+  "bran-der"); afbreken gebeurt nu alleen tussen woorden.
+
+## [0.18.0-beta.3] - 2026-11-30
+
+### Toegevoegd
+- Ketelfoto: kiezen uit afbeeldingen die al in Home Assistant zijn geüpload,
+  of direct uploaden vanuit de editor. Een geplakt pad als
+  `/config/image/<id>/original` of `/config/www/x.jpg` wordt omgezet naar het
+  adres waarop Home Assistant het serveert.
+
+### Gewijzigd
+- Rustiger, moderner ontwerp van ruimte- en keteltegels: neutrale tegels,
+  kleur alleen op een statuslabel met één woord (groen goed, oranje let op,
+  rood fout; verwarmen in rood). Stoplicht voor luchtvochtigheid (40-60 %
+  gezond, 30-40/60-70 % let op, daarbuiten fout) en temperatuur ten opzichte
+  van het doel ("warmt op" in plaats van rood zolang er verwarmd wordt).
+  Ventilatie zonder klasseletter (A-D).
+
+### Opgelost
+- Lange teksten liepen buiten tegels (ketel, KPI, meetregels met zekerheid).
+- Een foto uit Home Assistant's image upload werd geweigerd (alleen `/local/` toegestaan).
+
+## [0.18.0-beta.2] - 2026-11-30
+
+Ketelanalyse, warmwaterdetectie en pendelbeoordeling. Eerst betrouwbaar
+vaststellen wat de installatie doet, dan pas conclusies.
+
+### Toegevoegd
+- Eén ketelanalyse voor ketelpagina en stookscore (`boiler_analysis.py`,
+  `boiler_data.py`): zelfde venster, instellingen en gegevens ⇒ zelfde uitkomst.
+- Indirecte branderdetectie met hysterese, bevestigingstijd, overbrugging van
+  korte dips en onbekende tijd bij meetonderbrekingen; ruwe en gefilterde starts
+  naast elkaar; aantallen genegeerde pieken en overbrugde dips.
+- Betrouwbaarheid van de detectie (hoog/redelijk/laag/onvoldoende) met redenen:
+  dekking, drempel in een vast vermogensniveau, schommelingen, vermogensniveaus,
+  controle met de gasmeter uur voor uur, typeplaatje (minimale/maximale belasting).
+- Voorgestelde brandergrens uit het vermogenshistogram (en de gasmeter); nooit
+  automatisch toegepast.
+- Classificatie van brandertijd: ruimteverwarming, warm water (waarschijnlijk),
+  mogelijk warm water, warmhouden, niet toe te wijzen, onvoldoende gegevens.
+- Centrale verwerking van watersensoren (meterstand m³/l, debiet l/min, l/u,
+  m³/u; type kiezen als de eenheid onduidelijk is), met resets, dalingen,
+  uitschieters en onregelmatige intervallen.
+- Adviserend oorzakenmodel voor korte cycli met schaduwschatting; vergelijkt de
+  gemiddelde belasting met het minimum van de brander.
+- Ketelpagina: status, vermogen, stroom, starts, brandduur (mediaan en
+  gemiddelde), pomp, warm water, pendelen, betrouwbaarheid, oorzaken, gas en
+  kosten per categorie, "Hoe is dit berekend?"; NL en EN; mobiel getest.
+- Gas- en kostenoverzicht van de maand (`gas_breakdown`), volledig herleidbaar.
+- Verversen kort na lokale middernacht.
+
+### Gewijzigd
+- Installatieonderdeel van de stookscore alleen bij betrouwbare detectie; de
+  betrouwbaarheid is de datakwaliteit. Anders: ontbreekt, reden
+  `boiler_detection_unreliable`.
+- Pendelen met een schuivend venster van 60 minuten (ook over een klokuurgrens),
+  alleen over gemeten tijd; korte laatste beurt van een warmtevraag apart.
+- Opslaan van ketelinstellingen rekent de score direct opnieuw uit; een andere
+  watersensor laat de warmwatergewoontes direct opnieuw leren.
+
+### Opgelost
+- Debietsensor als meterstand gelezen in de stookscore en bij het leren van
+  warmwatergewoontes (HO-A-080).
+- Douchen tijdens warmtevraag telde als 0 minuten warm water (HO-A-082).
+- Overlappende warmtevraag van meerdere ruimtes dubbel geteld (HO-A-083).
+- "Gemiddelde brandduur" toonde de mediaan (HO-A-086).
+- Meterstijging in het uur van de vorige stand geplaatst; verwarmingsgas
+  vandaag te laag tot de uurstatistiek bijliep (HO-A-087).
+- Totale gaskosten bij een prijsentiteit tegen de huidige in plaats van de
+  uurprijs (HO-A-089).
+
+### Ongewijzigd (veiligheid)
+- Automatisch warm water schakelen blijft uit (HO-A-041). De analyse leest
+  alleen; er worden geen ketel- of veiligheidsinstellingen gewijzigd.
+
 ## [0.18.0-beta.1] - 2026-11-30
 
 Eerste bèta na de engineering audit. Bevat de audit (`docs/ENGINEERING_AUDIT.md`)

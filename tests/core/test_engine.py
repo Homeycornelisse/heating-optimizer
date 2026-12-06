@@ -305,3 +305,24 @@ def test_saving_sensors_follow_the_reference_breakdown():
     assert cost.value == 22.5 and "not a proven cause" in gas.note
     pct, gas, cost = _savings_values({**b, "valid": False, "note": "comfort_lower"}, 1.25)
     assert gas.value is None and "too cold" in gas.note
+
+
+def test_daily_log_records_and_comfort_advice_from_the_stored_log():
+    from heating_core.analytics.comfort_advice import ADVICE_DAYS
+
+    from .test_comfort_advice import season
+
+    data = build_home()
+    data.rooms[0].name = "Gang"
+    data.main_comfort = 21.0
+    result = analyze_home(data)
+    new = result.new_room_days["r1"]
+    assert new and all(set(v) == {"h", "t", "o"} for v in new.values())
+    assert result.rooms[0].comfort_advice.status == "learning"
+    assert result.rooms[0].comfort_advice.days == len(new)
+
+    # With a stored log of 100 days (thermostat off all the time) the advice is ready.
+    data.room_days = {"r1": season(setpoint=lambda i: 5.0)}
+    adv = analyze_home(data).rooms[0].comfort_advice
+    assert adv.days >= ADVICE_DAYS and adv.status == "ready"
+    assert adv.advice == 18.0 and adv.details.get("step_rule") is True

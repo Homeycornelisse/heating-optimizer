@@ -24,7 +24,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -49,6 +49,12 @@ from .coordinator import (
 from .heating_core.report import to_csv, to_json
 
 _LOGGER = logging.getLogger(__name__)
+
+#: The last analysis of an entry that is being reloaded (e.g. after saving a
+#: room). The new coordinator starts with it, so the panel and sensors keep
+#: showing the analysis instead of "first analysis not ready" until the new
+#: one is done. Not kept across a restart of Home Assistant.
+_LAST_RESULT: dict[str, Any] = {}
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -89,7 +95,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return entries
 
     async def _refresh(call: ServiceCall) -> None:
+        """Recalculate now: the analysis (incl. the boiler part of the score) and the hot water habits.
+
+        The coordinator's debouncer runs a first request at once. The learned
+        hot water habits are relearned from the recorder at the next control
+        cycle, so a new water sensor is used at once (audit HO-A-088).
+        """
         for entry in _select(call):
+            control = entry.runtime_data.control
+            if control is not None and hasattr(control, "_dhw_profile_at"):
+                control._dhw_profile_at = None
             await entry.runtime_data.coordinator.async_request_refresh()
 
     async def _export(call: ServiceCall) -> ServiceResponse:
@@ -180,6 +195,8 @@ def _write_files(folder: str, files: dict[str, str]) -> list[str]:
 async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> bool:
     home = build_home_config(entry)
     coordinator = HeatingOptimizerCoordinator(hass, entry, home)
+    if (last := _LAST_RESULT.pop(entry.entry_id, None)) is not None:
+        coordinator.data = last
     from datetime import timedelta
 
     from .const import (
@@ -284,6 +301,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
         entry.async_on_unload(async_call_later(hass, delay, _run))
 
     entry.async_on_unload(async_at_started(hass, _schedule_first))
+
+    # "Today" sensors (gas today, heating gas today) restart at local
+    # midnight. Without this they kept yesterday's value until the next
+    # scheduled update (up to the scan interval) after midnight: a delayed
+    # update, not a wrong calculation (audit HO-A-087). Refresh just after
+    # local midnight; the time is local, so DST changes are followed.
+    @callback
+    def _midnight(_now: datetime) -> None:
+        if coordinator.data is not None:
+            entry.async_create_background_task(hass, coordinator.async_refresh(), f"{DOMAIN}_midnight_refresh")
+
+    entry.async_on_unload(async_track_time_change(hass, _midnight, hour=0, minute=0, second=45))
     return True
 
 
@@ -339,6 +368,7 @@ async def _async_reload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry)
 async def async_remove_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> None:
     """The integration is deleted: give the thermostats back to their own schedule
     if automatic control was steering them."""
+    _LAST_RESULT.pop(entry.entry_id, None)
     control = getattr(getattr(entry, "runtime_data", None), "control", None)
     if control is not None and control.state.mode == "active":
         await control.async_hand_back("removed", timers_too=True)
@@ -351,4 +381,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigE
     store = getattr(getattr(entry, "runtime_data", None), "store", None)
     if store is not None:
         await store.async_flush()
+    runtime = getattr(entry, "runtime_data", None)
+    coordinator = getattr(runtime, "coordinator", None)
+    if coordinator is not None and coordinator.data is not None:
+        _LAST_RESULT[entry.entry_id] = coordinator.data
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

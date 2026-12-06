@@ -259,6 +259,7 @@ def assess(
             "starts": inputs.boiler_starts, "median": inputs.boiler_median_minutes,
             "hours": inputs.cycling_hours, "demand_hours": inputs.cycling_demand_hours,
             "status": inputs.cycling_status, "method": inputs.cycling_method,
+            "reliability": inputs.boiler_reliability,
         })
     missing = [k for k in ("use", "waste", "comfort", "installation") if k not in parts]
     if missing:

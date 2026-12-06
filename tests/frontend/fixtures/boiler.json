@@ -1,0 +1,1306 @@
+{
+ "unreliable": {
+  "boiler": {
+   "brand": "Testketel",
+   "power_entity": "sensor.cv_ketel_power",
+   "run_threshold": 20,
+   "burner_threshold": 55.0,
+   "water_entity": "sensor.flow"
+  },
+  "now": true,
+  "burner_now": false,
+  "power_now": 57.3,
+  "flow": null,
+  "return": null,
+  "condensing": null,
+  "kwh_24h": 0.73,
+  "cost_24h": 0.22,
+  "analysis": {
+   "period": {
+    "start": "2026-11-29T00:00:00+00:00",
+    "end": "2026-11-29T12:45:00+00:00",
+    "hours": 12.75
+   },
+   "applicable": true,
+   "sensors": {
+    "power": "sensor.cv_ketel_power"
+   },
+   "method": "indirect",
+   "estimated": true,
+   "basis": "burner",
+   "coverage": {
+    "power": 1.0,
+    "measured_hours": 12.75,
+    "water": 1.0,
+    "demand_rooms": 1
+   },
+   "detection": {
+    "params": {
+     "burner_on": 55.0,
+     "burner_off": 52.0,
+     "pump_on": 20,
+     "pump_off": 17.0,
+     "confirm_s": 30.0,
+     "bridge_s": 60.0
+    },
+    "raw_crossings": 99,
+    "rejected_blips": 0,
+    "bridged_dips": 0,
+    "near_threshold_share": 0.413,
+    "fluctuating": true
+   },
+   "starts": {
+    "raw": 99,
+    "estimated": 1,
+    "confirmed": null,
+    "activity": 1
+   },
+   "burner": {
+    "hours": 11.75,
+    "median_minutes": 705.0,
+    "mean_minutes": 705.0,
+    "short_runs": 0,
+    "median_rest_minutes": null
+   },
+   "pump": {
+    "active_hours": 11.75,
+    "pump_only_hours": 0.0
+   },
+   "demand": {
+    "clock_hours": 12.75,
+    "installation_hours": 12.08,
+    "room_hours": 12.08
+   },
+   "activity": {
+    "dhw_likely": 0.0,
+    "dhw_possible": 9.0,
+    "space_heating": 686.0,
+    "keep_warm": 0.0,
+    "unassigned": 10.0,
+    "pump_only": 0.0,
+    "unknown": 0.0
+   },
+   "timeline": {
+    "burner": [
+     [
+      30.0,
+      735.0
+     ]
+    ],
+    "pump_only": []
+   },
+   "dhw": {
+    "status": "estimated",
+    "reason": null,
+    "minutes": 0.0,
+    "possible_minutes": 9.0
+   },
+   "water": {
+    "kind": "flow_l_min",
+    "liters": 72.0,
+    "minutes": 9.0,
+    "events": 1,
+    "estimated_timing": false,
+    "coverage": 1.0,
+    "issues": {}
+   },
+   "water_kind_source": "unit",
+   "levels": {
+    "levels": [
+     {
+      "w": 5.0,
+      "share": 0.078
+     },
+     {
+      "w": 57.0,
+      "share": 0.66
+     },
+     {
+      "w": 73.0,
+      "share": 0.229
+     }
+    ],
+    "standby": 5.0,
+    "suggested_pump": 29.0,
+    "suggested_burner": 66.0,
+    "separable": true
+   },
+   "gas_check": {
+    "verdict": "inconsistent",
+    "r": null,
+    "nrmse": 0.046,
+    "hours": 11,
+    "burner_hours": 11.0,
+    "gas_m3": 4.7,
+    "rate_m3_per_h": 0.43,
+    "gas_without_burner": 0.0,
+    "rate_out_of_range": "below"
+   },
+   "suggestion": {
+    "burner_threshold": 66.0,
+    "pump_threshold": 29.0,
+    "gas_best": {
+     "w": 64.0,
+     "nrmse": 0.083
+    },
+    "current": 55.0
+   },
+   "cycling": {
+    "status": "unreliable",
+    "method": "indirect",
+    "confirmed": false,
+    "runs": 1,
+    "counts": {},
+    "cycling_hours": 0,
+    "demand_hours": 0,
+    "share": null,
+    "pump_only_minutes": null,
+    "median_rest_minutes": null,
+    "measured_hours": 12.8
+   },
+   "reliability": {
+    "level": "insufficient",
+    "score": 0.2,
+    "reasons": [
+     "threshold_in_steady_band",
+     "fluctuating_power",
+     "rate_below_minimum"
+    ]
+   },
+   "kwh": 0.73,
+   "load": {
+    "avg_input_kw": 3.8,
+    "min_input_kw": 8.0,
+    "ratio": 0.47,
+    "demand_hours": 12.1,
+    "below_minimum": true
+   },
+   "rating": {
+    "min_input_kw": 8.0,
+    "max_input_kw": 36.3,
+    "gas_kwh_per_m3": 9.769,
+    "rate_range_m3_h": [
+     0.7,
+     4.09
+    ]
+   },
+   "cost": 0.22
+  },
+  "causes": {
+   "status": "insufficient",
+   "reason": "detection_unreliable"
+  },
+  "gas": {
+   "period": {
+    "start": "2026-11-01T00:00:00+01:00",
+    "end": "2026-11-30T12:00:00+01:00",
+    "timezone": "Europe/Amsterdam"
+   },
+   "hours_in_period": 707,
+   "hours_with_gas_data": 707,
+   "demand_known_share": 0.98,
+   "total_m3": 70.3,
+   "heating_m3": {
+    "value": 62.2,
+    "unit": "m³",
+    "provenance": "estimated",
+    "confidence": "medium",
+    "low": 57.9,
+    "high": 64.0,
+    "samples": 0,
+    "note": null
+   },
+   "dhw_m3": null,
+   "dhw_reason": "not_separable_from_cooking",
+   "other_m3": 8.1,
+   "baseline_m3_per_hour": 0.011,
+   "heating_hours": 512,
+   "other_hours": 195,
+   "price": {
+    "value": 1.266,
+    "source": "fixed"
+   },
+   "cost": {
+    "total": {
+     "value": 89.0
+    },
+    "heating": {
+     "value": 78.71
+    },
+    "other": 10.29
+   },
+   "method": "baseline_split"
+  },
+  "day": null,
+  "burner": null
+ },
+ "reliable": {
+  "boiler": {
+   "brand": "Testketel",
+   "power_entity": "sensor.cv_ketel_power",
+   "run_threshold": 20,
+   "burner_threshold": 66.0,
+   "water_entity": "sensor.flow"
+  },
+  "now": true,
+  "burner_now": false,
+  "power_now": 57.3,
+  "flow": null,
+  "return": null,
+  "condensing": null,
+  "kwh_24h": 0.73,
+  "cost_24h": 0.22,
+  "analysis": {
+   "period": {
+    "start": "2026-11-29T00:00:00+00:00",
+    "end": "2026-11-29T12:45:00+00:00",
+    "hours": 12.75
+   },
+   "applicable": true,
+   "sensors": {
+    "power": "sensor.cv_ketel_power"
+   },
+   "method": "indirect",
+   "estimated": true,
+   "basis": "burner",
+   "coverage": {
+    "power": 1.0,
+    "measured_hours": 12.75,
+    "water": 1.0,
+    "demand_rooms": 1
+   },
+   "detection": {
+    "params": {
+     "burner_on": 66.0,
+     "burner_off": 63.0,
+     "pump_on": 20,
+     "pump_off": 17.0,
+     "confirm_s": 30.0,
+     "bridge_s": 60.0
+    },
+    "raw_crossings": 100,
+    "rejected_blips": 0,
+    "bridged_dips": 0,
+    "near_threshold_share": 0.003,
+    "fluctuating": false
+   },
+   "starts": {
+    "raw": 100,
+    "estimated": 100,
+    "confirmed": null,
+    "activity": 1
+   },
+   "burner": {
+    "hours": 3.33,
+    "median_minutes": 2.0,
+    "mean_minutes": 2.0,
+    "short_runs": 100,
+    "median_rest_minutes": 5.0
+   },
+   "pump": {
+    "active_hours": 11.75,
+    "pump_only_hours": 8.42
+   },
+   "demand": {
+    "clock_hours": 12.75,
+    "installation_hours": 12.08,
+    "room_hours": 12.08
+   },
+   "activity": {
+    "dhw_likely": 0.0,
+    "dhw_possible": 2.0,
+    "space_heating": 194.0,
+    "keep_warm": 4.0,
+    "unassigned": 0.0,
+    "pump_only": 505.0,
+    "unknown": 0.0
+   },
+   "timeline": {
+    "burner": [
+     [
+      30.0,
+      32.0
+     ],
+     [
+      37.0,
+      39.0
+     ],
+     [
+      44.0,
+      46.0
+     ],
+     [
+      51.0,
+      53.0
+     ],
+     [
+      58.0,
+      60.0
+     ],
+     [
+      65.0,
+      67.0
+     ],
+     [
+      72.0,
+      74.0
+     ],
+     [
+      79.0,
+      81.0
+     ],
+     [
+      86.0,
+      88.0
+     ],
+     [
+      93.0,
+      95.0
+     ],
+     [
+      100.0,
+      102.0
+     ],
+     [
+      107.0,
+      109.0
+     ],
+     [
+      114.0,
+      116.0
+     ],
+     [
+      121.0,
+      123.0
+     ],
+     [
+      128.0,
+      130.0
+     ],
+     [
+      135.0,
+      137.0
+     ],
+     [
+      142.0,
+      144.0
+     ],
+     [
+      149.0,
+      151.0
+     ],
+     [
+      156.0,
+      158.0
+     ],
+     [
+      163.0,
+      165.0
+     ],
+     [
+      170.0,
+      172.0
+     ],
+     [
+      177.0,
+      179.0
+     ],
+     [
+      184.0,
+      186.0
+     ],
+     [
+      191.0,
+      193.0
+     ],
+     [
+      198.0,
+      200.0
+     ],
+     [
+      205.0,
+      207.0
+     ],
+     [
+      212.0,
+      214.0
+     ],
+     [
+      219.0,
+      221.0
+     ],
+     [
+      226.0,
+      228.0
+     ],
+     [
+      233.0,
+      235.0
+     ],
+     [
+      240.0,
+      242.0
+     ],
+     [
+      247.0,
+      249.0
+     ],
+     [
+      254.0,
+      256.0
+     ],
+     [
+      261.0,
+      263.0
+     ],
+     [
+      268.0,
+      270.0
+     ],
+     [
+      275.0,
+      277.0
+     ],
+     [
+      282.0,
+      284.0
+     ],
+     [
+      289.0,
+      291.0
+     ],
+     [
+      296.0,
+      298.0
+     ],
+     [
+      303.0,
+      305.0
+     ],
+     [
+      310.0,
+      312.0
+     ],
+     [
+      317.0,
+      319.0
+     ],
+     [
+      324.0,
+      326.0
+     ],
+     [
+      331.0,
+      333.0
+     ],
+     [
+      338.0,
+      340.0
+     ],
+     [
+      345.0,
+      347.0
+     ],
+     [
+      352.0,
+      354.0
+     ],
+     [
+      359.0,
+      361.0
+     ],
+     [
+      366.0,
+      368.0
+     ],
+     [
+      373.0,
+      375.0
+     ],
+     [
+      380.0,
+      382.0
+     ],
+     [
+      387.0,
+      389.0
+     ],
+     [
+      394.0,
+      396.0
+     ],
+     [
+      401.0,
+      403.0
+     ],
+     [
+      408.0,
+      410.0
+     ],
+     [
+      415.0,
+      417.0
+     ],
+     [
+      422.0,
+      424.0
+     ],
+     [
+      429.0,
+      431.0
+     ],
+     [
+      436.0,
+      438.0
+     ],
+     [
+      443.0,
+      445.0
+     ],
+     [
+      450.0,
+      452.0
+     ],
+     [
+      457.0,
+      459.0
+     ],
+     [
+      464.0,
+      466.0
+     ],
+     [
+      471.0,
+      473.0
+     ],
+     [
+      478.0,
+      480.0
+     ],
+     [
+      485.0,
+      487.0
+     ],
+     [
+      492.0,
+      494.0
+     ],
+     [
+      499.0,
+      501.0
+     ],
+     [
+      506.0,
+      508.0
+     ],
+     [
+      513.0,
+      515.0
+     ],
+     [
+      520.0,
+      522.0
+     ],
+     [
+      527.0,
+      529.0
+     ],
+     [
+      534.0,
+      536.0
+     ],
+     [
+      541.0,
+      543.0
+     ],
+     [
+      548.0,
+      550.0
+     ],
+     [
+      555.0,
+      557.0
+     ],
+     [
+      562.0,
+      564.0
+     ],
+     [
+      569.0,
+      571.0
+     ],
+     [
+      576.0,
+      578.0
+     ],
+     [
+      583.0,
+      585.0
+     ],
+     [
+      590.0,
+      592.0
+     ],
+     [
+      597.0,
+      599.0
+     ],
+     [
+      604.0,
+      606.0
+     ],
+     [
+      611.0,
+      613.0
+     ],
+     [
+      618.0,
+      620.0
+     ],
+     [
+      625.0,
+      627.0
+     ],
+     [
+      632.0,
+      634.0
+     ],
+     [
+      639.0,
+      641.0
+     ],
+     [
+      646.0,
+      648.0
+     ],
+     [
+      653.0,
+      655.0
+     ],
+     [
+      660.0,
+      662.0
+     ],
+     [
+      667.0,
+      669.0
+     ],
+     [
+      674.0,
+      676.0
+     ],
+     [
+      681.0,
+      683.0
+     ],
+     [
+      688.0,
+      690.0
+     ],
+     [
+      695.0,
+      697.0
+     ],
+     [
+      702.0,
+      704.0
+     ],
+     [
+      709.0,
+      711.0
+     ],
+     [
+      716.0,
+      718.0
+     ],
+     [
+      723.0,
+      725.0
+     ]
+    ],
+    "pump_only": [
+     [
+      32.0,
+      37.0
+     ],
+     [
+      39.0,
+      44.0
+     ],
+     [
+      46.0,
+      51.0
+     ],
+     [
+      53.0,
+      58.0
+     ],
+     [
+      60.0,
+      65.0
+     ],
+     [
+      67.0,
+      72.0
+     ],
+     [
+      74.0,
+      79.0
+     ],
+     [
+      81.0,
+      86.0
+     ],
+     [
+      88.0,
+      93.0
+     ],
+     [
+      95.0,
+      100.0
+     ],
+     [
+      102.0,
+      107.0
+     ],
+     [
+      109.0,
+      114.0
+     ],
+     [
+      116.0,
+      121.0
+     ],
+     [
+      123.0,
+      128.0
+     ],
+     [
+      130.0,
+      135.0
+     ],
+     [
+      137.0,
+      142.0
+     ],
+     [
+      144.0,
+      149.0
+     ],
+     [
+      151.0,
+      156.0
+     ],
+     [
+      158.0,
+      163.0
+     ],
+     [
+      165.0,
+      170.0
+     ],
+     [
+      172.0,
+      177.0
+     ],
+     [
+      179.0,
+      184.0
+     ],
+     [
+      186.0,
+      191.0
+     ],
+     [
+      193.0,
+      198.0
+     ],
+     [
+      200.0,
+      205.0
+     ],
+     [
+      207.0,
+      212.0
+     ],
+     [
+      214.0,
+      219.0
+     ],
+     [
+      221.0,
+      226.0
+     ],
+     [
+      228.0,
+      233.0
+     ],
+     [
+      235.0,
+      240.0
+     ],
+     [
+      242.0,
+      247.0
+     ],
+     [
+      249.0,
+      254.0
+     ],
+     [
+      256.0,
+      261.0
+     ],
+     [
+      263.0,
+      268.0
+     ],
+     [
+      270.0,
+      275.0
+     ],
+     [
+      277.0,
+      282.0
+     ],
+     [
+      284.0,
+      289.0
+     ],
+     [
+      291.0,
+      296.0
+     ],
+     [
+      298.0,
+      303.0
+     ],
+     [
+      305.0,
+      310.0
+     ],
+     [
+      312.0,
+      317.0
+     ],
+     [
+      319.0,
+      324.0
+     ],
+     [
+      326.0,
+      331.0
+     ],
+     [
+      333.0,
+      338.0
+     ],
+     [
+      340.0,
+      345.0
+     ],
+     [
+      347.0,
+      352.0
+     ],
+     [
+      354.0,
+      359.0
+     ],
+     [
+      361.0,
+      366.0
+     ],
+     [
+      368.0,
+      373.0
+     ],
+     [
+      375.0,
+      380.0
+     ],
+     [
+      382.0,
+      387.0
+     ],
+     [
+      389.0,
+      394.0
+     ],
+     [
+      396.0,
+      401.0
+     ],
+     [
+      403.0,
+      408.0
+     ],
+     [
+      410.0,
+      415.0
+     ],
+     [
+      417.0,
+      422.0
+     ],
+     [
+      424.0,
+      429.0
+     ],
+     [
+      431.0,
+      436.0
+     ],
+     [
+      438.0,
+      443.0
+     ],
+     [
+      445.0,
+      450.0
+     ],
+     [
+      452.0,
+      457.0
+     ],
+     [
+      459.0,
+      464.0
+     ],
+     [
+      466.0,
+      471.0
+     ],
+     [
+      473.0,
+      478.0
+     ],
+     [
+      480.0,
+      485.0
+     ],
+     [
+      487.0,
+      492.0
+     ],
+     [
+      494.0,
+      499.0
+     ],
+     [
+      501.0,
+      506.0
+     ],
+     [
+      508.0,
+      513.0
+     ],
+     [
+      515.0,
+      520.0
+     ],
+     [
+      522.0,
+      527.0
+     ],
+     [
+      529.0,
+      534.0
+     ],
+     [
+      536.0,
+      541.0
+     ],
+     [
+      543.0,
+      548.0
+     ],
+     [
+      550.0,
+      555.0
+     ],
+     [
+      557.0,
+      562.0
+     ],
+     [
+      564.0,
+      569.0
+     ],
+     [
+      571.0,
+      576.0
+     ],
+     [
+      578.0,
+      583.0
+     ],
+     [
+      585.0,
+      590.0
+     ],
+     [
+      592.0,
+      597.0
+     ],
+     [
+      599.0,
+      604.0
+     ],
+     [
+      606.0,
+      611.0
+     ],
+     [
+      613.0,
+      618.0
+     ],
+     [
+      620.0,
+      625.0
+     ],
+     [
+      627.0,
+      632.0
+     ],
+     [
+      634.0,
+      639.0
+     ],
+     [
+      641.0,
+      646.0
+     ],
+     [
+      648.0,
+      653.0
+     ],
+     [
+      655.0,
+      660.0
+     ],
+     [
+      662.0,
+      667.0
+     ],
+     [
+      669.0,
+      674.0
+     ],
+     [
+      676.0,
+      681.0
+     ],
+     [
+      683.0,
+      688.0
+     ],
+     [
+      690.0,
+      695.0
+     ],
+     [
+      697.0,
+      702.0
+     ],
+     [
+      704.0,
+      709.0
+     ],
+     [
+      711.0,
+      716.0
+     ],
+     [
+      718.0,
+      723.0
+     ],
+     [
+      725.0,
+      735.0
+     ]
+    ]
+   },
+   "dhw": {
+    "status": "estimated",
+    "reason": null,
+    "minutes": 0.0,
+    "possible_minutes": 2.0
+   },
+   "water": {
+    "kind": "flow_l_min",
+    "liters": 72.0,
+    "minutes": 9.0,
+    "events": 1,
+    "estimated_timing": false,
+    "coverage": 1.0,
+    "issues": {}
+   },
+   "water_kind_source": "unit",
+   "levels": {
+    "levels": [
+     {
+      "w": 5.0,
+      "share": 0.078
+     },
+     {
+      "w": 57.0,
+      "share": 0.66
+     },
+     {
+      "w": 73.0,
+      "share": 0.229
+     }
+    ],
+    "standby": 5.0,
+    "suggested_pump": 29.0,
+    "suggested_burner": 66.0,
+    "separable": true
+   },
+   "gas_check": {
+    "verdict": "consistent",
+    "r": -0.394,
+    "nrmse": 0.083,
+    "hours": 11,
+    "burner_hours": 3.13,
+    "gas_m3": 4.7,
+    "rate_m3_per_h": 1.5,
+    "gas_without_burner": 0.0,
+    "rate_out_of_range": null
+   },
+   "suggestion": null,
+   "cycling": {
+    "status": "repeated",
+    "method": "indirect",
+    "confirmed": false,
+    "runs": 100,
+    "counts": {
+     "normal": 0,
+     "short_normal": 0,
+     "end_of_demand": 0,
+     "short_cycling": 100,
+     "hot_water": 0
+    },
+    "cycling_hours": 13,
+    "demand_hours": 13,
+    "share": 1.0,
+    "pump_only_minutes": 505,
+    "median_rest_minutes": 5.0,
+    "measured_hours": 12.8
+   },
+   "reliability": {
+    "level": "high",
+    "score": 0.8,
+    "reasons": [
+     "gas_confirms"
+    ]
+   },
+   "kwh": 0.73,
+   "load": {
+    "avg_input_kw": 3.8,
+    "min_input_kw": 8.0,
+    "ratio": 0.47,
+    "demand_hours": 12.1,
+    "below_minimum": true
+   },
+   "rating": {
+    "min_input_kw": 8.0,
+    "max_input_kw": 36.3,
+    "gas_kwh_per_m3": 9.769,
+    "rate_range_m3_h": [
+     0.7,
+     4.09
+    ]
+   },
+   "cost": 0.22
+  },
+  "causes": {
+   "status": "ok",
+   "starts": 100,
+   "within_demand": 97,
+   "at_demand_start": 1,
+   "without_demand": 2,
+   "single_room": 98,
+   "after_setpoint_increase": 0,
+   "after_setpoint_increase_by_optimizer": 0,
+   "room_demand_starts": 1,
+   "installation_demand_starts": 1,
+   "setpoint_changes": {
+    "total": 0,
+    "by_optimizer": 0,
+    "by_others": 0,
+    "per_room": {}
+   },
+   "contributors": [
+    {
+     "code": "load_below_minimum",
+     "avg_kw": 3.8,
+     "min_kw": 8.0,
+     "party": "installer"
+    },
+    {
+     "code": "boiler_cycles_within_demand",
+     "share": 0.97,
+     "party": "installer"
+    }
+   ],
+   "shadow": {
+    "strategy": "bridge_short_demand_gaps",
+    "gap_minutes": 15,
+    "demand_starts_now": 1,
+    "demand_starts_shadow": 1,
+    "unknown_effects": [
+     "burner_starts",
+     "temperature_stability",
+     "comfort",
+     "gas",
+     "heat_up_time",
+     "overheating"
+    ]
+   }
+  },
+  "gas": {
+   "period": {
+    "start": "2026-11-01T00:00:00+01:00",
+    "end": "2026-11-30T12:00:00+01:00",
+    "timezone": "Europe/Amsterdam"
+   },
+   "hours_in_period": 707,
+   "hours_with_gas_data": 707,
+   "demand_known_share": 0.98,
+   "total_m3": 70.3,
+   "heating_m3": {
+    "value": 62.2,
+    "unit": "m³",
+    "provenance": "estimated",
+    "confidence": "medium",
+    "low": 57.9,
+    "high": 64.0,
+    "samples": 0,
+    "note": null
+   },
+   "dhw_m3": null,
+   "dhw_reason": "not_separable_from_cooking",
+   "other_m3": 8.1,
+   "baseline_m3_per_hour": 0.011,
+   "heating_hours": 512,
+   "other_hours": 195,
+   "price": {
+    "value": 1.266,
+    "source": "fixed"
+   },
+   "cost": {
+    "total": {
+     "value": 89.0
+    },
+    "heating": {
+     "value": 78.71
+    },
+    "other": 10.29
+   },
+   "method": "baseline_split"
+  },
+  "day": null,
+  "burner": null
+ }
+}

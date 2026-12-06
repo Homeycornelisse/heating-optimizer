@@ -91,6 +91,9 @@
       "room_min_safe_temperature": {
         "default": "mdi:thermometer-alert"
       },
+      "room_comfort_advice": {
+        "default": "mdi:thermometer-check"
+      },
       "room_control_target": {
         "default": "mdi:thermostat-auto"
       },
