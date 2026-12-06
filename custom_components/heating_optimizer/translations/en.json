@@ -341,7 +341,8 @@
         "quota": "80 % of the daily write budget used",
         "override_below_limit": "Valve set below the safety limit by hand",
         "room_off": "A room was switched off",
-        "foreign_overlay": "Another system steers a thermostat (overlay not from Heating Optimizer)"
+        "foreign_overlay": "Another system steers a thermostat (overlay not from Heating Optimizer)",
+        "no_data": "No new reading from a thermostat after a write for an hour"
       }
     },
     "comparison_profile": {

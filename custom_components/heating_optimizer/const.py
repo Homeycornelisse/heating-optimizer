@@ -40,11 +40,11 @@ CONF_NOTIFY_TYPES: Final = "notify_types"
 NOTIFY_TYPES: Final = (
     "sensor", "mould", "window", "control", "weekly", "airing",
     # full takeover of the thermostats
-    "limit_breached", "write_failed", "quota", "override_below_limit", "room_off", "foreign_overlay",
+    "limit_breached", "write_failed", "quota", "override_below_limit", "room_off", "foreign_overlay", "no_data",
 )
 #: kinds added with the full takeover: switched on once for existing installs
 TAKEOVER_NOTIFY_TYPES: Final = (
-    "limit_breached", "write_failed", "quota", "override_below_limit", "room_off", "foreign_overlay",
+    "limit_breached", "write_failed", "quota", "override_below_limit", "room_off", "foreign_overlay", "no_data",
 )
 #: cooldown per room and per kind for the takeover notifications
 TAKEOVER_ALERT_REPEAT: Final = timedelta(hours=6)
@@ -181,6 +181,9 @@ DEFAULT_RESUME_AFTER_MIN: Final = 120
 OWN_WRITE_GRACE: Final = timedelta(minutes=2)
 #: read back after a write (about two tado poll cycles)
 VERIFY_AFTER: Final = timedelta(minutes=10)
+#: no reading of the thermostat newer than a write for this long: "no data"
+#: (tado sometimes reports only every 30 minutes, so not much shorter)
+VERIFY_STALE_AFTER: Final = timedelta(minutes=60)
 #: room below its safety limit this long while the setpoint is above it
 LIMIT_BREACH_AFTER: Final = timedelta(minutes=30)
 #: an overlay this long past the end of our own timer is someone else's

@@ -72,6 +72,7 @@ from .const import (
     STARTUP_HOLD,
     TAKEOVER_ALERT_REPEAT,
     VERIFY_AFTER,
+    VERIFY_STALE_AFTER,
     WINDOW_ALERT_AFTER,
 )
 from .heating_core.analytics.assessment import season_from_outdoor
@@ -293,6 +294,25 @@ def compensate_like(d: Decision, target: float, reason: str) -> Decision:
     """The same decision with another room target; the compensation offset is kept."""
     command = target + d.offset if d.offset is not None else target
     return replace(d, setpoint=target, command=round(command, 2), reason=reason)
+
+
+def _awaiting(room: RoomControl, value: Any, climate, now: datetime) -> bool:
+    """This value was just written: wait for the thermostat to report it.
+
+    At least VERIFY_AFTER, and as long as Home Assistant has no reading taken
+    after the write (tado reports every 5 to 30 minutes). Refreshing a timer
+    before it ends is not held back by this.
+    """
+    if not _same(room.last_command, value) or room.last_command_at is None:
+        return False
+    if now - room.last_command_at < VERIFY_AFTER:
+        return True
+    return climate is not None and _reported(climate) <= room.last_command_at
+
+
+def _reported(state) -> datetime:
+    """When Home Assistant last received this state, also unchanged."""
+    return getattr(state, "last_reported", None) or state.last_updated
 
 
 def _float(value: Any) -> float | None:
@@ -1156,12 +1176,29 @@ class ControlManager:
             self._alert("foreign_overlay", room_id, {"room": rc.name, "value": _fmt_sp("heat", sp, self.hass)})
 
     def _check_verify(self, room_id: str, rc: RoomConfig, room: RoomControl, climate, now: datetime) -> None:
-        """Read back after a write: one retry, then a notification."""
+        """Read back after a write: one retry, then a notification.
+
+        Only a reading taken after the write counts. tado reports to Home
+        Assistant irregularly (every 5 to 30 minutes); judging an older
+        reading would call a write that worked "not taken over".
+        """
         v = room.verify
         if v is None or now - v["at"] < VERIFY_AFTER or climate is None:
             return
         if climate.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             return
+        if _reported(climate) <= v["at"]:
+            waited = now - v["at"]
+            if waited >= VERIFY_STALE_AFTER and not v.get("stale"):
+                v["stale"] = True
+                value = _fmt_sp("off" if v["target"] == "off" else "heat",
+                                None if v["target"] == "off" else v["target"], self.hass)
+                self._log(room_id, rc, "no_data", None, "no_data", {"minutes": int(waited.total_seconds() // 60)})
+                self._alert("no_data", room_id, {"room": rc.name, "value": value,
+                                                 "minutes": int(waited.total_seconds() // 60)})
+            return
+        if v.get("stale"):
+            self._resolve("no_data", room_id)
         sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
         if v["target"] == "off":
             ok = climate.state == "off"
@@ -1222,18 +1259,12 @@ class ControlManager:
                     overlay_until=room.overlay_until, now=now, refresh_before_min=OVERLAY_REFRESH_MIN,
                     timer=timer and room.pause_reason == "override",
                 ) if climate.state != "off" else "target"
-                if why is None or (
-                    _same(room.last_command, value) and room.last_command_at is not None
-                    and now - room.last_command_at < VERIFY_AFTER
-                ):
+                if why is None or _awaiting(room, value, climate, now):
                     return None
                 return {"action": "set", "value": value, "why": why, "limit_raise": True, "blocked": None,
                         "timer": timer, "held": held}
             # a manual change is respected, unless it is below the safety limit
-            if not below or (
-                _same(room.last_command, limit) and room.last_command_at is not None
-                and now - room.last_command_at < VERIFY_AFTER
-            ):
+            if not below or _awaiting(room, limit, climate, now):
                 return None
             return {"action": "set", "value": limit, "why": "restore_limit", "limit_raise": True, "blocked": None,
                     "timer": timer}
@@ -1251,9 +1282,7 @@ class ControlManager:
         if (
             why in ("target", "no_overlay", "from_off")
             and room.last_command is not None
-            and _same(room.last_command, command)
-            and room.last_command_at is not None
-            and now - room.last_command_at < VERIFY_AFTER
+            and _awaiting(room, command, climate, now)
         ):
             return None  # just written: wait for the thermostat (cloud) to report it
         if why is None:

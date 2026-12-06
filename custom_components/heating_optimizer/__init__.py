@@ -217,16 +217,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
     settings = entry_settings(entry)
     store = HeatingStore(hass, entry.entry_id)
     await store.async_load()
-    if not store.data.get("takeover_notify_added"):
-        # The takeover notifications are on by default, also for existing
-        # installs (whose chosen kinds predate them).
-        from .const import TAKEOVER_NOTIFY_TYPES
+    from .const import TAKEOVER_NOTIFY_TYPES
 
+    # The takeover notifications are on by default, also for existing installs
+    # (whose chosen kinds predate them). Each kind is switched on once: a kind
+    # the user switched off afterwards stays off.
+    seen = store.data.get("takeover_notify_seen")
+    if seen is None:
+        seen = [k for k in TAKEOVER_NOTIFY_TYPES if k != "no_data"] if store.data.get("takeover_notify_added") else []
+    new = [k for k in TAKEOVER_NOTIFY_TYPES if k not in seen]
+    if new:
         chosen = store.notify_types
         if chosen is None:
             chosen = list(settings.get(CONF_NOTIFY_TYPES, list(NOTIFY_TYPES)))
-        store.data["notify_types"] = sorted(set(chosen) | set(TAKEOVER_NOTIFY_TYPES))
+        store.data["notify_types"] = sorted(set(chosen) | set(new))
         store.data["takeover_notify_added"] = True
+        store.data["takeover_notify_seen"] = list(TAKEOVER_NOTIFY_TYPES)
         store.save()
     coordinator.store = store
     notifier = Notifier(

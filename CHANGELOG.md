@@ -2,6 +2,21 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.17] - 2026-12-06
+
+### Opgelost
+- Terugleescontrole: oordeelt alleen nog op een meting van de thermostaat die
+  ná de schrijfactie binnenkwam. tado meldt zich onregelmatig bij Home
+  Assistant (soms pas na 30 minuten); een oudere meting gaf een onnodige
+  tweede schrijfactie en daarna een valse melding "instellen mislukt". Ook
+  de gewone regellus schrijft dezelfde waarde niet opnieuw zolang er geen
+  nieuwe meting is (verversen van de timer gaat wel door).
+
+### Toegevoegd
+- Melding "geen gegevens van de thermostaat": een uur na een schrijfactie
+  nog geen nieuwe meting (eenmalig per schrijfactie, cooldown 6 uur). Staat
+  standaard aan, ook voor bestaande installaties.
+
 ## [0.18.0-beta.16] - 2026-12-06
 
 ### Gewijzigd

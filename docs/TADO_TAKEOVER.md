@@ -64,9 +64,11 @@ zonder lopende eigen timer heet "overlay van een ander systeem".
   correcties wachten.
 - **Een wijziging binnen 2 minuten na een eigen schrijfactie** wordt niet
   weggegooid maar een cyclus later opnieuw beoordeeld.
-- **Terugleescontrole na 10 minuten** (ongeveer twee pollcycli van de
-  tado-integratie). Is dat te kort, dan geeft het valse meldingen; verhogen
-  in `const.py` (`VERIFY_AFTER`).
+- **Terugleescontrole**: minstens 10 minuten na de schrijfactie, en alleen
+  op een meting die daarna binnenkwam (`last_reported` van de climate).
+  tado meldt zich op 6 december om de 5 tot 30 minuten. Komt er een uur
+  lang geen nieuwe meting, dan volgt de melding "geen gegevens"
+  (`VERIFY_STALE_AFTER` in `const.py`).
 - **Dagbudget standaard 500**: het account heeft Auto-Assist (20.000 per
   dag), dus dat past ruim. Met verversen elke 2 uur kost één kamer 12 schrijfacties per
   dag; vijf kamers dus zo'n 60 plus wijzigingen. Zonder Auto-Assist (100 per

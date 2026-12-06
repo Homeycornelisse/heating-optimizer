@@ -341,7 +341,8 @@
         "quota": "80 % van het dagbudget aan schrijfacties gebruikt",
         "override_below_limit": "Kraan met de hand onder de veiligheidsgrens gezet",
         "room_off": "Een kamer is op Uit gezet",
-        "foreign_overlay": "Een ander systeem stuurt een kraan (overlay niet van Heating Optimizer)"
+        "foreign_overlay": "Een ander systeem stuurt een kraan (overlay niet van Heating Optimizer)",
+        "no_data": "Een uur na een schrijfactie nog geen nieuwe meting van een kraan"
       }
     },
     "comparison_profile": {

@@ -401,15 +401,55 @@ async def test_write_not_taken_over_is_retried_once_then_reported(hass: HomeAssi
     async def later(minutes: float) -> None:
         freezer.tick(timedelta(minutes=minutes))
         hass.states.async_set("schedule.slaapkamer", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=6)).isoformat()})
+        tado_reports(hass, "auto", 15.0)  # a fresh poll: tado still on its schedule
         await control.async_evaluate()
 
-    await later(11)  # tado still on its schedule: check, then one retry
+    await later(11)  # check, then one retry
     await later(1)
     assert len(calls.timers) == 2
     await later(11)
     await later(1)
     assert any(e["action"] == "write_failed" for e in control.state.log)
     assert any("mislukt" in n.data["title"] or "failed" in n.data["title"] for n in calls.notes)
+
+
+async def test_read_back_waits_for_a_reading_after_the_write(hass: HomeAssistant, freezer) -> None:
+    """tado reports irregularly (5 to 30 minutes): an older reading is no verdict."""
+    entry, control, _ids, sub, calls = await setup(hass)
+    with_safe_temperature(control, 13.5)
+    control.set_mode("active")
+    await control.async_evaluate()
+    assert len(calls.timers) == 1
+
+    async def later(minutes: float, poll: str | None = None) -> None:
+        freezer.tick(timedelta(minutes=minutes))
+        hass.states.async_set("schedule.slaapkamer", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=6)).isoformat()})
+        if poll == "taken":
+            tado_reports(hass, "heat", 20.0)
+        await control.async_evaluate()
+
+    await later(25)  # no poll since the write: still the old reading, no retry
+    assert len(calls.timers) == 1 and control.state.room(sub).verify is not None
+    await later(5, poll="taken")  # the poll comes: taken over
+    assert control.state.room(sub).verify is None
+    assert not any(e["action"] in ("write_failed", "no_data") for e in control.state.log)
+    assert calls.notes == []
+
+
+async def test_an_hour_without_a_reading_is_reported_once(hass: HomeAssistant, freezer) -> None:
+    entry, control, _ids, sub, calls = await setup(hass)
+    with_safe_temperature(control, 13.5)
+    control.set_mode("active")
+    await control.async_evaluate()
+    for _ in range(14):  # 70 minutes, tado silent
+        freezer.tick(timedelta(minutes=5))
+        hass.states.async_set("schedule.slaapkamer", "on", {"next_event": (dt_util.utcnow() + timedelta(hours=6)).isoformat()})
+        await control.async_evaluate()
+    await hass.async_block_till_done()
+    assert [e["action"] for e in control.state.log].count("no_data") == 1
+    assert len([n for n in calls.notes if "gegevens" in n.data["title"] or "data" in n.data["title"]]) == 1
+    assert not any(e["action"] == "write_failed" for e in control.state.log)
+    assert len(calls.timers) == 1  # no blind retries
 
 
 async def test_plain_thermostat_has_no_timer_and_is_handed_back(hass: HomeAssistant) -> None:
@@ -483,3 +523,21 @@ async def test_compare_from_starts_the_first_day_control_is_active(hass: HomeAss
     )
     assert store.house_changes == [{"kind": "dhw_off", "date": "2026-11-28"}]
     assert hass.states.get(ids[f"{entry.entry_id}_dhw_off_from"]).state == "2026-11-28"
+
+
+async def test_new_notification_kind_is_switched_on_once(hass: HomeAssistant, hass_storage) -> None:
+    """An install that already had the takeover kinds gets "no_data" too; a kind switched off stays off."""
+    from custom_components.heating_optimizer.storage import STORAGE_MINOR_VERSION, STORAGE_VERSION
+
+    entry = MockConfigEntry(domain=DOMAIN, data={"heat_source": "gas_boiler"}, options={"notify_service": "phone"})
+    hass_storage[f"{DOMAIN}.{entry.entry_id}"] = {
+        "version": STORAGE_VERSION, "minor_version": STORAGE_MINOR_VERSION, "key": f"{DOMAIN}.{entry.entry_id}",
+        "data": {"notify_types": ["sensor", "write_failed"], "takeover_notify_added": True},
+    }
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.store.notify_types == ["no_data", "sensor", "write_failed"]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "quota" not in entry.runtime_data.store.notify_types
