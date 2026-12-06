@@ -537,6 +537,8 @@ const I18N = {
     whyThermoOnly: "Regelt op de thermostaat: {t}", whySensorBad: "Kamersensor onbetrouwbaar, regelt op de thermostaat: {t}",
     whyThermoInfo: "Regelt op de thermostaat: {t} (kamersensor {r}, ter info)",
     whyAverage: "Thermostaat {t} + kamersensor {r} → gemiddeld {a}",
+    whyCompLower: "Thermostaat {c} · tado meet {d} lager dan gemiddeld {a}",
+    whyCompHigher: "Thermostaat {c} · tado meet {d} hoger dan gemiddeld {a}",
     noRoomSensor: "Kies een losse kamertemperatuursensor bij deze ruimte om de meting van de thermostaat te compenseren.",
     maxOffset: "Maximale compensatie van de thermostaatmeting",
     tab_overview: "Overzicht", tab_rooms: "Ruimtes", tab_control: "Regeling", tab_boiler: "Ketel", tab_settings: "Instellingen", tab_details: "Details",
@@ -1074,6 +1076,8 @@ const I18N = {
     whyThermoOnly: "Regulates on the thermostat: {t}", whySensorBad: "Room sensor unreliable, regulates on the thermostat: {t}",
     whyThermoInfo: "Regulates on the thermostat: {t} (room sensor {r}, for information)",
     whyAverage: "Thermostat {t} + room sensor {r} → average {a}",
+    whyCompLower: "Thermostat {c} · tado reads {d} below the average {a}",
+    whyCompHigher: "Thermostat {c} · tado reads {d} above the average {a}",
     noRoomSensor: "Select a separate room temperature sensor for this room to compensate the thermostat's reading.",
     maxOffset: "Maximum compensation of the thermostat reading",
     tab_overview: "Overview", tab_rooms: "Rooms", tab_control: "Control", tab_boiler: "Boiler", tab_settings: "Settings", tab_details: "Details",
@@ -1735,6 +1739,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     const sends = d?.command != null && d?.setpoint != null && Math.abs(d.command - d.setpoint) >= 0.05
       ? ` · ${this._t("sendsShort")} ${f(d.command)}` : "";
     const label = (p) => (p.name || p.entity_id).replace(/ (temperatuur|temperature)$/i, "");
+    // Corrected for the thermostat's own reading: one short line, the sensors are in the details.
+    if (sends && c.compensate !== false && s.thermo != null && s.now != null && Math.abs(s.now - s.thermo) >= 0.05) {
+      const diff = s.now - s.thermo;
+      return this._t(diff > 0 ? "whyCompLower" : "whyCompHigher")
+        .replace("{c}", f(d.command)).replace("{d}", f(Math.abs(diff))).replace("{a}", f(s.now));
+    }
     if (s.parts && s.parts.length > 1) {
       if (c.compensate === false) return `${this._t("whyThermoOnly").replace("{t}", f(s.thermo))}${goal} (${this._t("restInfo")})`;
       const list = s.parts.map((p) => `${label(p)} ${f(p.value)}${p.kind === "sensor" && !p.trusted ? " " + this._t("ignored") : ""}`).join(" + ");

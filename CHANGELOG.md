@@ -2,6 +2,13 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.16] - 2026-12-06
+
+### Gewijzigd
+- Regeling: corrigeert de optimizer voor de eigen meting van de thermostaat,
+  dan staat er één korte regel ("Thermostaat 19,6° · tado meet 0,4° lager dan
+  gemiddeld 20,4°") in plaats van alle meters, het doel en de instelling.
+
 ## [0.18.0-beta.15] - 2026-12-06
 
 ### Opgelost

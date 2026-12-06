@@ -441,6 +441,25 @@ async function shot(page, name) {
     check(`${vname}: no script errors (Bewaken)`, errors.length === 0, errors.join(" | "));
     await page.close();
 
+    // 8a2. compensated for the thermostat's own reading: one short line
+    const comp = scored();
+    const cr = comp.entries[0].rooms[0];
+    cr.sources = { ...cr.sources, temperature: "sensor.bedroom_station" };
+    comp.entries[0].control.mode = "active";
+    Object.assign(comp.entries[0].control.rooms[cr.room_id], { compensate: true, enabled: true, schedule: "schedule.bedroom",
+      reading: { room_ok: true, parts: [{ kind: "thermostat", entity_id: "climate.bedroom", name: "Woonkamer" }, { kind: "sensor", entity_id: "sensor.bedroom_station", name: "Weather station", trusted: true }] }, room_mode: "comfort", safety_limit: 14.4, decision: { setpoint: 20.0, command: 19.6, reason: "comfort" } });
+    const compStates = {
+      "climate.bedroom": { state: "heat", attributes: { friendly_name: "Thermostaat slaapkamer", current_temperature: 20.0, temperature: 19.6 } },
+      "sensor.bedroom_station": { state: "20.7", attributes: { unit_of_measurement: "°C", friendly_name: "Weather station" } },
+    };
+    ({ page, errors } = await open(browser, vp, comp, { extraStates: compStates }));
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Regeling/.test(t.textContent))?.click()");
+    await page.waitForTimeout(300);
+    const whyLine = await shadow(page, "return [...root.querySelectorAll('.rcwhy')].map((x) => x.textContent).join(' | ')");
+    check(`${vname}: compensation in one short line`, /Thermostaat 19,6° · tado meet 0,4° lager dan gemiddeld 20,4°/.test(whyLine) && !/\+/.test(whyLine), whyLine);
+    check(`${vname}: no script errors (compensation)`, errors.length === 0, errors.join(" | "));
+    await page.close();
+
     // 8b. overview without starts per degree day: the boiler tile instead; no long text blocks
     const noStarts = scored();
     delete noStarts.entries[0].result.use_week.starts;
