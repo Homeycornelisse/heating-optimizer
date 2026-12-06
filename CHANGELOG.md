@@ -2,6 +2,15 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.14] - 2026-12-06
+
+### Opgelost
+- De stand per kamer (Comfort/Eco/Bewaken/Uit) verscheen niet onder Home
+  Assistant 2026.12: het overnemen van de oude schakelaar gebruikte een
+  interne HA-waarde die daar niet meer bestaat. Nu leest hij de opgeslagen
+  stand uit het bestand van HA zelf, en een mislukte overname houdt de
+  select nooit meer tegen (dan wordt de kamer automatisch).
+
 ## [0.18.0-beta.13] - 2026-12-06
 
 ### Verbruiksvergelijking

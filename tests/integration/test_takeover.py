@@ -212,6 +212,58 @@ async def test_the_old_room_switch_is_migrated(hass: HomeAssistant, old: str, ex
     assert reg.async_get(old_switch.entity_id) is None
 
 
+@pytest.mark.default_room_mode
+@pytest.mark.parametrize(("file", "expected"), [("off", "monitor"), ("on", "auto"), ("broken", "auto")])
+async def test_switch_migration_without_the_restore_cache_attribute(
+    hass: HomeAssistant, monkeypatch, file: str, expected: str
+) -> None:
+    """HA 2026.12 has no ``RestoreStateData.last_states``: read the stored file, never crash."""
+    import json as _json
+    from pathlib import Path
+
+    from custom_components.heating_optimizer import select as select_mod
+
+    monkeypatch.setattr(select_mod, "async_get_restore_data", lambda hass: SimpleNamespace())
+    reg = er.async_get(hass)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"heat_source": "gas_boiler"},
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area_id": "slaapkamer", "climate_entity": "climate.slaapkamer"},
+                subentry_type=SUBENTRY_ROOM, title="Slaapkamer", unique_id="slaapkamer",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    sub = next(iter(entry.subentries))
+    old_switch = reg.async_get_or_create(
+        "switch", DOMAIN, f"{entry.entry_id}_{sub}_control_enabled", suggested_object_id="slaapkamer_automatische_regeling"
+    )
+    path = Path(hass.config.path(".storage", "core.restore_state"))
+
+    def write() -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = "{not json" if file == "broken" else _json.dumps(
+            {"version": 1, "data": [{"state": {"entity_id": old_switch.entity_id, "state": file}, "last_seen": "x"}]}
+        )
+        path.write_text(text, "utf-8")
+
+    await hass.async_add_executor_job(write)
+    hass.states.async_set("climate.slaapkamer", "auto", attrs(15.0))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.control.state.room(sub).mode == expected
+    assert reg.async_get(old_switch.entity_id) is None
+    # the select exists and takes a choice
+    select_id = next(
+        e.entity_id for e in er.async_entries_for_config_entry(reg, entry.entry_id) if e.unique_id.endswith("room_mode")
+    )
+    await hass.services.async_call("select", "select_option", {"entity_id": select_id, "option": "comfort"}, blocking=True)
+    assert hass.states.get(select_id).state == "comfort"
+    await hass.async_add_executor_job(path.unlink)
+
+
 # ------------------------------------------------------------------ safety limit
 
 

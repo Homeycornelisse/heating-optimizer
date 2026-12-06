@@ -3,6 +3,10 @@ the mode of each room (comfort / eco / monitor / off); all survive restarts."""
 
 from __future__ import annotations
 
+import json
+import logging
+from pathlib import Path
+
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -17,6 +21,31 @@ from .entity import HomeEntity, RoomEntity
 from .heating_core.control.takeover import ROOM_OPTIONS
 
 PARALLEL_UPDATES = 0
+_LOGGER = logging.getLogger(__name__)
+
+
+async def _stored_state(hass: HomeAssistant, entity_id: str) -> str | None:
+    """Last stored state of an entity that no longer exists (internal HA data).
+
+    First the restore-state cache in memory (its attribute changed between
+    HA versions), then the file Home Assistant writes it to.
+    """
+    data = async_get_restore_data(hass)
+    states = getattr(data, "last_states", None)
+    if isinstance(states, dict) and entity_id in states:
+        return states[entity_id].state.state
+
+    def read_file() -> str | None:
+        path = Path(hass.config.path(".storage", "core.restore_state"))
+        if not path.exists():
+            return None
+        for item in json.loads(path.read_text("utf-8")).get("data", []):
+            st = item.get("state") or {}
+            if st.get("entity_id") == entity_id:
+                return st.get("state")
+        return None
+
+    return await hass.async_add_executor_job(read_file)
 
 
 async def async_setup_entry(
@@ -138,20 +167,27 @@ class RoomModeSelect(RoomEntity, SelectEntity, RestoreEntity):
         if last is not None and last.state in ROOM_OPTIONS:
             room.mode = "auto" if last.state in ("comfort", "eco") else last.state
         else:
-            room.mode = self._migrate_switch() or "monitor"
+            room.mode = await self._migrate_switch() or "monitor"
         self.async_on_remove(self._control.add_listener(self.async_write_ha_state))
 
-    def _migrate_switch(self) -> str | None:
-        """Take over the old per-room switch: on -> automatic, off -> monitor."""
+    async def _migrate_switch(self) -> str | None:
+        """Take over the old per-room switch: on -> automatic, off -> monitor.
+
+        Never raises: a failed migration must not keep the select away (then
+        nobody can choose a mode). Unknown old state -> automatic, the old
+        switch's default.
+        """
         reg = er.async_get(self.hass)
         old = reg.async_get_entity_id("switch", DOMAIN, f"{self._entry_id}_{self._room_id}_control_enabled")
         if old is None:
             return None
-        stored = async_get_restore_data(self.hass).last_states.get(old)
+        try:
+            state = await _stored_state(self.hass, old)
+        except Exception:  # noqa: BLE001 - internal HA data, best effort
+            _LOGGER.warning("Could not read the old state of %s; the room becomes automatic", old, exc_info=True)
+            state = None
         reg.async_remove(old)
-        if stored is None:
-            return "auto"  # the switch was on by default
-        return "auto" if stored.state.state == "on" else "monitor"
+        return "monitor" if state == "off" else "auto"
 
     async def async_select_option(self, option: str) -> None:
         await self._control.async_set_room_option(self._room_id, option)

@@ -31,4 +31,8 @@ def rooms_start_automatic(request, monkeypatch):
     from custom_components.heating_optimizer.select import RoomModeSelect
 
     original = RoomModeSelect._migrate_switch
-    monkeypatch.setattr(RoomModeSelect, "_migrate_switch", lambda self: original(self) or "auto")
+
+    async def migrate(self):
+        return await original(self) or "auto"
+
+    monkeypatch.setattr(RoomModeSelect, "_migrate_switch", migrate)
