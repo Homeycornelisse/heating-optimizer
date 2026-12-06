@@ -2,6 +2,13 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [0.18.0-beta.15] - 2026-12-06
+
+### Opgelost
+- Ruimtes in Bewaken: de veiligheidsgrens is een ondergrens, geen doel. Een
+  kamer erboven heet nu "Boven de grens" (groen) in plaats van "Te warm";
+  eronder "Onder de grens".
+
 ## [0.18.0-beta.14] - 2026-12-06
 
 ### Opgelost

@@ -54,7 +54,7 @@ const I18N = {
     bMeasure: "Metingen", bPower: "Stroommeting of aan/uit", bRunT: "Draait boven (W)", bBurnT: "Brander aan boven (W)",
     bThreshHelp: "Alles vanaf 'draait boven' (standaard 20 W) is ketelactiviteit. Vul de brandergrens in boven het vermogen van de pomp, in het dal tussen pomp en brander (bijvoorbeeld pomp 54-60 W, brander 70-90 W: grens 66 W). Ligt de grens in het pompvermogen, dan telt elke schommeling als een start.",
     bFlowL: "Aanvoertemperatuur", bReturnL: "Retourtemperatuur",
-    tOk: "Op temperatuur",
+    tOk: "Op temperatuur", tAboveLimit: "Boven de grens", tBelowLimit: "Onder de grens",
     tBitCold: "Iets te koud",
     tCold: "Te koud",
     tBitWarm: "Iets te warm",
@@ -591,7 +591,7 @@ const I18N = {
     bMeasure: "Measurements", bPower: "Power or on/off", bRunT: "Running above (W)", bBurnT: "Burner on above (W)",
     bThreshHelp: "Everything from 'running above' (default 20 W) is boiler activity. Set the burner threshold above the pump's power, in the valley between pump and burner (e.g. pump 54-60 W, burner 70-90 W: threshold 66 W). A threshold inside the pump's power counts every wobble as a start.",
     bFlowL: "Flow temperature", bReturnL: "Return temperature",
-    tOk: "On target",
+    tOk: "On target", tAboveLimit: "Above the limit", tBelowLimit: "Below the limit",
     tBitCold: "A bit cold",
     tCold: "Too cold",
     tBitWarm: "A bit warm",
@@ -2306,10 +2306,18 @@ class HeatingOptimizerPanel extends HTMLElement {
 
   /** Calm status per tile: a tone (good / warn / bad / info / muted) and one word. */
   _roomTones(room, s) {
-    const goal = this._data?.entries?.[0]?.control?.rooms?.[room.room_id]?.decision?.setpoint ?? s.target;
+    const ctl = this._data?.entries?.[0]?.control?.rooms?.[room.room_id];
+    const goal = ctl?.decision?.setpoint ?? s.target;
     const dev = s.now != null && goal != null && !s.off ? s.now - goal : null;
     let temp = { tone: "muted", text: "" };
-    if (dev != null) {
+    if (ctl?.room_mode === "monitor" && ctl.safety_limit != null && s.now != null) {
+      // Bewaken: the limit is a floor, not a goal. Above it is fine, however far.
+      const below = ctl.safety_limit - s.now;
+      if (below <= 0.5) temp = { tone: "good", text: this._t("tAboveLimit") };
+      else temp = below <= 1.5 ? { tone: "warn", text: this._t("tBelowLimit") } : { tone: "bad", text: this._t("tBelowLimit") };
+    } else if (ctl?.room_mode === "off") {
+      temp = { tone: "muted", text: "" };
+    } else if (dev != null) {
       if (Math.abs(dev) <= 0.5) temp = { tone: "good", text: this._t("tOk") };
       else if (dev < 0 && s.heating) temp = { tone: "warn", text: this._t("tWarming") };
       else if (dev < 0) temp = dev >= -1.5 ? { tone: "warn", text: this._t("tBitCold") } : { tone: "bad", text: this._t("tCold") };

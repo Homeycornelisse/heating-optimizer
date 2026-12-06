@@ -421,6 +421,26 @@ async function shot(page, name) {
     await shot(page, `${vname}-rooms`);
     await page.close();
 
+    // 8a. Bewaken: the safety limit is a floor, a warmer room is not "too warm"
+    const watch = scored();
+    const wr = watch.entries[0].rooms[0];
+    wr.sources = { ...wr.sources, heat_demand: "sensor.bedroom_demand" };
+    const wc = watch.entries[0].control;
+    wc.rooms = wc.rooms || {};
+    wc.rooms[wr.room_id] = { ...(wc.rooms[wr.room_id] || {}), room_mode: "monitor", safety_limit: 14.0, decision: { setpoint: 14.0 } };
+    const watchStates = {
+      "climate.bedroom": { state: "heat", attributes: { friendly_name: "Thermostaat slaapkamer", current_temperature: 15.6, temperature: 14.0 } },
+      "sensor.bedroom_demand": { state: "70", attributes: { unit_of_measurement: "%" } },
+    };
+    ({ page, errors } = await open(browser, vp, watch, { extraStates: watchStates }));
+    await shadow(page, "[...root.querySelectorAll('.tab, [data-tab]')].find((t) => /Ruimtes/.test(t.textContent))?.click()");
+    await page.waitForTimeout(300);
+    const wtiles = await shadow(page, `return [...root.querySelectorAll('details.room .live .stat')].map((t) => ({ cls: t.className, text: t.textContent.replace(/\\s+/g, ' ').trim() }))`);
+    const wnow = wtiles.find((t) => /^Nu/i.test(t.text)) || { cls: "", text: "" };
+    check(`${vname}: Bewaken above the limit is fine, not too warm`, /tone-good/.test(wnow.cls) && /Boven de grens/.test(wnow.text) && !/warm/i.test(wnow.text), JSON.stringify(wnow));
+    check(`${vname}: no script errors (Bewaken)`, errors.length === 0, errors.join(" | "));
+    await page.close();
+
     // 8b. overview without starts per degree day: the boiler tile instead; no long text blocks
     const noStarts = scored();
     delete noStarts.entries[0].result.use_week.starts;
