@@ -31,8 +31,16 @@ function scored() {
     status: "ok", method: "before_control", week_from: "2026-11-26", week_until: "2026-12-02", model_from: "2026-10-31", model_until: "2026-11-27",
     days: 7, model: { base: 0.49, slope: 0.219, limit: 13.0, days: 28, rmse: 0.67 }, measured_m3: 28.45, expected_m3: 19.26, difference_m3: 9.19,
     difference_pct: 48, expected_fixed_m3: 3.44, expected_heating_m3: 15.81, margin_m3: 3.49, within_margin: false,
-    rows: [{ day: "2026-11-29", outdoor: 3.2, degree_days: 9.8, gas: 6.555, expected: 2.635 }],
+    rows: [{ day: "2026-11-29", outdoor: 3.2, degree_days: 9.8, gas: 6.555, expected: 2.635, difference: 3.92 }],
+    margin_pct: 18, model_error_pct: 44.7, model_outdoor_min: 4.0, extrapolated_days: ["2026-11-29"], largest_day: "2026-11-29",
+    house_changes: [{ kind: "dhw_off", date: "2026-11-30" }],
     starts: { status: "ok", week_days: 6, before_days: 5, week_per_day: 88.5, before_per_day: 61.2, week_per_degree_day: 9.1, before_per_degree_day: 5.2, difference_pct: 75 },
+  };
+  e.result.use_since = {
+    status: "ok", start: "2026-12-01", until: "2026-12-02", days: 2, measured_m3: 5.1, expected_m3: 6.0, difference_m3: -0.9, difference_pct: -15,
+    margin_m3: 2.3, margin_pct: 38, within_margin: true, model_error_pct: 44.7, model_outdoor_min: 4.0, extrapolated_days: [], largest_day: "2026-12-02",
+    rows: [{ day: "2026-12-01", outdoor: 6, degree_days: 7, gas: 2.6, expected: 2.9, difference: -0.3 }, { day: "2026-12-02", outdoor: 5, degree_days: 8, gas: 2.5, expected: 3.1, difference: -0.6 }],
+    house_changes: [], overlaps_model: false,
   };
   e.result.difference = {
     status: "ok", difference_m3: 9.19, explained_m3: 9.19, rest_m3: 0, heating_difference_m3: 6.99, divided_by_hours: true, missing: ["Badkamer"],
@@ -206,8 +214,15 @@ async function shot(page, name) {
     const bars = await shadow(page, "return { bars: root.querySelectorAll('.ov-hero .wbar').length, exp: root.querySelectorAll('.ov-hero .wexp').length, where: root.querySelectorAll('.ov-where .dbar').length }");
     check(`${vname}: week chart has a bar and an expected marker per day; difference as bars`, bars.bars === 1 && bars.exp === 1 && bars.where === 3, JSON.stringify(bars));
     check(`${vname}: tile explains fixed use, heating, margin and the model`, /3,4 m³ vaste lasten/.test(tilesText) && /15,8 m³ verwarming/.test(tilesText) && /tot 3,5 m³/.test(tilesText), "");
+    const heroText = await shadow(page, "return root.querySelector('.ov-hero')?.textContent || ''");
+    check(`${vname}: week label names the 7 full days and says it rolls`, /laatste 7 volle dagen \(26 nov\.? t\/m 2 dec\.?\)/.test(heroText) && /schuift elke dag/.test(heroText), heroText.slice(0, 200));
+    check(`${vname}: reliability next to the percentage`, /44,7% per dag/.test(heroText) && /±3,5 m³ \(±18%\)/.test(heroText) && /1 van deze dagen waren kouder/.test(heroText), "");
+    check(`${vname}: hot water off recorded as a change to the house`, /Warm water staat sinds 30 november uit/.test(heroText), "");
+    const bold = await shadow(page, "return root.querySelector('.ov-hero .odays li.largest b')?.textContent || ''");
+    check(`${vname}: per-day rows, largest difference in bold`, /\+3,9 m³/.test(bold), bold);
+    check(`${vname}: since the last change is shown with its own uncertainty`, /Sinds de laatste wijziging \(1 dec\.? t\/m 2 dec\.?\)/.test(heroText) && /-15%/.test(heroText) && /Binnen de onzekerheid/.test(heroText), heroText.slice(heroText.indexOf("Sinds"), heroText.indexOf("Sinds") + 300));
     check(`${vname}: breakdown names the rooms, hot water and the rest`, /Waar komt het verschil vandaan/.test(tilesText) && /Kantoor: 0,0 → 4,2 uur/.test(tilesText)
-      && /Warm water en koken: 0,49 → 0,80 m³ per dag/.test(tilesText) && !/Niet toe te wijzen/.test(tilesText) && /verdeeld naar de extra uren warmtevraag/.test(tilesText) && /Badkamer/.test(tilesText), tilesText.slice(tilesText.indexOf("Waar komt"), tilesText.indexOf("Waar komt") + 400));
+      && /Overig gas \(koken en warm water\): 0,49 → 0,80 m³ per dag/.test(tilesText) && !/Niet toe te wijzen/.test(tilesText) && /verdeeld naar de extra uren warmtevraag/.test(tilesText) && /Badkamer/.test(tilesText), tilesText.slice(tilesText.indexOf("Waar komt"), tilesText.indexOf("Waar komt") + 400));
     check(`${vname}: boiler starts per degree day in the tile`, /Ketelstarts: 9,1 per graaddag deze week, 5,2 vóór de regeling \(\+75%\)/.test(tilesText) && /88,5 tegen 61,2/.test(tilesText), tilesText.slice(tilesText.indexOf("Ketelstarts"), tilesText.indexOf("Ketelstarts") + 200));
     const cov = await shadow(page, "return root.querySelector('.hcov')?.textContent || ''");
     check(`${vname}: coverage and reliability shown`, /Meetdekking 85%/.test(cov) && /betrouwbaarheid middel/.test(cov) && /grotendeels onderbouwd/.test(cov), cov);

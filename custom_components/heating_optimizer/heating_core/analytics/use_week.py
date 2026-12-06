@@ -14,9 +14,27 @@ used, with degree days counted from the model's own heating limit:
    switched on (``"before_control"``), or, without control, on the days
    before this week (``"before_week"``).
 
-The week (last 7 complete days) is compared day by day with that model.
-Fixed use and heating are reported separately, because "more gas" from
-being at home more (hot water) is a different story than warmer rooms.
+The week (last 7 complete days, a rolling window) is compared day by day
+with that model. Fixed use and heating are reported separately, because
+"more gas" from being at home more (hot water) is a different story than
+warmer rooms.
+
+Uncertainty. Two numbers, the larger one counts:
+
+* the model's spread on its own training days (RMSE), and
+* its error on days it had not seen (``model_error_pct``: mean absolute
+  error per day as a share of the mean daily gas, from the validation of
+  the heating limit). With ``σ ≈ 1.25 × MAE`` and days taken as
+  independent, the 95 % band of a sum of ``n`` days is
+  ``1.96 × 1.25 × MAE × √n``.
+
+A difference inside that band is "within the uncertainty", not a result.
+Days colder than every model day are counted: there the model extrapolates.
+
+``since_against_model`` does the same from a chosen start date (e.g. the
+day a new control went active): the number to steer on. A recorded change
+to the house after the model period (e.g. hot water switched off on the
+boiler) is reported with both: savings from it are not the control's.
 """
 
 from __future__ import annotations
@@ -62,6 +80,93 @@ def fit_gas_model(days: list[tuple[date, float, float]], limit: float) -> dict[s
     return {"base": fixed, "slope": slope, "limit": limit, "days": n, "rmse": rmse}
 
 
+#: σ / MAE for normally distributed errors (√(π/2))
+SIGMA_PER_MAE = 1.25
+
+
+def uncertainty_m3(model: dict[str, Any], expected: float, n: int, model_error_pct: float | None) -> float:
+    """95 % band of a sum of ``n`` days (see module docstring)."""
+    if n <= 0:
+        return 0.0
+    fit = 1.96 * float(model.get("rmse") or 0.0) * n ** 0.5
+    unseen = 0.0
+    if model_error_pct:
+        mae_per_day = model_error_pct / 100.0 * expected / n
+        unseen = 1.96 * SIGMA_PER_MAE * mae_per_day * n ** 0.5
+    return max(fit, unseen)
+
+
+def house_changes_between(changes: list[dict[str, Any]] | None, after: str | None, until: str) -> list[dict[str, Any]]:
+    """Recorded changes to the house after the model period, up to ``until``."""
+    out = []
+    for c in changes or []:
+        d = c.get("date")
+        if d and (after is None or d > after) and d <= until:
+            out.append(dict(c))
+    return sorted(out, key=lambda c: c["date"])
+
+
+def _compare(
+    rows_in: list[tuple[date, float, float]], model: dict[str, Any], model_outdoor_min: float | None,
+    model_error_pct: float | None,
+) -> dict[str, Any]:
+    rows = []
+    for d, g, o in sorted(rows_in):
+        dd = degree_days(o, model["limit"])
+        expected = model["base"] + model["slope"] * dd
+        rows.append({"day": d.isoformat(), "outdoor": round(o, 1), "degree_days": round(dd, 1),
+                     "gas": round(g, 3), "expected": round(expected, 3), "difference": round(g - expected, 3)})
+    measured = sum(r["gas"] for r in rows)
+    expected = sum(r["expected"] for r in rows)
+    margin = uncertainty_m3(model, expected, len(rows), model_error_pct)
+    diff = measured - expected
+    colder = (
+        [r["day"] for r in rows if r["outdoor"] < model_outdoor_min - 0.5] if model_outdoor_min is not None else []
+    )
+    largest = max(rows, key=lambda r: abs(r["difference"])) if rows else None
+    return {
+        "days": len(rows),
+        "measured_m3": round(measured, 2),
+        "expected_m3": round(expected, 2),
+        "difference_m3": round(diff, 2),
+        "difference_pct": round(100.0 * (measured / expected - 1.0)) if expected > 0 else None,
+        "margin_m3": round(margin, 2),
+        "margin_pct": round(100.0 * margin / expected) if expected > 0 else None,
+        "within_margin": abs(diff) <= margin,
+        "model_error_pct": model_error_pct,
+        "model_outdoor_min": model_outdoor_min,
+        "extrapolated_days": colder,
+        "largest_day": largest["day"] if largest else None,
+        "rows": rows,
+    }
+
+
+def since_against_model(
+    days: list[tuple[date, float, float]],
+    start: date | None,
+    today: date,
+    use_week: dict[str, Any],
+    house_changes: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Gas from ``start`` up to yesterday against the same model as the week."""
+    if start is None:
+        return {"status": "no_start"}
+    if use_week.get("status") != "ok":
+        return {"status": "no_model", "start": start.isoformat()}
+    period = [(d, g, o) for d, g, o in days if start <= d < today]
+    out: dict[str, Any] = {"status": "ok", "start": start.isoformat(), "until": (today - timedelta(days=1)).isoformat()}
+    if not period:
+        out["status"] = "no_days"
+        return out
+    out.update(_compare(period, use_week["model"], use_week.get("model_outdoor_min"), use_week.get("model_error_pct")))
+    out["method"] = use_week.get("method")
+    out["house_changes"] = house_changes_between(house_changes, use_week.get("model_until"), out["until"])
+    out["model_until"] = use_week.get("model_until")
+    # part of the period trained the model itself: the comparison is weaker
+    out["overlaps_model"] = bool(use_week.get("model_until")) and start.isoformat() <= use_week["model_until"]
+    return out
+
+
 def week_against_model(
     days: list[tuple[date, float, float]],
     today: date,
@@ -69,6 +174,8 @@ def week_against_model(
     reference: dict[str, Any] | None = None,
     control_activated: date | None = None,
     limit: float = 18.0,
+    model_error_pct: float | None = None,
+    house_changes: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The last complete week against the home's own gas model (see module docstring)."""
     week_start = today - timedelta(days=WEEK_DAYS)
@@ -101,30 +208,18 @@ def week_against_model(
         out["status"] = "no_model"
         return out
 
-    rows = []
-    for d, g, o in sorted(week):
-        dd = degree_days(o, model["limit"])
-        rows.append({"day": d.isoformat(), "outdoor": round(o, 1), "degree_days": round(dd, 1),
-                     "gas": round(g, 3), "expected": round(model["base"] + model["slope"] * dd, 3)})
-    measured = sum(r["gas"] for r in rows)
-    expected = sum(r["expected"] for r in rows)
-    fixed = model["base"] * len(rows)
-    # Margin: the model's own day-to-day error over these days (95 %,
-    # days taken as independent). A difference inside it is ordinary spread.
-    margin = 1.96 * model.get("rmse", 0.0) * len(rows) ** 0.5
-    diff = measured - expected
+    # coldest day the model saw (for "extrapolates to colder weather")
+    lo, hi = out.get("model_from"), out.get("model_until")
+    seen = [o for d, _g, o in days if lo and hi and lo <= d.isoformat() <= hi]
+    model_outdoor_min = round(min(seen), 1) if seen else None
+    result = _compare(week, model, model_outdoor_min, model_error_pct)
+    fixed = model["base"] * result["days"]
+    out.update(result)
     out.update(
-        margin_m3=round(margin, 2),
-        within_margin=abs(diff) <= margin,
-        days=len(rows),
         model={k: (round(v, 4) if isinstance(v, float) else v) for k, v in model.items()},
-        measured_m3=round(measured, 2),
-        expected_m3=round(expected, 2),
-        difference_m3=round(measured - expected, 2),
-        difference_pct=round(100.0 * (measured / expected - 1.0)) if expected > 0 else None,
         expected_fixed_m3=round(fixed, 2),
-        expected_heating_m3=round(expected - fixed, 2),
-        rows=rows,
+        expected_heating_m3=round(result["expected_m3"] - fixed, 2),
+        house_changes=house_changes_between(house_changes, out.get("model_until"), out["week_until"]),
     )
     return out
 

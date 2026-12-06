@@ -193,6 +193,9 @@ class HeatingOptimizerCoordinator(DataUpdateCoordinator[HomeResult | None]):
             data.reference = self.store.reference if self.store is not None else None
             data.reference_from = self.store.reference_from if self.store is not None else None
             if self.store is not None:
+                data.compare_from = self.store.compare_from
+                data.house_changes = self.store.house_changes
+            if self.store is not None:
                 data.room_days, data.house_days = self.store.room_days, self.store.house_days
             data.main_comfort = self._main_comfort()
         except Exception as err:  # recorder errors are not typed consistently

@@ -585,6 +585,14 @@
       "room_resume": {
         "name": "Nu hervatten"
       }
+    },
+    "date": {
+      "compare_from": {
+        "name": "Verbruik vergelijken vanaf"
+      },
+      "dhw_off_from": {
+        "name": "Warm water op ketel uit sinds"
+      }
     }
   },
   "services": {

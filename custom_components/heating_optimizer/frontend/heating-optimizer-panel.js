@@ -398,12 +398,12 @@ const I18N = {
     stLine: "Ketelstarts: {w} per graaddag deze week, {b} vóór de regeling ({pct}). Per dag: {wd} tegen {bd}.",
     stLineNoDd: "Ketelstarts per dag: {wd} deze week, {bd} vóór de regeling.",
     stFew: "Ketelstarts: nog te weinig betrouwbaar getelde dagen om te vergelijken ({w} deze week, {b} ervoor). Dagen waarop de branderdetectie twijfelachtig was, tellen niet mee.",
-    dfTitle: "Waar komt het verschil vandaan?",
+    dfTitle: "Waar komt het verschil vandaan? (verdeling, geschat)",
     dfRoom: "{name}: {hb} → {hw} uur warmtevraag per dag, gemiddeld {tb} → {tw} °C",
-    dfHotWater: "Warm water en koken: {b} → {w} m³ per dag",
+    dfHotWater: "Overig gas (koken en warm water): {b} → {w} m³ per dag",
     dfRest: "Niet toe te wijzen: {r} (andere ruimtes, schommeling van dag tot dag)",
     dfMissing: "Te weinig gegevens van vóór de regeling voor: {list}",
-    dfHotWaterName: "warm water en koken",
+    dfHotWaterName: "overig gas (koken en warm water)",
     dfNote: "Geen meter meet gas per ruimte. Het gemeten verschil in verwarmingsgas ({h}) is verdeeld naar de extra uren warmtevraag per ruimte: die verdeling is een schatting, de uren en temperaturen zijn gemeten.",
     dfNotDivided: "Het verschil in verwarmingsgas ({h}) is niet uit de warmtevraag per ruimte te verklaren: de uren wijzen de andere kant op. Mogelijke oorzaken: een hogere watertemperatuur, de radiator zonder thermostaatkop, of ruimtes zonder thermostaat.",
     bkLast24: "Laatste 24 uur", bkBurner: "brander", bkPumpOnly: "alleen pomp (wacht)", bkStartsLine: "{n} starts in 24 uur · meestal {m} min branden",
@@ -417,12 +417,24 @@ const I18N = {
     ctlSensorOffline: "Aanwezigheidssensor offline: {n}. De ruimte blijft op eco tot hij weer werkt.",
     ctlSt_heat: "Verwarmt", ctlSt_comfort: "Comfort", ctlSt_eco: "Eco", ctlSt_off: "Uit", ctlSt_override: "Met de hand", ctlSt_window: "Raam open", ctlSt_preheat: "Voorverwarmen",
     ctlModeLabel: "Automatische regeling", ctlSeasonLabel: "Seizoen", ctlPlanNone: "Vandaag geen comforttijd",
-    ovWeekLabel: "Gas deze week, vergeleken met normaal bij dit weer",
+    ovWeekLabel: "Gas laatste 7 volle dagen ({from} t/m {until}), vergeleken met normaal bij dit weer",
+    ovRolling: "Dit venster schuift elke dag een dag op.",
+    ovReliab: "Betrouwbaarheid: het model zat op dagen die het niet kende gemiddeld {e}% per dag naast het werkelijke verbruik. Over deze periode is de onzekerheid ±{mg} m³ (±{mp}%).",
+    ovReliabFit: "Onzekerheid over deze periode: ±{mg} m³ (±{mp}%).",
+    ovExtrap: "{n} van deze dagen waren kouder dan elke dag waaruit het model geleerd heeft (koudste {t} °C): daar is de verwachting doorgetrokken en dus minder zeker.",
+    ovDays: "Per dag", ovDayRow: "{day}: {g} m³, verwacht {e} m³ ({d}), {o} °C buiten",
+    ovSinceLabel: "Sinds de laatste wijziging ({start} t/m {until})",
+    ovSinceSub: "Dit is het getal om op te sturen: alle dagen sinds {start}, niet een schuivende week. De startdatum stel je in bij \"Verbruik vergelijken vanaf\".",
+    ovSinceNoStart: "Nog geen startdatum: stel \"Verbruik vergelijken vanaf\" in, of wacht tot de regeling op Actief staat.",
+    ovSinceNoDays: "Vanaf {start}: nog geen volle dag gemeten.",
+    ovSinceOverlap: "Let op: een deel van deze dagen zit ook in de periode waaruit het model geleerd heeft. Het verschil is daardoor kleiner dan het werkelijk is.",
+    ovHouse_dhw_off: "Warm water staat sinds {d} uit op de ketel. Het model kende dat niet: wat dat bespaart, telt hier mee als besparing maar komt niet van de regeling.",
+    ovHouse_other: "Woningwijziging op {d}: niet meegenomen in het model.",
     ovUsed: "{m} m³ gebruikt", ovExpected: "{e} m³ verwacht",
-    ovMore: "Meer dan normaal", ovLess: "Minder dan normaal", ovSame: "Normaal", ovSpread: "Normale schommeling",
+    ovMore: "Meer dan normaal", ovLess: "Minder dan normaal", ovSame: "Normaal", ovSpread: "Binnen de onzekerheid",
     ovNoCtl: "zonder regeling", ovCtl: "met regeling", ovExp: "verwacht",
     ovNoWeek: "Nog geen vergelijking: daarvoor zijn eerst meer stookdagen nodig.",
-    ovWhere: "Waar komt het verschil vandaan?", ovWhereFoot: "m³ deze week, geschat uit de warmtevraag per ruimte", ovHotWater: "Warm water", ovRest: "Overig",
+    ovWhere: "Waar komt het verschil vandaan? (verdeling, geschat)", ovWhereFoot: "m³ in deze 7 dagen. Verdeling, geschat uit de warmtevraag per ruimte: geen meter meet gas per ruimte.", ovHotWater: "Overig gas (koken en warm water)", ovRest: "Overig",
     ovStarts: "Ketelstarts", ovPerDd: "per graaddag", ovWas: "was {v}", ovFewDays: "nog te weinig dagen geteld",
     ovCost: "Kosten deze maand", ovCostSub: "verwarming", ovNow: "nu {v} / uur", ovDegree: "1° lager: −{v} / mnd",
     ovBench: "Jaarverbruik vergeleken met vergelijkbare huishoudens", ovHome: "Jouw woning",
@@ -923,12 +935,12 @@ const I18N = {
     stLine: "Boiler starts: {w} per degree day this week, {b} before control ({pct}). Per day: {wd} against {bd}.",
     stLineNoDd: "Boiler starts per day: {wd} this week, {bd} before control.",
     stFew: "Boiler starts: too few reliably counted days to compare yet ({w} this week, {b} before). Days with a doubtful burner detection do not count.",
-    dfTitle: "Where does the difference come from?",
+    dfTitle: "Where does the difference come from? (split, estimated)",
     dfRoom: "{name}: {hb} → {hw} hours of heat demand a day, on average {tb} → {tw} °C",
-    dfHotWater: "Hot water and cooking: {b} → {w} m³ a day",
+    dfHotWater: "Other gas (cooking and hot water): {b} → {w} m³ a day",
     dfRest: "Not attributable: {r} (other rooms, day-to-day spread)",
     dfMissing: "Too little data from before control for: {list}",
-    dfHotWaterName: "hot water and cooking",
+    dfHotWaterName: "other gas (cooking and hot water)",
     dfNote: "No meter measures gas per room. The measured difference in heating gas ({h}) is divided over the rooms by their extra hours of heat demand: that division is an estimate, the hours and temperatures are measured.",
     dfNotDivided: "The difference in heating gas ({h}) cannot be explained by heat demand per room: the hours point the other way. Possible causes: a higher water temperature, the radiator without thermostat head, or rooms without a thermostat.",
     bkLast24: "Last 24 hours", bkBurner: "burner", bkPumpOnly: "pump only (waiting)", bkStartsLine: "{n} starts in 24 hours · usually {m} min burning",
@@ -942,12 +954,24 @@ const I18N = {
     ctlSensorOffline: "Presence sensor offline: {n}. The room stays on eco until it works again.",
     ctlSt_heat: "Heating", ctlSt_comfort: "Comfort", ctlSt_eco: "Eco", ctlSt_off: "Off", ctlSt_override: "By hand", ctlSt_window: "Window open", ctlSt_preheat: "Preheating",
     ctlModeLabel: "Automatic control", ctlSeasonLabel: "Season", ctlPlanNone: "No comfort time today",
-    ovWeekLabel: "Gas this week, compared with usual for this weather",
+    ovWeekLabel: "Gas last 7 full days ({from} to {until}), compared with usual for this weather",
+    ovRolling: "This window moves on one day every day.",
+    ovReliab: "Reliability: on days it had not seen, the model was off by {e}% a day on average. Over this period the uncertainty is ±{mg} m³ (±{mp}%).",
+    ovReliabFit: "Uncertainty over this period: ±{mg} m³ (±{mp}%).",
+    ovExtrap: "{n} of these days were colder than any day the model learned from (coldest {t} °C): there the expectation is extrapolated and less certain.",
+    ovDays: "Per day", ovDayRow: "{day}: {g} m³, expected {e} m³ ({d}), {o} °C outside",
+    ovSinceLabel: "Since the last change ({start} to {until})",
+    ovSinceSub: "This is the number to steer on: every day since {start}, not a moving week. Set the start in \"Compare gas from\".",
+    ovSinceNoStart: "No start date yet: set \"Compare gas from\", or wait until control is Active.",
+    ovSinceNoDays: "From {start}: no full day measured yet.",
+    ovSinceOverlap: "Note: some of these days are also in the period the model learned from, so the difference shows smaller than it is.",
+    ovHouse_dhw_off: "Hot water has been off on the boiler since {d}. The model did not know that: what it saves counts as savings here but is not the control's doing.",
+    ovHouse_other: "Change to the house on {d}: not in the model.",
     ovUsed: "{m} m³ used", ovExpected: "{e} m³ expected",
-    ovMore: "More than usual", ovLess: "Less than usual", ovSame: "As usual", ovSpread: "Normal spread",
+    ovMore: "More than usual", ovLess: "Less than usual", ovSame: "As usual", ovSpread: "Within the uncertainty",
     ovNoCtl: "without control", ovCtl: "with control", ovExp: "expected",
     ovNoWeek: "No comparison yet: more heating days are needed first.",
-    ovWhere: "Where does the difference come from?", ovWhereFoot: "m³ this week, estimated from heat demand per room", ovHotWater: "Hot water", ovRest: "Other",
+    ovWhere: "Where does the difference come from? (split, estimated)", ovWhereFoot: "m³ in these 7 days. Split estimated from heat demand per room: no meter measures gas per room.", ovHotWater: "Other gas (cooking and hot water)", ovRest: "Other",
     ovStarts: "Boiler starts", ovPerDd: "per degree day", ovWas: "was {v}", ovFewDays: "too few days counted yet",
     ovCost: "Cost this month", ovCostSub: "heating", ovNow: "now {v} / hour", ovDegree: "1° lower: −{v} / mo",
     ovBench: "Yearly use compared with similar households", ovHome: "Your home",
@@ -2979,13 +3003,76 @@ class HeatingOptimizerPanel extends HTMLElement {
     const anyBefore = rows.some((r) => before(r.day));
     const legend = `<div class="olegend">${anyBefore ? `<span><b style="background:rgba(127,127,127,.32)"></b>${esc(this._t("ovNoCtl"))}</span><span><b style="background:#f57c00"></b>${esc(this._t("ovCtl"))}</span>` : ""}<span><b style="background:var(--primary-text-color);height:3px;width:12px"></b>${esc(this._t("ovExp"))}</span></div>`;
     const big = pct == null ? "–" : `${pct > 0 ? "+" : ""}${pct}%`;
+    const dshort = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { day: "numeric", month: "short" });
+    const label = this._t("ovWeekLabel").replace("{from}", dshort(uw.week_from)).replace("{until}", dshort(uw.week_until));
     return `<div class="ovcard">
-      ${this._oinfo(this._t("ovWeekLabel"), this._weekExplain(uw))}
+      ${this._oinfo(label, this._weekExplain(uw))}
       <div class="obigrow"><div class="obig ${tone === "bad" ? "tone-txt-bad" : tone === "good" ? "tone-txt-good" : ""}">${esc(big)}</div>
         <div class="osub">${esc(this._t("ovUsed").replace("{m}", n(uw.measured_m3)))}<br>${esc(this._t("ovExpected").replace("{e}", n(uw.expected_m3)))}</div>
         <span class="opill ${tone}">${esc(pill)}</span></div>
       <div class="wchart"><div class="wgrid">${grid.join("")}</div>${cols}</div>
       ${legend}
+      <p class="osub">${esc(this._t("ovRolling"))} ${esc(this._reliability(uw))}</p>
+      ${this._houseChanges(uw)}
+      ${this._dayList(uw)}
+      ${this._sinceBlock(entry)}
+    </div>`;
+  }
+
+  /** Model reliability for a comparison: error on unseen days, band, extrapolation. */
+  _reliability(c) {
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const pct = c.margin_pct == null ? "–" : c.margin_pct;
+    let t = (c.model_error_pct != null ? this._t("ovReliab").replace("{e}", n(c.model_error_pct, 1)) : this._t("ovReliabFit"))
+      .replace("{mg}", n(c.margin_m3)).replace("{mp}", pct);
+    const ex = c.extrapolated_days || [];
+    if (ex.length && c.model_outdoor_min != null) t += " " + this._t("ovExtrap").replace("{n}", ex.length).replace("{t}", n(c.model_outdoor_min));
+    return t;
+  }
+
+  _houseChanges(c) {
+    const ch = c.house_changes || [];
+    if (!ch.length) return "";
+    const d = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { day: "numeric", month: "long" });
+    return ch.map((x) => `<p class="osub tone-txt-bad">${esc(this._t(x.kind === "dhw_off" ? "ovHouse_dhw_off" : "ovHouse_other").replace("{d}", d(x.date)))}</p>`).join("");
+  }
+
+  /** The days of a comparison, the one with the largest difference in bold. */
+  _dayList(c) {
+    const rows = c.rows || [];
+    if (!rows.length) return "";
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const day = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "short" });
+    const li = rows.map((r) => {
+      const diff = r.difference ?? r.gas - r.expected;
+      const t = this._t("ovDayRow").replace("{day}", day(r.day)).replace("{g}", n(r.gas)).replace("{e}", n(r.expected))
+        .replace("{d}", `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${n(Math.abs(diff))} m³`).replace("{o}", n(r.outdoor));
+      return `<li class="${r.day === c.largest_day ? "largest" : ""}">${r.day === c.largest_day ? `<b>${esc(t)}</b>` : esc(t)}</li>`;
+    }).join("");
+    return `<details class="odays"><summary class="osub">${esc(this._t("ovDays"))}</summary><ul class="uwdays">${li}</ul></details>`;
+  }
+
+  /** Gas since the last change (compare_from) against the same model. */
+  _sinceBlock(entry) {
+    const s = entry.result?.use_since;
+    if (!s || s.status === "not_gas" || s.status === "no_model") return "";
+    const n = (x, d = 1) => this._fmtNumber(x, d);
+    const d = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(this._lang, { day: "numeric", month: "short" });
+    if (s.status === "no_start") return `<div class="osince"><p class="osub">${esc(this._t("ovSinceNoStart"))}</p></div>`;
+    if (s.status !== "ok") return `<div class="osince"><p class="osub">${esc(this._t("ovSinceNoDays").replace("{start}", d(s.start)))}</p></div>`;
+    const pct = s.difference_pct;
+    const tone = s.within_margin || pct == null ? "mute" : pct >= 15 ? "bad" : pct <= -5 ? "good" : "mute";
+    const pill = s.within_margin ? this._t("ovSpread") : pct == null || Math.abs(pct) < 5 ? this._t("ovSame") : this._t(pct > 0 ? "ovMore" : "ovLess");
+    const big = pct == null ? "–" : `${pct > 0 ? "+" : ""}${pct}%`;
+    return `<div class="osince">
+      <div class="olabel">${esc(this._t("ovSinceLabel").replace("{start}", d(s.start)).replace("{until}", d(s.until)))}</div>
+      <div class="obigrow"><div class="obig ${tone === "bad" ? "tone-txt-bad" : tone === "good" ? "tone-txt-good" : ""}">${esc(big)}</div>
+        <div class="osub">${esc(this._t("ovUsed").replace("{m}", n(s.measured_m3)))}<br>${esc(this._t("ovExpected").replace("{e}", n(s.expected_m3)))}</div>
+        <span class="opill ${tone}">${esc(pill)}</span></div>
+      <p class="osub">${esc(this._t("ovSinceSub").replace("{start}", d(s.start)))} ${esc(this._reliability(s))}</p>
+      ${s.overlaps_model ? `<p class="osub">${esc(this._t("ovSinceOverlap"))}</p>` : ""}
+      ${this._houseChanges(s)}
+      ${this._dayList(s)}
     </div>`;
   }
 
@@ -4172,6 +4259,9 @@ const STYLE = `
   .opill.mute { background: rgba(127,127,127,.12); color: var(--secondary-text-color, #666b72); }
   .opill.warn { background: rgba(217,138,0,.15); color: #c47a00; }
   .obigrow .opill { margin: 0 0 4px auto; }
+  .osince { border-top: 1px solid var(--divider-color, rgba(127,127,127,.25)); margin-top: 14px; padding-top: 12px; }
+  .odays summary { cursor: pointer; margin-top: 6px; }
+  .odays ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
   .wchart { position: relative; display: flex; gap: 8px; height: 140px; margin: 16px 0 24px 34px; }
   .wgrid { position: absolute; inset: 0 0 0 -34px; pointer-events: none; }
   .wgrid span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--divider-color, #e3e5e8); font-size: 10px; color: var(--secondary-text-color, #666b72); padding-top: 1px; }

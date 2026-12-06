@@ -2,7 +2,32 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
-## [Unreleased]
+## [0.18.0-beta.13] - 2026-12-06
+
+### Verbruiksvergelijking
+
+#### Toegevoegd
+- "Sinds de laatste wijziging": gas vanaf een startdatum tegen hetzelfde
+  model, het getal om op te sturen. Datum-entiteit "Verbruik vergelijken
+  vanaf"; die zet zichzelf op de eerste dag dat de regeling op Actief staat.
+- Datum-entiteit "Warm water op ketel uit sinds": een woningwijziging die
+  het model niet kent. De vergelijking meldt hem, want wat dat bespaart komt
+  niet van de regeling.
+- Bij elk percentage de betrouwbaarheid: fout van het model op dagen die het
+  niet kende, de onzekerheid in m³ en %, en dagen kouder dan alle dagen van
+  het model (doorgetrokken).
+- Uitsplitsing per dag onder de grafiek, de dag met het grootste verschil
+  vetgedrukt.
+
+#### Gewijzigd
+- Weekkaart heet "Gas laatste 7 volle dagen (datum t/m datum)" en zegt dat
+  het venster elke dag opschuift.
+- "Normale schommeling" heet "Binnen de onzekerheid", en de band rekent nu
+  ook met de fout op onbekende dagen (95 %, 1,96 × 1,25 × MAE × √n) als die
+  groter is.
+- De verdeling van het verschil heet "verdeling, geschat"; "Warm water" heet
+  "Overig gas (koken en warm water)".
+
 
 ### Volledige overname van tado (zie `docs/TADO_TAKEOVER.md`)
 

@@ -585,6 +585,14 @@
       "room_resume": {
         "name": "Resume now"
       }
+    },
+    "date": {
+      "compare_from": {
+        "name": "Compare gas from"
+      },
+      "dhw_off_from": {
+        "name": "Hot water off on the boiler since"
+      }
     }
   },
   "services": {

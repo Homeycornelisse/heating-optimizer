@@ -399,3 +399,35 @@ async def test_no_analysis_yet_keeps_the_stored_limit(hass: HomeAssistant, freez
     await hass.config.async_set_time_zone("Europe/Amsterdam")
     await control.async_evaluate()
     assert room.limit == 15.5
+
+
+# ------------------------------------------------------------------ gas comparison dates
+
+
+async def test_compare_from_starts_the_first_day_control_is_active(hass: HomeAssistant) -> None:
+    entry, control, ids, _sub, _calls = await setup(hass)
+    store = entry.runtime_data.store
+    control.set_mode("shadow")
+    await control.async_evaluate()
+    assert store.compare_from is None  # shadow is no change to the house
+    control.set_mode("active")
+    await control.async_evaluate()
+    today = dt_util.now().date()
+    assert store.compare_from == today
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ids[f"{entry.entry_id}_compare_from"]).state == today.isoformat()
+
+    # a date set by hand is kept, also when control goes active again
+    await hass.services.async_call(
+        "date", "set_value", {"entity_id": ids[f"{entry.entry_id}_compare_from"], "date": "2026-11-20"}, blocking=True
+    )
+    await control.async_evaluate()
+    assert store.compare_from.isoformat() == "2026-11-20"
+
+    # hot water switched off on the boiler: recorded as a change to the house
+    await hass.services.async_call(
+        "date", "set_value", {"entity_id": ids[f"{entry.entry_id}_dhw_off_from"], "date": "2026-11-28"}, blocking=True
+    )
+    assert store.house_changes == [{"kind": "dhw_off", "date": "2026-11-28"}]
+    assert hass.states.get(ids[f"{entry.entry_id}_dhw_off_from"]).state == "2026-11-28"

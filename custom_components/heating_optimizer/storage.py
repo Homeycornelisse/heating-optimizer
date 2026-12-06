@@ -68,6 +68,34 @@ class HeatingStore:
         """Write now: a reload must not lose a delayed save (e.g. safety limits)."""
         await self._store.async_save(self.data)
 
+    # ------------------------------------------------- comparison and house changes
+
+    @property
+    def compare_from(self) -> date | None:
+        """Start of "since the last change" in the gas comparison."""
+        value = self.data.get("compare_from")
+        return date.fromisoformat(value) if value else None
+
+    async def async_set_compare_from(self, day: date | None) -> None:
+        self.data["compare_from"] = day.isoformat() if day else None
+        await self._store.async_save(self.data)
+
+    @property
+    def house_changes(self) -> list[dict[str, Any]]:
+        """Changes to the house the gas model does not know (e.g. hot water off on the boiler)."""
+        return list(self.data.get("house_changes") or [])
+
+    def house_change(self, kind: str) -> date | None:
+        found = next((c for c in self.house_changes if c.get("kind") == kind), None)
+        return date.fromisoformat(found["date"]) if found else None
+
+    async def async_set_house_change(self, kind: str, day: date | None) -> None:
+        changes = [c for c in self.house_changes if c.get("kind") != kind]
+        if day is not None:
+            changes.append({"date": day.isoformat(), "kind": kind})
+        self.data["house_changes"] = sorted(changes, key=lambda c: c["date"])
+        await self._store.async_save(self.data)
+
     # ------------------------------------------------- daily log (comfort advice)
 
     @property

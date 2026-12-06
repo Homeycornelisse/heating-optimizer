@@ -934,6 +934,11 @@ class ControlManager:
                 continue
             await self._execute(room_id, rc, room, climate, decision, plan, now)
         self.state.dhw_rooms_need = need
+        if self.state.mode == "active" and self.store is not None and "compare_from" not in self.store.data:
+            # "Since the last change" starts the first day the optimizer
+            # steers the thermostats itself (changeable in the date entity).
+            self.store.data["compare_from"] = today.isoformat()
+            self.store.save()
         if self.state.mode != "off" and rows:
             await self._write_csv(rows)
         self._persist()

@@ -50,6 +50,12 @@ class HomeData:
     reference: dict[str, Any] | None = None
     #: After a deliberate reset: learn the next reference from this day on.
     reference_from: date | None = None
+    #: "Since the last change": compare gas against the model from this day.
+    compare_from: date | None = None
+    #: Recorded changes to the house (e.g. hot water switched off on the
+    #: boiler): [{"date": iso, "kind": str}]. Savings from them are not the
+    #: control's.
+    house_changes: list[dict[str, Any]] = field(default_factory=list)
     #: Daily log kept by the integration (see analytics/comfort_advice.py):
     #: per room {iso day: record}, and per day the house's heating gas.
     room_days: dict[str, dict[str, dict[str, float]]] = field(default_factory=dict)
@@ -108,6 +114,8 @@ class HomeResult:
     difference: dict[str, Any] = field(default_factory=dict)
     #: This week's gas against the home's own gas model; see analytics/use_week.py.
     use_week: dict[str, Any] = field(default_factory=dict)
+    #: Gas since ``HomeData.compare_from`` against the same model.
+    use_since: dict[str, Any] = field(default_factory=dict)
     #: This home in a normal year next to similar households (CBS); see analytics/benchmark.py.
     benchmark: dict[str, Any] = field(default_factory=dict)
     #: Complete days found in this run, for the integration's daily log.
@@ -153,6 +161,7 @@ class HomeResult:
             "daily_research": self.daily_research,
             "benchmark": self.benchmark,
             "use_week": self.use_week,
+            "use_since": self.use_since,
             "difference": self.difference,
             "gas_breakdown": self.gas_breakdown,
             "issues": [i.as_dict() for i in self.issues],
@@ -487,15 +496,21 @@ def analyze_home(data: HomeData) -> HomeResult:
     )
     result.benchmark = _benchmark(data, limit_fit) if gas_source else {"status": "not_gas"}
     if gas_source:
-        from .analytics.use_week import week_against_model
+        from .analytics.use_week import since_against_model, week_against_model
 
+        gas_days = [(d, g, sum(o) / len(o)) for d, g, o in raw_days]
+        today = data.now.astimezone(data.tz).date()
+        error = (data.reference or {}).get("validation_error_pct") or getattr(limit_fit, "validation_error_pct", None)
         result.use_week = week_against_model(
-            [(d, g, sum(o) / len(o)) for d, g, o in raw_days],
-            data.now.astimezone(data.tz).date(),
+            gas_days,
+            today,
             reference=data.reference,
             control_activated=data.control_activated,
             limit=limit_fit.limit.value if limit_fit.limit.is_known else DD_BASE,
+            model_error_pct=error,
+            house_changes=data.house_changes,
         )
+        result.use_since = since_against_model(gas_days, data.compare_from, today, result.use_week, data.house_changes)
         from .analytics.difference import explain_difference
 
         result.difference = explain_difference(
@@ -511,6 +526,7 @@ def analyze_home(data: HomeData) -> HomeResult:
         result.use_week["starts"] = starts_against_before(house_with_outdoor, result.use_week)
     else:
         result.use_week = {"status": "not_gas"}
+        result.use_since = {"status": "not_gas"}
     return result
 
 

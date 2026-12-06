@@ -67,8 +67,8 @@ zonder lopende eigen timer heet "overlay van een ander systeem".
 - **Terugleescontrole na 10 minuten** (ongeveer twee pollcycli van de
   tado-integratie). Is dat te kort, dan geeft het valse meldingen; verhogen
   in `const.py` (`VERIFY_AFTER`).
-- **Dagbudget standaard 500**: de open vraag over Auto-Assist is nog niet
-  beantwoord. Met verversen elke 2 uur kost één kamer 12 schrijfacties per
+- **Dagbudget standaard 500**: het account heeft Auto-Assist (20.000 per
+  dag), dus dat past ruim. Met verversen elke 2 uur kost één kamer 12 schrijfacties per
   dag; vijf kamers dus zo'n 60 plus wijzigingen. Zonder Auto-Assist (100 per
   dag, gedeeld met de polls van HA zelf) past dat niet: dan is lokaal
   schrijven nodig.
@@ -79,31 +79,52 @@ zonder lopende eigen timer heet "overlay van een ander systeem".
   gebruikt (dan de harde ondergrens), zoals in de bestaande regeling: de lucht
   is dan te vochtig om het met stoken op te lossen.
 
-## Live testplan (voordat Actief aan mag)
+## Live testplan
 
-1. Zet de hoofdschakelaar op Schaduw en laat 3 dagen lopen.
-   `config/heating_optimizer/control_log.csv` krijgt per kamer en per minuut:
-   stand, grens, wat de optimizer zou schrijven, de werkelijke tado-waarde en
-   of hij geschreven had. De laatste 2000 regels staan ook in de
-   diagnose-export.
-2. Controleer het logboek op "gewijzigd van buiten" en "overlay van een ander
-   systeem". Met Homey LAB op Schaduw horen daar na het opruimen van de
-   MANUAL-overlays van 4 december geen regels meer te verschijnen.
-3. Dodemansknop: zet in Actief de hoofdschakelaar op Uit (of stop HA) en
-   controleer dat elke kamer binnen 180 minuten terugvalt op 15 °C.
-4. Uit: zet één kamer op Uit (melding, kraan uit), daarna op Bewaken (binnen
+Schaduw is in dit huis geen optie: met de optimizer op Schaduw staat alles op
+het tado-vangnet van 15 °C. Daarom direct naar Actief; het CSV-log en het
+logboek lopen in Actief net zo goed.
+
+1. Update, zet Slaapkamer (en eventueel Gang) op Comfort of Eco: kamers
+   waarvan de oude schakelaar uit stond, komen op Bewaken en krijgen dan
+   alleen hun veiligheidsgrens.
+2. Controleer na een uur `config/heating_optimizer/control_log.csv` (laatste
+   2000 regels ook in de diagnose-export): per kamer stand, grens, wat de
+   optimizer schrijft en de werkelijke tado-waarde. Bestaande
+   MANUAL-overlays worden bij de eerste cyclus stil overgenomen.
+3. Controleer het logboek op "gewijzigd van buiten" en "overlay van een ander
+   systeem": met Homey LAB uit horen daar geen regels te verschijnen.
+4. Dodemansknop: zet de hoofdschakelaar op Uit (of stop HA) en controleer
+   dat elke kamer binnen 180 minuten terugvalt op 15 °C.
+5. Uit: zet één kamer op Uit (melding, kraan uit), daarna op Bewaken (binnen
    één minuut een overlay met timer op de grens).
-5. Draai een kraan met de hand: 2 uur respect, regel in het logboek, daarna
+6. Draai een kraan met de hand: 2 uur respect, regel in het logboek, daarna
    hervat. Draai hem onder de grens: direct teruggezet en een melding.
-6. Houd "Schrijfacties vandaag" in de gaten tegen het budget.
+7. Houd "Schrijfacties vandaag" in de gaten tegen het budget (500; met
+   Auto-Assist ruim voldoende).
 
 Acceptatie na 7 dagen Actief: geen kamer onder zijn veiligheidsgrens
 (behalve op Uit), geen MANUAL-overlay buiten kamers op Uit, minder dan 78
 ketelstarts per dag.
 
-## Nog niet gebouwd
+## Verbruiksvergelijking
 
-Het deel "Verbruiksvergelijking" van de spec (labels van het weekvenster,
-uitsplitsing per dag, "verdeling, geschat", hernoemen van warm water, meting
-"sinds laatste wijziging", betrouwbaarheid bij elk percentage, datum warm
-water uit als woningwijziging) is een apart onderdeel en volgt los.
+Rekenwerk in `heating_core/analytics/use_week.py` (`week_against_model`,
+`since_against_model`, `uncertainty_m3`), getest in
+`tests/core/test_use_week.py`.
+
+- **Venster**: de laatste 7 volle dagen, schuivend. De kaart noemt de data.
+- **Sinds de laatste wijziging**: alle dagen vanaf "Verbruik vergelijken
+  vanaf" (standaard de eerste dag op Actief) tegen hetzelfde model. Dit is
+  het getal om op te sturen; een schuivende week mengt dagen voor en na een
+  wijziging.
+- **Onzekerheid**: de grootste van de spreiding op de leerdagen en de fout
+  op onbekende dagen (`validation_error_pct`, bij jou 44,7 %). Met
+  σ ≈ 1,25 × MAE is de 95 %-band van n dagen `1,96 × 1,25 × MAE × √n`.
+  Bij 44,7 % en 3 m³ per dag is dat over 7 dagen ±9 m³ (±41 %), over 30
+  dagen ±18 m³ (±20 %): pas na een paar weken zegt een verschil iets.
+- **Woningwijziging**: "Warm water op ketel uit sinds" wordt bij elke
+  vergelijking gemeld die later eindigt dan het model. Het model kent die
+  wijziging niet; de besparing ervan telt mee maar is niet van de regeling.
+- **Verdeling, geschat**: geen meter meet gas per ruimte; de verdeling
+  volgt de uren warmtevraag.

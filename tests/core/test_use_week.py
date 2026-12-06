@@ -65,3 +65,58 @@ def test_starts_per_degree_day_week_against_before():
     assert r["week_days"] == 6 and r["before_days"] == 6
     assert r["before_per_degree_day"] == 4.0 and r["week_per_degree_day"] == 6.0 and r["difference_pct"] == 50
     assert starts_against_before({"2026-11-26": {"starts": 1, "outdoor": 3.0}}, uw)["status"] == "too_few_days"
+
+
+# --- the spec "Verbruiksvergelijking" (6 Dec 2026) ---------------------------------------------
+
+
+def test_uncertainty_uses_the_error_on_unseen_days_when_larger():
+    from heating_core.analytics.use_week import uncertainty_m3
+
+    model = {"rmse": 0.1}
+    # 7 days, 21 m³ expected, 44.7 % error per day: MAE 1.34 m³/day -> 1.96 × 1.25 × 1.34 × √7
+    assert uncertainty_m3(model, 21.0, 7, 44.7) == pytest.approx(1.96 * 1.25 * 0.447 * 3.0 * 7 ** 0.5, rel=1e-6)
+    assert uncertainty_m3(model, 21.0, 7, None) == pytest.approx(1.96 * 0.1 * 7 ** 0.5, rel=1e-6)
+    assert uncertainty_m3(model, 0.0, 0, 44.7) == 0.0
+
+
+def test_week_reports_reliability_largest_day_and_extrapolation():
+    start = TODAY - timedelta(days=10)
+    data = house(extra=lambda d: 0.6 if d >= start else 0.0)
+    cold = TODAY - timedelta(days=2)
+    data = [(d, g + (0.2 * 3 if d == cold else 0.0), o - 3.0 if d == cold else o) for d, g, o in data]
+    r = week_against_model(data, TODAY, control_activated=start, limit=13.0, model_error_pct=44.7)
+    assert r["model_error_pct"] == 44.7 and r["margin_pct"] > 0
+    assert r["extrapolated_days"] == [cold.isoformat()]  # -1 °C, colder than every model day (2 °C)
+    assert r["largest_day"] in {row["day"] for row in r["rows"]} and all("difference" in row for row in r["rows"])
+    # a big error on unseen days makes a real difference "within the uncertainty"
+    assert r["within_margin"]
+
+
+def test_since_the_last_change_counts_every_day_from_the_start():
+    from heating_core.analytics.use_week import since_against_model
+
+    start = TODAY - timedelta(days=10)
+    data = house(extra=lambda d: -0.5 if d >= start else 0.0)
+    uw = week_against_model(data, TODAY, control_activated=start, limit=13.0)
+    s = since_against_model(data, start, TODAY, uw)
+    assert s["status"] == "ok" and s["days"] == 10 and s["start"] == start.isoformat()
+    assert s["difference_m3"] == pytest.approx(-5.0, abs=0.05) and not s["overlaps_model"]
+    assert since_against_model(data, None, TODAY, uw)["status"] == "no_start"
+    assert since_against_model(data, TODAY, TODAY, uw)["status"] == "no_days"
+    assert since_against_model(data, start, TODAY, {"status": "no_model"})["status"] == "no_model"
+    early = since_against_model(data, start - timedelta(days=5), TODAY, uw)
+    assert early["overlaps_model"]
+
+
+def test_hot_water_off_is_reported_as_a_change_to_the_house():
+    from heating_core.analytics.use_week import since_against_model
+
+    start = TODAY - timedelta(days=10)
+    data = house()
+    changes = [{"kind": "dhw_off", "date": (TODAY - timedelta(days=4)).isoformat()},
+               {"kind": "dhw_off", "date": (start - timedelta(days=20)).isoformat()}]  # inside the model period
+    uw = week_against_model(data, TODAY, control_activated=start, limit=13.0, house_changes=changes)
+    assert [c["date"] for c in uw["house_changes"]] == [changes[0]["date"]]
+    s = since_against_model(data, start, TODAY, uw, changes)
+    assert [c["kind"] for c in s["house_changes"]] == ["dhw_off"]
