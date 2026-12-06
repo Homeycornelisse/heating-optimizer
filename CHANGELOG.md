@@ -2,6 +2,48 @@
 
 Alle noemenswaardige wijzigingen. Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), versies volgens SemVer.
 
+## [Unreleased]
+
+### Volledige overname van tado (zie `docs/TADO_TAKEOVER.md`)
+
+#### Toegevoegd
+- Stand per kamer (select): Comfort, Eco, Bewaken, Uit. Vervangt de
+  schakelaar "Automatische regeling" (aan wordt automatisch, uit wordt
+  Bewaken). Een nieuwe kamer start op Bewaken.
+- Veiligheidsgrens per kamer: laagste veilige temperatuur + 0,5 °C, naar
+  boven afgerond op de stap van de kraan, minimaal 12 °C (instelbaar per
+  kamer). Stijgt direct, zakt hooguit één keer per dag (standaard 04:00).
+  Elke stand behalve Uit schrijft minimaal deze grens. Sensor
+  "Veiligheidsgrens" met het voorstel van vandaag.
+- tado krijgt overlays met een timer (`tado.set_climate_timer`, standaard
+  180 minuten) die ververst worden als er minder dan 60 minuten over is. Valt
+  Home Assistant uit, dan valt elke kamer terug op het tado-schema.
+- Handmatige ingreep: 2 uur respect (instelbaar), sensor "Hervat om", knop
+  "Nu hervatten". Onder de veiligheidsgrens wordt de grens direct
+  teruggezet.
+- Wijzigingen van buiten en overlays van andere systemen komen in het
+  logboek (ook het HA-logboek), ook in Schaduw.
+- Terugleescontrole na elke schrijfactie, één nieuwe poging, daarna een
+  melding.
+- Dagbudget voor schrijfacties (sensor "Schrijfacties vandaag"); boven 80 %
+  alleen nog verhogingen van de veiligheidsgrens.
+- Meldingen: grens doorbroken, schrijven mislukt, quotum bijna op,
+  handmatig onder de grens, kamer op Uit, overlay van een ander systeem
+  (cooldown 6 uur per kamer en soort; standaard aan).
+- `config/heating_optimizer/control_log.csv`: per kamer en per cyclus wat
+  de optimizer (zou) schrijven naast de werkelijke tado-waarde; laatste
+  regels ook in de diagnose-export.
+
+#### Gewijzigd
+- "Maximaal aantal wijzigingen per dag" geldt nu per kamer.
+- Regeling uitzetten schrijft niets meer naar tado: de timers lopen af.
+  Thermostaten zonder timer gaan zoals voorheen terug naar hun eigen schema.
+- Een kamer zonder comfortbron krijgt eco in plaats van niets.
+
+#### Opgelost
+- Herladen van de integratie verloor opgeslagen gegevens die nog niet
+  waren weggeschreven.
+
 ## [0.18.0-beta.1] - 2026-11-30
 
 Eerste bèta na de engineering audit. Bevat de audit (`docs/ENGINEERING_AUDIT.md`)

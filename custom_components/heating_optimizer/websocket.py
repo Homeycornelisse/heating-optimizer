@@ -69,6 +69,16 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
         on, nxt, source = ci["on"], ci["next"], ci["source"]
         rooms[room_id] = {
             "enabled": room.enabled,
+            "room_mode": room.option,
+            "automatic": room.mode == "auto",
+            "hold": room.hold,
+            "safety_limit": room.limit,
+            "safety_limit_computed": room.limit_computed,
+            "lowest_safe_temperature": room.t_safe,
+            "timer": control.uses_timer(rc),
+            "overlay_until": room.overlay_until.isoformat() if room.overlay_until else None,
+            "foreign_overlay": room.foreign_overlay,
+            "changes_today": room.changes_today,
             "comfort": room.comfort,
             "eco": room.eco,
             "allowed_drop": room.allowed_drop,
@@ -109,7 +119,10 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "reading": room.reading,
             "window_open_since": room.window_open_since.isoformat() if room.window_open_since else None,
             "entities": {
-                "enabled": eid(f"{room_id}_control_enabled"),
+                "enabled": eid(f"{room_id}_room_mode"),
+                "room_mode": eid(f"{room_id}_room_mode"),
+                "safety_limit": eid(f"{room_id}_safety_limit"),
+                "resume_at": eid(f"{room_id}_resume_at"),
                 "comfort": eid(f"{room_id}_comfort_temperature"),
                 "eco": eid(f"{room_id}_eco_temperature"),
                 "allowed_drop": eid(f"{room_id}_allowed_drop"),
@@ -129,6 +142,10 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
         "dhw": _dhw_payload(hass, control),
         "activated": control.store.activated.isoformat() if control.store and control.store.activated else None,
         "changes_today": st.changes_today,
+        "writes_today": st.writes_today,
+        "write_budget": st.write_budget,
+        "overlay_min": st.overlay_min,
+        "resume_after_min": st.resume_after_min,
         "max_changes_per_day": st.max_changes_per_day,
         "max_temperature": st.max_temperature,
         "min_interval_min": st.min_interval_min,
@@ -142,6 +159,11 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
             "max_changes_per_day": eid("max_changes_per_day"),
             "default_preheat_min": eid("default_preheat"),
             "max_offset": eid("max_offset"),
+            "overlay_duration": eid("overlay_duration"),
+            "resume_after": eid("resume_after"),
+            "write_budget": eid("write_budget"),
+            "limit_drop_hour": eid("limit_drop_hour"),
+            "writes_today": eid("writes_today"),
         },
         "rooms": rooms,
         "log": list(st.log)[:30],
@@ -149,9 +171,11 @@ def _control_payload(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) ->
 
 
 def _platform(suffix: str) -> str:
-    if suffix in ("control_mode", "season_mode"):
+    if suffix in ("control_mode", "season_mode") or suffix.endswith("room_mode"):
         return "select"
-    if suffix.endswith(("control_enabled", "compensation", "heat_on_presence", "eco_on_absence")):
+    if suffix.endswith(("safety_limit", "resume_at", "writes_today")):
+        return "sensor"
+    if suffix.endswith(("compensation", "heat_on_presence", "eco_on_absence")):
         return "switch"
     return "number"
 

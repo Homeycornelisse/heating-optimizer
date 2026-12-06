@@ -36,7 +36,17 @@ CONF_AWAY_DELAY: Final = "away_delay_minutes"
 CONF_NOTIFY_ENTITIES: Final = "notify_entities"
 CONF_NOTIFY_SERVICE: Final = "notify_service"
 CONF_NOTIFY_TYPES: Final = "notify_types"
-NOTIFY_TYPES: Final = ("sensor", "mould", "window", "control", "weekly", "airing")
+NOTIFY_TYPES: Final = (
+    "sensor", "mould", "window", "control", "weekly", "airing",
+    # full takeover of the thermostats
+    "limit_breached", "write_failed", "quota", "override_below_limit", "room_off", "foreign_overlay",
+)
+#: kinds added with the full takeover: switched on once for existing installs
+TAKEOVER_NOTIFY_TYPES: Final = (
+    "limit_breached", "write_failed", "quota", "override_below_limit", "room_off", "foreign_overlay",
+)
+#: cooldown per room and per kind for the takeover notifications
+TAKEOVER_ALERT_REPEAT: Final = timedelta(hours=6)
 #: Airing: a room that was at or below its target counts as aired after this drop.
 AIRING_FRESH_AIR_DROP: Final = 1.0
 DEFAULT_AWAY_DELAY: Final = 15
@@ -157,6 +167,29 @@ NO_EFFECT_PAUSE: Final = timedelta(hours=6)  # then ask no heat for this long
 NO_EFFECT_MIN_DEMAND: Final = 90.0  # % heat request that counts as "full"
 STARTUP_HOLD: Final = timedelta(minutes=15)  # no commands before the first analysis (max)
 CONTROL_TICK: Final = timedelta(minutes=1)
+
+# --- full takeover: the optimizer is the only writer ------------------------
+#: tado overlays with a timer: when HA stops, every room falls back to the
+#: tado schedule (the safety net) within this time
+DEFAULT_OVERLAY_MIN: Final = 180
+#: refresh an own overlay once less than this is left
+OVERLAY_REFRESH_MIN: Final = 60
+#: a manual change is respected this long, then the optimizer takes over
+DEFAULT_RESUME_AFTER_MIN: Final = 120
+#: a setpoint change this soon after an own write is not a manual change
+OWN_WRITE_GRACE: Final = timedelta(minutes=2)
+#: read back after a write (about two tado poll cycles)
+VERIFY_AFTER: Final = timedelta(minutes=10)
+#: room below its safety limit this long while the setpoint is above it
+LIMIT_BREACH_AFTER: Final = timedelta(minutes=30)
+#: an overlay this long past the end of our own timer is someone else's
+FOREIGN_OVERLAY_GRACE: Final = timedelta(minutes=15)
+#: own API writes per day (shared tado quota); above 80 % only limit raises
+DEFAULT_WRITE_BUDGET: Final = 500
+DEFAULT_LIMIT_DROP_HOUR: Final = 4
+DEFAULT_HARD_MIN: Final = 12.0
+CONTROL_CSV: Final = "control_log.csv"
+CONTROL_CSV_MAX_BYTES: Final = 5_000_000
 EVENT_CONTROL_ACTION: Final = "heating_optimizer_control_action"
 
 PANEL_URL: Final = "heating-optimizer"

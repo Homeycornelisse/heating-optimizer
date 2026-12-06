@@ -22,6 +22,13 @@ def climate_attrs(setpoint, current=16.0):
     }
 
 
+def age_last_write(control, room_id: str, minutes: float = 3) -> None:
+    """A change right after an own write is not judged yet: move our write back."""
+    room = control.state.room(room_id)
+    if room.last_command_at is not None:
+        room.last_command_at -= timedelta(minutes=minutes)
+
+
 async def setup(hass: HomeAssistant):
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(16.0))
     hass.states.async_set(
@@ -106,7 +113,8 @@ async def test_manual_change_pauses_the_room(hass: HomeAssistant) -> None:
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[0].context)
     await hass.async_block_till_done()
 
-    # Someone sets 22 °C in the app: different context, different value.
+    # Someone sets 22 °C in the app, more than 2 minutes after our own write.
+    age_last_write(control, sub)
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(22.0), context=Context())
     await hass.async_block_till_done()
     room = control.state.room(sub)
@@ -120,19 +128,25 @@ async def test_manual_change_pauses_the_room(hass: HomeAssistant) -> None:
     assert len(calls) == 2 and calls[1].data["temperature"] == 20.0
 
 
-async def test_room_switch_off_and_daily_limit(hass: HomeAssistant) -> None:
+async def test_room_mode_monitor_and_daily_limit(hass: HomeAssistant) -> None:
     entry, calls, ids, sub = await setup(hass)
     control = entry.runtime_data.control
-    await hass.services.async_call("switch", "turn_off", {"entity_id": ids[f"{entry.entry_id}_{sub}_control_enabled"]}, blocking=True)
+    select = ids[f"{entry.entry_id}_{sub}_room_mode"]
+    await control.async_evaluate()
+    assert hass.states.get(select).state == "comfort"  # automatic, schedule is on
+    await hass.services.async_call("select", "select_option", {"entity_id": select, "option": "monitor"}, blocking=True)
     control.state.mode = "active"
     await control.async_evaluate()
-    assert calls == []
+    # monitor: only the safety limit (unknown lowest safe temperature: the 12 °C minimum)
+    assert calls[-1].data == {"entity_id": "climate.bedroom", "temperature": 12.0}
+    assert control.state.room(sub).decision.reason == "monitor"
+    hass.states.async_set("climate.bedroom", "heat", climate_attrs(12.0), context=calls[-1].context)
 
     control.state.max_changes_per_day = 0
-    # turning the room on evaluates at once
-    await hass.services.async_call("switch", "turn_on", {"entity_id": ids[f"{entry.entry_id}_{sub}_control_enabled"]}, blocking=True)
+    # back to automatic: evaluates at once, but the daily limit holds the change back
+    await hass.services.async_call("select", "select_option", {"entity_id": select, "option": "comfort"}, blocking=True)
     await hass.async_block_till_done()
-    assert calls == []
+    assert len(calls) == 1
     assert control.state.room(sub).pause_reason == "daily_limit"
 
 
@@ -377,7 +391,8 @@ async def test_own_weekly_schedule_via_websocket(hass: HomeAssistant, hass_ws_cl
     sub = next(iter(entry.subentries))
     control.set_mode("active")
     await control.async_evaluate()
-    assert control.state.room(sub).decision.reason == "not_configured"
+    # no comfort source yet: eco only (every room keeps at least its safety limit)
+    assert control.state.room(sub).decision.reason == "eco"
 
     week = [[["06:30", "8:30"], ["17:00", "22:30"]]] * 5 + [[], [["22:00", "07:00"]]]
     await client.send_json({"id": 1, "type": "heating_optimizer/set_schedule", "room_id": sub, "week": week})
@@ -402,11 +417,11 @@ async def test_own_weekly_schedule_via_websocket(hass: HomeAssistant, hass_ws_cl
     await hass.async_block_till_done()
     assert entry.runtime_data.control.own_schedule(sub)[0][0] == ["06:30", "08:30"]
 
-    # removing it: back to "not configured"
+    # removing it: back to eco only
     await client.send_json({"id": 4, "type": "heating_optimizer/set_schedule", "room_id": sub, "week": None})
     msg = await client.receive_json()
     assert msg["success"]
-    assert entry.runtime_data.control.state.room(sub).decision.reason == "not_configured"
+    assert entry.runtime_data.control.state.room(sub).decision.reason == "eco"
 
 
 async def test_presence_per_room(hass: HomeAssistant, freezer) -> None:
@@ -844,7 +859,8 @@ async def test_thermostat_switched_off_while_away_resumes_when_home(hass: HomeAs
     hass.states.async_set("climate.bedroom", "heat", climate_attrs(20.0), context=calls[0].context)
     await hass.async_block_till_done()
 
-    # leaving: another automation switches the thermostat off at once
+    # leaving: another automation switches the thermostat off
+    age_last_write(control, sub)
     hass.states.async_set("person.me", "not_home")
     off = {**climate_attrs(5.0), "hvac_action": "off"}
     hass.states.async_set("climate.bedroom", "off", off, context=Context())

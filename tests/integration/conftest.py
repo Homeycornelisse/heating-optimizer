@@ -19,3 +19,16 @@ def control_without_waiting_for_analysis(request, monkeypatch):
     from custom_components.heating_optimizer.control import ControlManager
 
     monkeypatch.setattr(ControlManager, "analysis_ready", property(lambda self: True))
+
+
+@pytest.fixture(autouse=True)
+def rooms_start_automatic(request, monkeypatch):
+    """Most tests are about automatic comfort/eco: rooms start as if the old
+    "automatic control" switch was on. A new room really starts on "monitor";
+    tests marked ``default_room_mode`` see that."""
+    if "default_room_mode" in request.keywords:
+        return
+    from custom_components.heating_optimizer.select import RoomModeSelect
+
+    original = RoomModeSelect._migrate_switch
+    monkeypatch.setattr(RoomModeSelect, "_migrate_switch", lambda self: original(self) or "auto")

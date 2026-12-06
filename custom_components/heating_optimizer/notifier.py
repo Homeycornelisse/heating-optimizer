@@ -28,6 +28,12 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "control": ("Automatische regeling: {reason}", "{room}: {reason}. Bekijk het logboek in Heating Optimizer."),
         "weekly": ("Heating Optimizer: je week", "{body}"),
         "airing": ("{room} is gelucht", "Het is nu {temp} °C (doel {target} °C). Je kunt {opening} weer dichtdoen."),
+        "limit_breached": ("{room} blijft onder de veiligheidsgrens", "Het is {temp} °C, al {minutes} minuten onder de veiligheidsgrens van {limit} °C, terwijl de kraan hoger staat. Kijk of er een raam openstaat, of de ketel in storing staat of de waterdruk te laag is."),
+        "write_failed": ("{room}: instellen mislukt", "De kraan nam {value} niet over, ook niet na een tweede poging. Mogelijk is de tado-cloud onbereikbaar of het quotum op."),
+        "quota": ("Heating Optimizer: tado-quotum bijna op", "Vandaag {count} van de {budget} schrijfacties gebruikt. Tot middernacht worden alleen nog verhogingen van de veiligheidsgrens geschreven. Kijk of andere systemen (apps, Homey) hetzelfde tado-account te vaak bevragen."),
+        "override_below_limit": ("{room} met de hand onder de veiligheidsgrens", "Iemand zette de kraan op {value}, onder de veiligheidsgrens van {limit} °C. De grens is direct teruggezet; boven de grens wordt een handmatige keuze gerespecteerd."),
+        "room_off": ("{room} staat op Uit", "De kraan staat uit (alleen vorstbeveiliging) en zakt onder de veiligheidsgrens. Dat blijft zo tot je een andere stand kiest."),
+        "foreign_overlay": ("{room}: een ander systeem stuurt mee", "De kraan staat op {value} met een overlay die niet van Heating Optimizer komt. Kijk welke app, Homey of automatisering naar tado schrijft."),
         "test": ("Heating Optimizer: testmelding", "Meldingen werken. Je krijgt alleen bericht als er iets aan de hand is."),
     },
     "en": {
@@ -37,6 +43,12 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "control": ("Automatic control: {reason}", "{room}: {reason}. See the log in Heating Optimizer."),
         "weekly": ("Heating Optimizer: your week", "{body}"),
         "airing": ("{room} has been aired", "It is now {temp} °C (target {target} °C). You can close {opening} again."),
+        "limit_breached": ("{room} stays below its safety limit", "It is {temp} °C, {minutes} minutes below the safety limit of {limit} °C while the valve is set higher. Check for an open window, a boiler fault or low water pressure."),
+        "write_failed": ("{room}: setting failed", "The valve did not take over {value}, also not after a second try. The tado cloud may be unreachable or the quota used up."),
+        "quota": ("Heating Optimizer: tado quota nearly used", "{count} of {budget} writes used today. Until midnight only safety limit raises are written. Check whether other systems (apps, Homey) poll the same tado account too often."),
+        "override_below_limit": ("{room} set below its safety limit by hand", "Someone set the valve to {value}, below the safety limit of {limit} °C. The limit was restored at once; above the limit a manual choice is respected."),
+        "room_off": ("{room} is off", "The valve is off (frost protection only) and goes below the safety limit. It stays that way until you choose another mode."),
+        "foreign_overlay": ("{room}: another system steers it too", "The valve is at {value} with an overlay that does not come from Heating Optimizer. Check which app, Homey or automation writes to tado."),
         "test": ("Heating Optimizer: test notification", "Notifications work. You only get a message when something needs attention."),
     },
 }
@@ -44,11 +56,19 @@ REASONS = {
     "nl": {
         "daily_limit": "daglimiet aan wijzigingen bereikt",
         "error": "thermostaat kon niet worden ingesteld",
+        "budget": "dagbudget aan schrijfacties bereikt",
+        "restore_limit": "veiligheidsgrens terugzetten mislukt",
+        "room_off": "uitzetten mislukt",
+        "refresh": "verversen van de timer mislukt",
         "no_effect": "de radiator gaf 3 uur geen warmte terwijl erom werd gevraagd; de regeling vraagt 6 uur geen warmte meer voor deze ruimte, zodat de ketel niet voor niets draait. Controleer ventiel en ontluchting",
     },
     "en": {
         "daily_limit": "daily limit of changes reached",
         "error": "could not set the thermostat",
+        "budget": "daily write budget reached",
+        "restore_limit": "restoring the safety limit failed",
+        "room_off": "switching off failed",
+        "refresh": "refreshing the timer failed",
         "no_effect": "the radiator gave no heat for 3 hours while heat was asked; control asks no heat for this room for 6 hours, so the boiler does not run for nothing. Check the valve and bleed the radiator",
     },
 }
@@ -107,12 +127,14 @@ class Notifier:
         if self.store is not None:
             self.store.clear_alert(key)
 
-    async def async_alert(self, kind: str, key: str, params: dict[str, Any]) -> bool:
+    async def async_alert(
+        self, kind: str, key: str, params: dict[str, Any], *, repeat: timedelta | None = None
+    ) -> bool:
         if not self.enabled or (kind not in self.types and kind != "test"):
             return False
         now = dt_util.utcnow()
         last = self.store.last_alert(key) if self.store is not None else None
-        if last is not None and now - last < ALERT_REPEAT:
+        if last is not None and now - last < (repeat or ALERT_REPEAT):
             return False
         if "reason" in params:
             params = {**params, "reason": REASONS[self.lang].get(params["reason"], params["reason"])}

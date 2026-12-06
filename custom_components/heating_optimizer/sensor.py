@@ -313,6 +313,7 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data.coordinator
     async_add_entities(HomeSensor(coordinator, d) for d in HOME_SENSORS)
+    async_add_entities([WritesTodaySensor(entry)])
     for sub in entry.subentries.values():
         if sub.subentry_type != SUBENTRY_ROOM:
             continue
@@ -320,6 +321,8 @@ async def async_setup_entry(
             [
                 *(RoomSensor(coordinator, sub.subentry_id, sub.title, d) for d in ROOM_SENSORS),
                 RoomControlSensor(entry, sub.subentry_id, sub.title),
+                SafetyLimitSensor(entry, sub.subentry_id, sub.title),
+                ResumeAtSensor(entry, sub.subentry_id, sub.title),
             ],
             config_subentry_id=sub.subentry_id,
         )
@@ -474,6 +477,8 @@ class RoomControlSensor(RoomEntity, SensorEntity):
         return {
             "mode": self._control.state.mode,
             "room_enabled": room.enabled,
+            "room_mode": room.option,
+            "safety_limit": room.limit,
             "reason": d.reason if d else None,
             "command": d.command if d else None,
             "offset": round(d.offset, 2) if d and d.offset is not None else None,
@@ -485,4 +490,93 @@ class RoomControlSensor(RoomEntity, SensorEntity):
             "paused_until": room.paused_until.isoformat() if room.paused_until else None,
             "pause_reason": room.pause_reason,
             "details": d.details if d else None,
+        }
+
+
+class _ControlSensor(SensorEntity):
+    _control: Any
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._control.add_listener(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        return True
+
+
+class SafetyLimitSensor(RoomEntity, _ControlSensor):
+    """The active safety limit ("veiligheidsgrens"): no mode but "off" goes below it.
+
+    Lowest safe room temperature + 0.5 °C, rounded up to the valve's step,
+    at least the hard minimum. Rises at once, falls at most once a day.
+    """
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, entry: HeatingOptimizerConfigEntry, room_id: str, name: str) -> None:
+        super().__init__(entry.runtime_data.coordinator, room_id, name, "safety_limit")
+        self._control = entry.runtime_data.control
+        self._room_id = room_id
+
+    @property
+    def native_value(self) -> float | None:
+        return self._control.state.room(self._room_id).limit
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        room = self._control.state.room(self._room_id)
+        r = room.ratchet
+        return {
+            "proposal_today": r.proposal,
+            "computed_now": room.limit_computed,
+            "lowest_safe_temperature": room.t_safe,
+            "hard_minimum": room.hard_min,
+            "last_raised": r.raised_at.isoformat() if r.raised_at else None,
+            "last_lowered_day": r.last_drop.isoformat() if r.last_drop else None,
+        }
+
+
+class ResumeAtSensor(RoomEntity, _ControlSensor):
+    """When the optimizer takes over again after a manual change."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, entry: HeatingOptimizerConfigEntry, room_id: str, name: str) -> None:
+        super().__init__(entry.runtime_data.coordinator, room_id, name, "resume_at")
+        self._control = entry.runtime_data.control
+        self._room_id = room_id
+
+    @property
+    def native_value(self):
+        return self._control.state.room(self._room_id).paused_until
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"reason": self._control.state.room(self._room_id).pause_reason}
+
+
+class WritesTodaySensor(HomeEntity, _ControlSensor):
+    """Own writes to the thermostats today (tado shares one API quota)."""
+
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(self, entry: HeatingOptimizerConfigEntry) -> None:
+        super().__init__(entry.runtime_data.coordinator, "writes_today")
+        self._control = entry.runtime_data.control
+
+    @property
+    def native_value(self) -> int:
+        return self._control.state.writes_today
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        st = self._control.state
+        budget = int(st.write_budget)
+        return {
+            "budget": budget,
+            "share": round(st.writes_today / budget, 3) if budget else None,
+            "limit_raises_only": budget > 0 and st.writes_today >= 0.8 * budget,
         }

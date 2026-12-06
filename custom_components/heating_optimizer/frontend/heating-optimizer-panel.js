@@ -260,6 +260,9 @@ const I18N = {
     tadoNote: "Cloudthermostaten zoals Tado hebben een limiet op het aantal opdrachten per dag. Houd het maximum ruim onder die limiet.",
     changesToday: "Wijzigingen vandaag", actionLog: "Logboek regeling", noActions: "Nog geen acties.",
     log_paused: "gepauzeerd", log_skipped: "overgeslagen", log_error: "fout bij instellen", log_protect: "beschermd: geen warmte meer gevraagd",
+    log_external_change: "gewijzigd van buiten", log_foreign_overlay: "overlay van een ander systeem", log_write_failed: "niet overgenomen",
+    log_limit: "veiligheidsgrens", log_mode: "stand gekozen", log_resumed: "hervat",
+    roomMode: "Stand van deze kamer", rm_comfort: "Comfort", rm_eco: "Eco", rm_monitor: "Bewaken", rm_off: "Uit",
     needSchedule: "Deze ruimte heeft nog geen comforttijd. Maak hier een weekschema. Of kies twee tijd-entiteiten (bijvoorbeeld bedtijd en opstaantijd) of een Schema-helper via Instellingen → Apparaten en diensten → Heating Optimizer → ruimte → opnieuw configureren.",
     pausedUntil: "Gepauzeerd tot", resume: "Hervat",
     fromTimes: "uit tijd-entiteiten", noComfortToday: "geen comforttijd (begin en eind gelijk)", fromSchedule: "uit schema", fromOwn: "uit eigen weekschema",
@@ -555,6 +558,9 @@ const I18N = {
     tadoNote: "Cloud thermostats such as Tado limit the number of commands per day. Keep the maximum well below that limit.",
     changesToday: "Changes today", actionLog: "Control log", noActions: "No actions yet.",
     log_paused: "paused", log_skipped: "skipped", log_error: "error while setting", log_protect: "protected: no more heat requested",
+    log_external_change: "changed from elsewhere", log_foreign_overlay: "overlay of another system", log_write_failed: "not taken over",
+    log_limit: "safety limit", log_mode: "mode chosen", log_resumed: "resumed",
+    roomMode: "Mode of this room", rm_comfort: "Comfort", rm_eco: "Eco", rm_monitor: "Monitor", rm_off: "Off",
     needSchedule: "This room has no comfort time yet. Create a weekly schedule here. Or pick two time entities (e.g. bedtime and wake-up time) or a Schedule helper via Settings → Devices & services → Heating Optimizer → room → reconfigure.",
     pausedUntil: "Paused until", resume: "Resume",
     fromTimes: "from time entities", noComfortToday: "no comfort time (start equals end)", fromSchedule: "from schedule", fromOwn: "from own weekly schedule",
@@ -1283,12 +1289,12 @@ class HeatingOptimizerPanel extends HTMLElement {
     const unconfigured = !this._hasComfortSource(c);
     const warn = c.paused_until || c.no_effect_until ? this._pauseLine(room, c) : (c.comfort_problems || []).length ? this._probLine(c) : "";
     return `
-      <div class="rcard ${c.enabled && mode !== "off" ? "" : "dim"}">
+      <div class="rcard ${c.room_mode !== "off" && mode !== "off" ? "" : "dim"}">
         <div class="rchead">
           <span class="rcname">${esc(room.name)}</span>
           <span class="liveopen" data-open-room="${esc(room.room_id)}">${this._openIcon(room)}</span>
           ${this._batteryIcon(room)}
-          <label class="sw" title="${esc(this._t("control"))}"><input type="checkbox" data-act="toggle" data-entity="${esc(c.entities.enabled || "")}" ${c.enabled ? "checked" : ""}><span></span></label>
+          <select class="rmode" title="${esc(this._t("roomMode"))}" data-act="roommode" data-entity="${esc(c.entities.room_mode || "")}">${["comfort", "eco", "monitor", "off"].map((o) => `<option value="${o}" ${c.room_mode === o ? "selected" : ""}>${esc(this._t("rm_" + o))}</option>`).join("")}</select>
           <button class="iconbtn" data-modal="room" data-room="${esc(room.room_id)}" title="${esc(this._t("settings"))}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>
         </div>
         <div class="rcbody">
@@ -1617,6 +1623,8 @@ class HeatingOptimizerPanel extends HTMLElement {
         await this._hass.callService("select", "select_option", { entity_id: el.dataset.entity, option: el.dataset.val });
       } else if (act === "num" && el.dataset.entity && el.value !== "") {
         await this._hass.callService("number", "set_value", { entity_id: el.dataset.entity, value: Number(el.value) });
+      } else if (act === "roommode" && el.dataset.entity) {
+        await this._hass.callService("select", "select_option", { entity_id: el.dataset.entity, option: el.value });
       } else if (act === "toggle" && el.dataset.entity) {
         await this._hass.callService("switch", el.checked ? "turn_on" : "turn_off", { entity_id: el.dataset.entity });
       } else if (act === "resume") {
@@ -2767,7 +2775,7 @@ class HeatingOptimizerPanel extends HTMLElement {
       this._render();
     }));
     this.shadowRoot.querySelectorAll("[data-act]").forEach((el) => {
-      const ev = el.tagName === "INPUT" ? "change" : "click";
+      const ev = el.tagName === "INPUT" || el.tagName === "SELECT" ? "change" : "click";
       el.addEventListener(ev, (e) => {
         e.stopPropagation();
         if (el.tagName === "BUTTON") e.preventDefault();
@@ -3157,6 +3165,7 @@ const STYLE = `
   .rcicons { margin-left: auto; display: inline-flex; gap: 4px; color: var(--secondary-text-color); }
   .rcicons ha-icon { --mdc-icon-size: 18px; }
   .warnicon { color: var(--warning-color, #ef6c00); }
+  .rmode { font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: inherit; }
   .sw { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
   .sw input { opacity: 0; width: 0; height: 0; }
   .sw span { position: absolute; inset: 0; border-radius: 10px; background: var(--divider-color); transition: .2s; cursor: pointer; }

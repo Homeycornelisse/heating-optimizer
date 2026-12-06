@@ -331,7 +331,13 @@
         "window": "Verwarmen met een raam dat langer dan 30 minuten open staat",
         "control": "Regeling gepauzeerd of daglimiet bereikt",
         "weekly": "Weekoverzicht (maandagochtend)",
-        "airing": "Raam of deur open: de kamer is afgekoeld tot het doel (je kunt weer dichtdoen)"
+        "airing": "Raam of deur open: de kamer is afgekoeld tot het doel (je kunt weer dichtdoen)",
+        "limit_breached": "Kamer blijft 30 minuten onder de veiligheidsgrens",
+        "write_failed": "Een instelling werd niet overgenomen door de kraan",
+        "quota": "80 % van het dagbudget aan schrijfacties gebruikt",
+        "override_below_limit": "Kraan met de hand onder de veiligheidsgrens gezet",
+        "room_off": "Een kamer is op Uit gezet",
+        "foreign_overlay": "Een ander systeem stuurt een kraan (overlay niet van Heating Optimizer)"
       }
     }
   },
@@ -441,6 +447,15 @@
       },
       "score_coverage": {
         "name": "Meetdekking stookscore"
+      },
+      "room_safety_limit": {
+        "name": "Veiligheidsgrens"
+      },
+      "room_resume_at": {
+        "name": "Hervat om"
+      },
+      "writes_today": {
+        "name": "Schrijfacties vandaag"
       }
     },
     "binary_sensor": {
@@ -470,12 +485,18 @@
           "heating": "Stookseizoen",
           "summer": "Zomer"
         }
+      },
+      "room_room_mode": {
+        "name": "Stand",
+        "state": {
+          "comfort": "Comfort",
+          "eco": "Eco",
+          "monitor": "Bewaken (alleen veiligheidsgrens)",
+          "off": "Uit (vorstbeveiliging)"
+        }
       }
     },
     "switch": {
-      "room_control_enabled": {
-        "name": "Automatische regeling"
-      },
       "room_compensation": {
         "name": "Compenseren met kamersensor"
       },
@@ -506,7 +527,7 @@
         "name": "Minimale tijd tussen wijzigingen"
       },
       "max_changes_per_day": {
-        "name": "Maximaal aantal wijzigingen per dag"
+        "name": "Maximaal aantal wijzigingen per dag (per kamer)"
       },
       "default_preheat": {
         "name": "Standaard voorverwarmtijd"
@@ -522,6 +543,26 @@
       },
       "room_window_delay": {
         "name": "Raam/deur open: verwarming lager na"
+      },
+      "room_limit_hard_min": {
+        "name": "Harde ondergrens veiligheidsgrens"
+      },
+      "overlay_duration": {
+        "name": "Overlayduur"
+      },
+      "resume_after": {
+        "name": "Hervatten na handmatige ingreep"
+      },
+      "write_budget": {
+        "name": "Dagbudget schrijfacties"
+      },
+      "limit_drop_hour": {
+        "name": "Uur waarop de veiligheidsgrens mag zakken"
+      }
+    },
+    "button": {
+      "room_resume": {
+        "name": "Nu hervatten"
       }
     }
   },

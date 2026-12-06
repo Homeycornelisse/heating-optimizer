@@ -53,6 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.SELECT,
     Platform.SWITCH,
     Platform.NUMBER,
@@ -198,6 +199,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEn
     settings = entry_settings(entry)
     store = HeatingStore(hass, entry.entry_id)
     await store.async_load()
+    if not store.data.get("takeover_notify_added"):
+        # The takeover notifications are on by default, also for existing
+        # installs (whose chosen kinds predate them).
+        from .const import TAKEOVER_NOTIFY_TYPES
+
+        chosen = store.notify_types
+        if chosen is None:
+            chosen = list(settings.get(CONF_NOTIFY_TYPES, list(NOTIFY_TYPES)))
+        store.data["notify_types"] = sorted(set(chosen) | set(TAKEOVER_NOTIFY_TYPES))
+        store.data["takeover_notify_added"] = True
+        store.save()
     coordinator.store = store
     notifier = Notifier(
         hass,
@@ -329,11 +341,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigE
     if automatic control was steering them."""
     control = getattr(getattr(entry, "runtime_data", None), "control", None)
     if control is not None and control.state.mode == "active":
-        await control.async_hand_back("removed")
+        await control.async_hand_back("removed", timers_too=True)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HeatingOptimizerConfigEntry) -> bool:
     from .panel import async_remove_panel
 
     async_remove_panel(hass)
+    store = getattr(getattr(entry, "runtime_data", None), "store", None)
+    if store is not None:
+        await store.async_flush()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

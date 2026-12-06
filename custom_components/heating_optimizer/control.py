@@ -1,24 +1,29 @@
-"""Automatic room control (opt-in).
+"""Automatic room control: the optimizer is the only writer of the thermostats.
 
 Runs the pure controller in ``heating_core.control`` every minute and on
-relevant state changes. What it may do depends on the mode:
+relevant state changes. What it may do depends on the main switch:
 
-* ``off``    - nothing.
-* ``shadow`` - decide and show the decision; never touches a device.
-* ``active`` - set the room thermostat's target temperature (climate
-  ``set_temperature``), nothing else.
+* ``off``    - nothing; own tado timers run out, the tado schedule takes over.
+* ``shadow`` - decide everything and log what it would write; never touches
+  a device.
+* ``active`` - write the thermostats.
 
-Safety rules: only rooms with a schedule and a thermostat, only when the
-room switch is on, setpoints clamped between the safe floor and the maximum,
-a minimum interval between changes per room and a daily cap for the whole
-home (cloud thermostats such as Tado have API limits). A manual change of the
-setpoint pauses that room until the next schedule change.
+Each room has a mode (``heating_core.control.takeover``): automatic comfort
+and eco, monitor (only the safety limit) or off. Every mode except off writes
+``max(desired, safety limit)``. On tado the optimizer writes overlays with a
+timer and refreshes them well before they end: when Home Assistant stops, each
+room falls back to the tado schedule (the safety net). Only "off" uses an
+endless overlay. A setpoint change the optimizer did not make is respected
+for a while (``resume_after``), unless it is below the safety limit.
 """
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import math
+import os
 from collections import deque
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -34,28 +39,51 @@ from homeassistant.util import dt as dt_util
 from .const import (
     AIRING_FRESH_AIR_DROP,
     COMPENSATION_DEADBAND,
+    CONTROL_CSV,
+    CONTROL_CSV_MAX_BYTES,
     CONTROL_TICK,
     DEFAULT_ABSENCE_DELAY,
     DEFAULT_ALLOWED_DROP,
     DEFAULT_COMFORT,
     DEFAULT_ECO,
+    DEFAULT_HARD_MIN,
+    DEFAULT_LIMIT_DROP_HOUR,
     DEFAULT_MAX_CHANGES_PER_DAY,
     DEFAULT_MAX_OFFSET,
     DEFAULT_MAX_TEMPERATURE,
     DEFAULT_MIN_INTERVAL_MIN,
+    DEFAULT_OVERLAY_MIN,
     DEFAULT_PREHEAT_MIN,
     DEFAULT_PRESENCE_DELAY,
+    DEFAULT_RESUME_AFTER_MIN,
     DEFAULT_WINDOW_DELAY,
+    DEFAULT_WRITE_BUDGET,
     EVENT_CONTROL_ACTION,
+    EXPORT_DIR,
+    FOREIGN_OVERLAY_GRACE,
+    LIMIT_BREACH_AFTER,
     NO_EFFECT_AFTER,
     NO_EFFECT_MIN_DEMAND,
     NO_EFFECT_PAUSE,
+    OVERLAY_REFRESH_MIN,
+    OWN_WRITE_GRACE,
     ROOM_SENSOR_STALE,
     STARTUP_HOLD,
+    TAKEOVER_ALERT_REPEAT,
+    VERIFY_AFTER,
     WINDOW_ALERT_AFTER,
 )
 from .heating_core.analytics.assessment import season_from_outdoor
 from .heating_core.control.controller import ControlInput, Decision, decide
+from .heating_core.control.takeover import (
+    Ratchet,
+    apply_limit,
+    budget_allows,
+    needs_write,
+    option_for,
+    safety_limit,
+    timer_period,
+)
 from .heating_core.control.timewindow import comfort_window, parse_time_of_day, weekly_state
 from .heating_core.models.config import RoomConfig
 
@@ -82,7 +110,28 @@ DHW_CONTROL_ENABLED = False
 
 @dataclass
 class RoomControl:
-    enabled: bool = True
+    #: auto (comfort/eco by schedule) / monitor (only the safety limit) / off
+    mode: str = "monitor"
+    #: the user picked comfort or eco: holds until the next schedule change
+    hold: str | None = None
+    hold_until: datetime | None = None
+    hard_min: float = DEFAULT_HARD_MIN
+    ratchet: Ratchet = field(default_factory=Ratchet)
+    limit_computed: float | None = None  # this cycle, before the ratchet
+    t_safe: float | None = None  # lowest safe temperature used for it
+    #: own tado overlay ends at (None: unknown, or a thermostat without timers)
+    overlay_until: datetime | None = None
+    #: the thermostat is off because this room is on "off" (written once)
+    off_written: bool = False
+    #: last (hvac state, setpoint) seen, to notice changes from elsewhere
+    seen: tuple[str, float | None] | None = None
+    seen_context: str | None = None
+    verify: dict[str, Any] | None = None
+    force_write: bool = False
+    below_limit_since: datetime | None = None
+    foreign_overlay: bool = False
+    changes_day: date | None = None
+    changes_today: int = 0
     comfort: float = DEFAULT_COMFORT
     eco: float = DEFAULT_ECO
     allowed_drop: float = DEFAULT_ALLOWED_DROP
@@ -116,6 +165,43 @@ class RoomControl:
     first_seen: datetime | None = None  # start of the current stay
     last_seen: datetime | None = None  # last moment the sensor was "on"
 
+    @property
+    def enabled(self) -> bool:
+        """Automatic comfort/eco (the former "automatic control" switch)."""
+        return self.mode == "auto"
+
+    @property
+    def limit(self) -> float | None:
+        return self.ratchet.active
+
+    @property
+    def option(self) -> str:
+        return option_for(self.mode, self.decision.reason if self.decision else None)
+
+    def persist(self) -> dict[str, Any]:
+        return {
+            "ratchet": self.ratchet.as_dict(),
+            "last_command": self.last_command,
+            "last_command_at": self.last_command_at.isoformat() if self.last_command_at else None,
+            "overlay_until": self.overlay_until.isoformat() if self.overlay_until else None,
+            "off_written": self.off_written,
+            "paused_until": self.paused_until.isoformat() if self.paused_until else None,
+            "pause_reason": self.pause_reason,
+        }
+
+    def restore(self, data: dict[str, Any]) -> None:
+        def ts(key: str) -> datetime | None:
+            value = data.get(key)
+            return dt_util.parse_datetime(value) if value else None
+
+        self.ratchet = Ratchet.from_dict(data.get("ratchet"))
+        self.last_command = data.get("last_command")
+        self.last_command_at = ts("last_command_at")
+        self.overlay_until = ts("overlay_until")
+        self.off_written = bool(data.get("off_written"))
+        self.paused_until = ts("paused_until")
+        self.pause_reason = data.get("pause_reason") if self.paused_until else None
+
 
 @dataclass
 class ControlState:
@@ -134,8 +220,15 @@ class ControlState:
     #: rooms whose comfort time needs hot water now or soon
     dhw_rooms_need: list[str] = field(default_factory=list)
     changes_day: date | None = None
-    changes_today: int = 0
-    log: deque = field(default_factory=lambda: deque(maxlen=50))
+    changes_today: int = 0  # all rooms; the limit applies per room
+    #: own API writes today (the tado quota is shared with apps and Homeys)
+    writes_day: date | None = None
+    writes_today: int = 0
+    write_budget: float = DEFAULT_WRITE_BUDGET
+    overlay_min: float = DEFAULT_OVERLAY_MIN
+    resume_after_min: float = DEFAULT_RESUME_AFTER_MIN
+    limit_drop_hour: float = DEFAULT_LIMIT_DROP_HOUR
+    log: deque = field(default_factory=lambda: deque(maxlen=200))
 
     def room(self, room_id: str) -> RoomControl:
         return self.rooms.setdefault(room_id, RoomControl())
@@ -161,6 +254,24 @@ def _frozen_in_analysis(profile, entity_id: str, now: datetime) -> bool:
 def _fmt1(value: float, hass: HomeAssistant) -> str:
     text = f"{value:.1f}"
     return text.replace(".", ",") if hass.config.language.startswith("nl") else text
+
+
+def _same(a: float | None, b: float | None) -> bool:
+    if a is None or b is None:
+        return a is b
+    return abs(a - b) < 0.05
+
+
+def _fmt_sp(state: str, value: float | None, hass: HomeAssistant) -> str:
+    if state == "off":
+        return "uit" if hass.config.language.startswith("nl") else "off"
+    return "?" if value is None else f"{_fmt1(value, hass)} °C"
+
+
+def compensate_like(d: Decision, target: float, reason: str) -> Decision:
+    """The same decision with another room target; the compensation offset is kept."""
+    command = target + d.offset if d.offset is not None else target
+    return replace(d, setpoint=target, command=round(command, 2), reason=reason)
 
 
 def _float(value: Any) -> float | None:
@@ -209,6 +320,7 @@ class ControlManager:
 
     @callback
     def async_start(self) -> None:
+        self._restore()
         self._listeners.append(async_track_time_interval(self.hass, self._tick, CONTROL_TICK))
         watch: list[str] = []
         for rc in self.rooms.values():
@@ -247,40 +359,36 @@ class ControlManager:
     @callback
     def _state_changed(self, event: Event[EventStateChangedData]) -> None:
         entity_id = event.data["entity_id"]
-        new, old = event.data["new_state"], event.data["old_state"]
         for room_id, rc in self.rooms.items():
-            if entity_id == rc.climate and new is not None and old is not None:
-                self._detect_override(room_id, rc, event)
+            if entity_id == rc.climate:
+                # who changed it; the change itself is judged in async_evaluate
+                self.state.room(room_id).seen_context = event.context.id
         self.hass.async_create_task(self.async_evaluate(), eager_start=True)
 
-    @callback
-    def _detect_override(self, room_id: str, rc: RoomConfig, event: Event[EventStateChangedData]) -> None:
-        new, old = event.data["new_state"], event.data["old_state"]
-        room = self.state.room(room_id)
-        if self.state.mode != "active" or not room.enabled or room.last_command is None:
-            return
-        new_sp = _float(new.attributes.get(ATTR_TEMPERATURE))
-        old_sp = _float(old.attributes.get(ATTR_TEMPERATURE))
-        if new_sp is None or new_sp == old_sp:
-            return
-        if event.context.id in self._contexts or (new.context and new.context.id in self._contexts):
-            return
-        if abs(new_sp - room.last_command) < 0.05:
-            return
-        # Someone changed the setpoint by hand (HA, app or the device itself),
-        # or another automation did.
-        from .issues import async_report_conflict, automation_for_context
+    # ------------------------------------------------------------- persistence
 
-        automation = automation_for_context(self.hass, event.context)
-        until = self._next_schedule_change(rc) or (dt_util.utcnow() + timedelta(hours=4))
-        room.paused_until = until
-        room.pause_reason = "automation" if automation else "manual_change"
-        room.pause_while_away = self._away_condition()
-        details: dict[str, Any] = {"setpoint": new_sp, "until": until.isoformat()}
-        if automation:
-            details["automation"] = automation
-            async_report_conflict(self.hass, automation, rc.climate, rc.name)
-        self._log(room_id, rc, "paused", None, room.pause_reason, details)
+    def _restore(self) -> None:
+        """Safety limits, own overlays and pauses survive a restart."""
+        if self.store is None:
+            return
+        saved = self.store.data.get("takeover") or {}
+        for room_id in self.rooms:
+            if isinstance(saved.get(room_id), dict):
+                self.state.room(room_id).restore(saved[room_id])
+        writes = self.store.data.get("writes") or {}
+        if writes.get("day"):
+            self.state.writes_day = date.fromisoformat(writes["day"])
+            self.state.writes_today = int(writes.get("count") or 0)
+
+    def _persist(self) -> None:
+        if self.store is None:
+            return
+        self.store.data["takeover"] = {rid: self.state.room(rid).persist() for rid in self.rooms}
+        self.store.data["writes"] = {
+            "day": self.state.writes_day.isoformat() if self.state.writes_day else None,
+            "count": self.state.writes_today,
+        }
+        self.store.save()
 
     # ------------------------------------------------------------- away mode
 
@@ -314,18 +422,22 @@ class ControlManager:
         if mode == "active" and self.store is not None:
             self.store.set_activated(dt_util.now().date())
 
-    async def async_hand_back(self, reason: str) -> list[str]:
+    async def async_hand_back(self, reason: str, *, timers_too: bool = False) -> list[str]:
         """Give the thermostats back to their own program.
 
         Called when automatic control is switched off or the integration is
-        removed. Without it a thermostat would keep the last temperature the
-        control set (with Tado: a manual overlay that never ends). A
-        thermostat that offers the mode "auto" (its own schedule) is set to
-        it; others are left as they are. Never raises: a failing thermostat
-        must not stop the others.
+        removed. A tado room with an own overlay needs nothing when control
+        stops: its timer runs out and the tado schedule takes over (that is
+        the safety net); ``timers_too`` hands those back at once as well
+        (removal). Other thermostats would keep the last temperature for
+        good, so they go to "auto" (their own schedule) when they offer it.
+        Rooms on "off" stay off. Never raises: a failing thermostat must not
+        stop the others.
         """
         done: list[str] = []
         for room_id, rc in self.rooms.items():
+            if self.state.room(room_id).mode == "off" or (self.uses_timer(rc) and not timers_too):
+                continue
             st = self.hass.states.get(rc.climate) if rc.climate else None
             if st is None or "auto" not in (st.attributes.get("hvac_modes") or []) or st.state == "auto":
                 continue
@@ -338,11 +450,47 @@ class ControlManager:
                 )
                 done.append(rc.climate)
                 room = self.state.room(room_id)
-                room.last_command = None
+                room.last_command = room.overlay_until = None
+                room.seen = None
                 self._log(room_id, rc, "hand_back", None, reason, {"hvac_mode": "auto"})
             except Exception as err:  # noqa: BLE001 - one failing thermostat must not stop the rest
                 _LOGGER.warning("Could not give %s back to its own schedule: %s", rc.climate, err)
+        self._persist()
         return done
+
+    # ------------------------------------------------------------- room modes
+
+    @callback
+    def uses_timer(self, rc: RoomConfig) -> bool:
+        """tado thermostats get overlays with a timer (the fallback to the tado
+        schedule); other thermostats only a setpoint, without that fallback."""
+        if not rc.climate:
+            return False
+        entry = er.async_get(self.hass).async_get(rc.climate)
+        return entry is not None and entry.platform == "tado"
+
+    async def async_set_room_option(self, room_id: str, option: str) -> None:
+        """The per-room select: comfort / eco / monitor / off."""
+        room = self.state.room(room_id)
+        rc = self.rooms.get(room_id)
+        previous = room.mode
+        if option in ("comfort", "eco"):
+            room.mode = "auto"
+            # holds until the next schedule change, then automatic again
+            nxt = self._next_schedule_change(rc) if rc is not None else None
+            room.hold, room.hold_until = option, nxt or dt_util.utcnow() + timedelta(hours=12)
+        else:
+            room.mode, room.hold, room.hold_until = option, None, None
+        if option == "off" and previous != "off" and rc is not None and self.notifier is not None:
+            self.hass.async_create_task(
+                self.notifier.async_alert("room_off", f"room_off:{room_id}", {"room": rc.name}, repeat=TAKEOVER_ALERT_REPEAT),
+                eager_start=True,
+            )
+        if rc is not None:
+            self._log(room_id, rc, "mode", None, option, {"from": previous})
+        # an explicit choice is not slowed down by the minimum interval
+        room.paused_until = room.pause_reason = None
+        await self.async_evaluate(urgent_room=room_id)
 
     # ------------------------------------------------------------- evaluation
 
@@ -464,6 +612,9 @@ class ControlManager:
         room = self.state.room(room_id)
         now = dt_util.utcnow()
         schedule_on, next_change, _source = self.comfort_state(rc)
+        if schedule_on is None and not self.has_comfort_source(rc):
+            # no comfort time at all (e.g. an office on eco only): always eco
+            schedule_on, next_change = False, None
         climate = self.hass.states.get(rc.climate) if rc.climate else None
         available = climate is not None and climate.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
         thermostat_temp = _float(climate.attributes.get("current_temperature")) if climate else None
@@ -622,10 +773,14 @@ class ControlManager:
         today = dt_util.as_local(now).date()
         if self.state.changes_day != today:
             self.state.changes_day, self.state.changes_today = today, 0
+        if self.state.writes_day != today:
+            self.state.writes_day, self.state.writes_today = today, 0
+            if self.notifier is not None:
+                self.notifier.resolve("quota")
         inputs: dict[str, ControlInput] = {}
         for room_id, rc in self.rooms.items():
             room = self.state.room(room_id)
-            if not rc.climate or not self.has_comfort_source(rc):
+            if not rc.climate:
                 room.decision = Decision(None, "not_configured")
                 continue
             inputs[room_id] = self.build_input(room_id, rc, self._profile(room_id))
@@ -638,6 +793,7 @@ class ControlManager:
             rc.name
             for room_id, rc in self.rooms.items()
             if rc.uncontrolled_radiator
+            and self.state.room(room_id).mode == "auto"
             and (inp := inputs.get(room_id)) is not None
             and inp.current_temperature is not None
             and (target := decide(inp).setpoint) is not None
@@ -645,20 +801,32 @@ class ControlManager:
         ]
         need: list[str] = []
         dhw_rooms = set((self.store.boiler if self.store is not None else {}).get("dhw_rooms") or [])
+        rows: list[dict[str, Any]] = []
         for room_id, rc in self.rooms.items():
             if room_id not in inputs:
                 continue
             room = self.state.room(room_id)
+            if room.changes_day != today:
+                room.changes_day, room.changes_today = today, 0
             inp = inputs[room_id]
             if self.state.bypass_hot and not rc.uncontrolled_radiator:
                 inp = replace(inp, ramp_step=BYPASS_RAMP_STEP)
-            decision = self._no_effect_guard(room_id, rc, room, inp, decide(inp), now)
-            if room_id in dhw_rooms and self._needs_hot_water(inp, decision, now):
+            limit, raised = self._update_limit(room_id, rc, room, inp, now)
+            decision = decide(inp)
+            if room.mode == "auto":
+                decision = self._no_effect_guard(room_id, rc, room, inp, decision, now)
+            if room_id in dhw_rooms and room.mode == "auto" and self._needs_hot_water(inp, decision, now):
                 need.append(rc.name)
+            decision = self._room_mode(room, inp, decision, limit, now)
             previous = room.decision.reason if room.decision else None
             room.decision = decision
+            climate = self.hass.states.get(rc.climate)
+            self._observe(room_id, rc, room, climate, limit, now)
             self._check_window_alert(room_id, rc, inp)
             self._check_airing(room_id, rc, room, inp)
+            self._check_limit(room_id, rc, room, inp, climate, limit, now)
+            self._check_foreign_overlay(room_id, rc, room, climate, now)
+            self._check_verify(room_id, rc, room, climate, now)
             if room.paused_until and (
                 now >= room.paused_until or (room.pause_while_away and not self._away_condition())
             ):
@@ -667,16 +835,7 @@ class ControlManager:
                 # automation must not keep the room cold after coming home.
                 room.paused_until = room.pause_reason = None
                 room.pause_while_away = False
-            if self.state.mode != "active" or not room.enabled or decision.setpoint is None:
-                continue
-            if not self.analysis_ready and decision.reason not in ("window_open", "away", "summer"):
-                # Just started: without the first analysis the learned values
-                # (coasting, preheating, frozen sensors) are unknown, and room
-                # sensors may still be unavailable. Acting now would undo a
-                # good setting (e.g. raise a coasting room back to comfort).
-                continue
-            if room.paused_until:
-                continue
+                self._log(room_id, rc, "resumed", None, "resume_after", {})
             # Window opened/closed or everybody left/came home: act at once.
             # Also when the reason changes (e.g. eco -> comfort because a
             # comfort time was just set): that is a new decision, not a
@@ -684,11 +843,463 @@ class ControlManager:
             urgent = room_id == urgent_room or (previous is not None and decision.reason != previous) or bool(
                 {"window_open", "away", "presence", "absent", "summer", "summer_cold", "no_effect"} & {decision.reason, previous}
             )
-            await self._apply(room_id, rc, room, inp, decision, urgent)
+            plan = self._plan(room_id, rc, room, decision, climate, limit, raised, urgent, now)
+            rows.append(self._csv_row(rc, room, limit, plan, climate, now))
+            if self.state.mode != "active" or plan is None:
+                continue
+            if not self.analysis_ready and not plan["limit_raise"] and decision.reason not in (
+                "window_open", "away", "summer"
+            ):
+                # Just started: without the first analysis the learned values
+                # (coasting, preheating, frozen sensors) are unknown, and room
+                # sensors may still be unavailable. Acting now would undo a
+                # good setting (e.g. raise a coasting room back to comfort).
+                continue
+            await self._execute(room_id, rc, room, climate, decision, plan, now)
         self.state.dhw_rooms_need = need
+        if self.state.mode != "off" and rows:
+            await self._write_csv(rows)
+        self._persist()
         await self._dhw_refresh_profile(now)
         await self._dhw_control()
         self._notify()
+
+    # ------------------------------------------------------------- safety limit
+
+    def _update_limit(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput, now: datetime
+    ) -> tuple[float, bool]:
+        """Compute this room's safety limit and feed the ratchet."""
+        if room.ratchet.active is not None and self.entry.runtime_data.coordinator.data is None:
+            # Just restarted, no analysis yet: the lowest safe temperature is
+            # unknown, not low. Keep the stored limit (a restart just before
+            # the drop moment must not lower it to the hard minimum).
+            return room.ratchet.active, False
+        profile = self._profile(room_id)
+        safe = getattr(profile, "min_safe_temperature", None) if profile is not None else None
+        room.t_safe = safe.value if safe is not None and safe.is_known else None
+        room.limit_computed = safety_limit(room.t_safe, inp.step, room.hard_min)
+        drop_hour = int(self.state.limit_drop_hour) % 24
+        change = room.ratchet.update(
+            room.limit_computed, dt_util.as_local(now),
+            dt_util.parse_time(f"{drop_hour:02d}:00"), inp.step,
+        )
+        if change == "lowered":
+            self._log(room_id, rc, "limit", room.ratchet.active, "limit_lowered", {"t_safe": room.t_safe})
+        elif change == "raised" and room.seen is not None:
+            self._log(room_id, rc, "limit", room.ratchet.active, "limit_raised", {"t_safe": room.t_safe})
+        return room.ratchet.active, change == "raised"
+
+    def _room_mode(self, room: RoomControl, inp: ControlInput, d: Decision, limit: float, now: datetime) -> Decision:
+        """Apply the room mode and the safety limit to the decision."""
+        if room.mode == "off":
+            return Decision(None, "room_off", floor=limit, details={"limit": limit})
+        if room.mode == "monitor":
+            if not inp.thermostat_available:
+                return Decision(None, "thermostat_unavailable", floor=limit)
+            return Decision(limit, "monitor", floor=limit, command=limit, compensation="off", details={"limit": limit})
+        if room.hold and room.hold_until and now >= room.hold_until:
+            room.hold = room.hold_until = None  # the next schedule change: automatic again
+        if (
+            room.hold
+            and d.setpoint is not None
+            and d.reason not in ("window_open", "away", "summer", "no_effect")
+            and option_for("auto", d.reason) != room.hold
+        ):
+            floor = d.floor if d.floor is not None else room.eco
+            target = room.comfort if room.hold == "comfort" else floor
+            d = compensate_like(d, target, f"hold_{room.hold}")
+        if d.setpoint is None:
+            if not inp.thermostat_available:
+                return d
+            # no usable schedule (e.g. unavailable): at least the safety limit
+            return Decision(limit, d.reason, floor=limit, command=limit, compensation="off",
+                            details={**d.details, "limit": limit})
+        command = d.command if d.command is not None else d.setpoint
+        target = apply_limit("auto", d.setpoint, limit)
+        cmd = apply_limit("auto", command, limit)
+        if target != d.setpoint or cmd != command:
+            d = replace(d, setpoint=target, command=cmd, details={**d.details, "limit_applied": limit})
+        return d
+
+    # ------------------------------------------------------------- changes from elsewhere
+
+    def _observe(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, climate, limit: float, now: datetime
+    ) -> None:
+        """Notice a setpoint or mode change the optimizer did not make.
+
+        In "active" mode such a change is a manual intervention: respected for
+        ``resume_after`` minutes, unless it is below the safety limit. In the
+        other modes it is only logged, so a second writer (an app, a Homey, a
+        tado schedule) shows up in the log either way.
+        """
+        if climate is None or climate.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
+        current = (climate.state, sp)
+        previous, room.seen = room.seen, current
+        context, room.seen_context = room.seen_context, None
+        if previous is None or (previous[0] == current[0] and _same(previous[1], current[1])):
+            return
+        if context is not None and context in self._contexts:
+            return  # our own write
+        timer = self.uses_timer(rc)
+        if room.mode == "off" and room.off_written and climate.state == "off":
+            return
+        if climate.state != "off" and room.last_command is not None and _same(sp, room.last_command):
+            return  # the thermostat (cloud) catching up with our own write
+        if room.last_command_at is not None and now - room.last_command_at < OWN_WRITE_GRACE:
+            # too soon after our own write to judge: look again next cycle
+            room.seen, room.seen_context = previous, context
+            return
+        if (
+            timer
+            and climate.state == "auto"
+            and room.overlay_until is not None
+            and now >= room.overlay_until - timedelta(minutes=1)
+        ):
+            return  # our own timer ran out: the tado schedule takes over, as designed
+        details: dict[str, Any] = {
+            "from": previous[1], "to": sp, "from_state": previous[0], "to_state": climate.state,
+        }
+        automation = None
+        if context is not None:
+            from .issues import async_report_conflict, automation_for_context
+
+            automation = automation_for_context(self.hass, Context(id=context))
+            if automation:
+                details["automation"] = automation
+                async_report_conflict(self.hass, automation, rc.climate, rc.name)
+        steered = room.last_command is not None or room.off_written
+        if self.state.mode != "active" or not steered or room.mode == "off":
+            self._log(room_id, rc, "external_change", sp, "automation" if automation else "external", details)
+            return
+        below = climate.state == "off" or (sp is not None and sp < limit - 0.05)
+        room.paused_until = now + timedelta(minutes=self.state.resume_after_min)
+        room.pause_reason = "automation" if automation else "manual_change"
+        room.pause_while_away = self._away_condition()
+        room.verify = None
+        details["until"] = room.paused_until.isoformat()
+        if below:
+            details["below_limit"] = limit
+            if self.notifier is not None:
+                self.hass.async_create_task(
+                    self.notifier.async_alert(
+                        "override_below_limit", f"override_below_limit:{room_id}",
+                        {"room": rc.name, "value": _fmt_sp(climate.state, sp, self.hass),
+                         "limit": _fmt1(limit, self.hass)},
+                        repeat=TAKEOVER_ALERT_REPEAT,
+                    ),
+                    eager_start=True,
+                )
+        self._log(room_id, rc, "paused", sp, room.pause_reason, details)
+
+    # ------------------------------------------------------------- watchdogs
+
+    def _alert(self, kind: str, room_id: str, params: dict[str, Any]) -> None:
+        if self.notifier is not None:
+            self.hass.async_create_task(
+                self.notifier.async_alert(kind, f"{kind}:{room_id}", params, repeat=TAKEOVER_ALERT_REPEAT),
+                eager_start=True,
+            )
+
+    def _resolve(self, kind: str, room_id: str) -> None:
+        if self.notifier is not None:
+            self.notifier.resolve(f"{kind}:{room_id}")
+
+    def _check_limit(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput, climate, limit: float, now: datetime
+    ) -> None:
+        """The room stays below its safety limit while the setpoint is above it:
+        window open, boiler fault, low water pressure. Only an alarm."""
+        t = inp.current_temperature
+        sp = _float(climate.attributes.get(ATTR_TEMPERATURE)) if climate is not None else None
+        if (
+            room.mode == "off"
+            or t is None
+            or sp is None
+            or climate.state == "off"
+            or sp < limit - 0.05
+            or t >= limit
+        ):
+            if room.below_limit_since is not None:
+                room.below_limit_since = None
+                self._resolve("limit_breached", room_id)
+            return
+        if room.below_limit_since is None:
+            room.below_limit_since = now
+            return
+        if now - room.below_limit_since >= LIMIT_BREACH_AFTER:
+            self._alert("limit_breached", room_id, {
+                "room": rc.name, "temp": _fmt1(t, self.hass), "limit": _fmt1(limit, self.hass),
+                "minutes": int((now - room.below_limit_since).total_seconds() // 60),
+            })
+
+    def _check_foreign_overlay(self, room_id: str, rc: RoomConfig, room: RoomControl, climate, now: datetime) -> None:
+        """A tado room (not on "off") with an overlay that is not ours: another
+        system steers it, or an endless MANUAL overlay was left behind."""
+        if climate is None or not self.uses_timer(rc):
+            return
+        foreign = (
+            room.mode != "off"
+            and climate.state == "heat"
+            and room.paused_until is None
+            and (room.overlay_until is None or now > room.overlay_until + FOREIGN_OVERLAY_GRACE)
+        )
+        if not foreign:
+            if room.foreign_overlay and (
+                climate.state != "heat" or (room.overlay_until is not None and now <= room.overlay_until)
+            ):
+                room.foreign_overlay = False
+                self._resolve("foreign_overlay", room_id)
+            return
+        if room.foreign_overlay:
+            return
+        room.foreign_overlay = True
+        sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
+        self._log(room_id, rc, "foreign_overlay", sp, "foreign_overlay", {})
+        if self.state.mode == "active":
+            self._alert("foreign_overlay", room_id, {"room": rc.name, "value": _fmt_sp("heat", sp, self.hass)})
+
+    def _check_verify(self, room_id: str, rc: RoomConfig, room: RoomControl, climate, now: datetime) -> None:
+        """Read back after a write: one retry, then a notification."""
+        v = room.verify
+        if v is None or now - v["at"] < VERIFY_AFTER or climate is None:
+            return
+        if climate.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
+        if v["target"] == "off":
+            ok = climate.state == "off"
+        else:
+            ok = climate.state != "off" and _same(sp, v["target"]) and (not v["timer"] or climate.state == "heat")
+        if ok:
+            room.verify = None
+            self._resolve("write_failed", room_id)
+            return
+        if not v["retried"]:
+            v["retried"], v["at"] = True, now
+            room.force_write = True
+            return
+        room.verify = None
+        self._log(room_id, rc, "write_failed", v["target"] if v["target"] != "off" else None, "write_failed",
+                  {"seen": sp, "state": climate.state})
+        self._alert("write_failed", room_id, {
+            "room": rc.name, "value": _fmt_sp("off" if v["target"] == "off" else "heat",
+                                              None if v["target"] == "off" else v["target"], self.hass),
+        })
+
+    # ------------------------------------------------------------- writing
+
+    def _plan(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, d: Decision, climate,
+        limit: float, raised: bool, urgent: bool, now: datetime,
+    ) -> dict[str, Any] | None:
+        """What the optimizer writes now (in shadow: would write), or None.
+
+        No side effects: shadow mode logs the plan, active mode carries it out.
+        ``blocked`` names a rule that holds the write back.
+        """
+        if climate is None or climate.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        timer = self.uses_timer(rc)
+        sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
+        if room.mode == "off":
+            if climate.state == "off" or room.off_written:
+                return None
+            return {"action": "off", "value": None, "why": "room_off", "limit_raise": False, "blocked": None,
+                    "timer": timer}
+        if d.setpoint is None:
+            return None
+        command = d.command if d.command is not None else d.setpoint
+        below = climate.state == "off" or sp is None or sp < limit - 0.05
+        if room.paused_until is not None:
+            # a manual change is respected, unless it is below the safety limit
+            if not below or (
+                _same(room.last_command, limit) and room.last_command_at is not None
+                and now - room.last_command_at < VERIFY_AFTER
+            ):
+                return None
+            return {"action": "set", "value": limit, "why": "restore_limit", "limit_raise": True, "blocked": None,
+                    "timer": timer}
+        if room.force_write:
+            why = "retry"
+        elif room.off_written and climate.state == "off":
+            why = "from_off"
+        elif climate.state == "off":
+            why = "target"
+        else:
+            why = needs_write(
+                target=command, current_setpoint=sp, overlay_on=climate.state == "heat",
+                overlay_until=room.overlay_until, now=now, refresh_before_min=OVERLAY_REFRESH_MIN, timer=timer,
+            )
+        if (
+            why in ("target", "no_overlay", "from_off")
+            and room.last_command is not None
+            and _same(room.last_command, command)
+            and room.last_command_at is not None
+            and now - room.last_command_at < VERIFY_AFTER
+        ):
+            return None  # just written: wait for the thermostat (cloud) to report it
+        if why is None:
+            room.last_command = command  # already right; remember for override detection
+            room.last_target, room.last_reason = d.setpoint, d.reason
+            return None
+        # raising the thermostat to the safety limit (or a higher limit) is
+        # never held back by the interval or the budget
+        limit_raise = below and command <= limit + 0.05 or (raised and command <= limit + 0.05)
+        plan = {"action": "set", "value": command, "why": why, "limit_raise": limit_raise, "blocked": None,
+                "timer": timer}
+        if why == "target" and climate.state != "off" and sp is not None and not limit_raise and (
+            d.compensation in ("applied", "clamped")
+            and room.last_target == d.setpoint
+            and room.last_reason == d.reason
+            and abs(sp - command) < COMPENSATION_DEADBAND
+        ):
+            return None  # only the compensation drifted a little: not worth an API call
+        if why in ("target", "from_off") and not limit_raise and not urgent and room.last_command_at and (
+            now - room.last_command_at < timedelta(minutes=self.state.min_interval_min)
+        ):
+            plan["blocked"] = "min_interval"
+        elif why in ("target", "from_off") and not limit_raise and room.changes_today >= self.state.max_changes_per_day:
+            plan["blocked"] = "daily_limit"
+        elif not budget_allows(self.state.writes_today, int(self.state.write_budget), limit_raise=limit_raise):
+            plan["blocked"] = "budget"
+        return plan
+
+    async def _execute(
+        self, room_id: str, rc: RoomConfig, room: RoomControl, climate, d: Decision, plan: dict[str, Any], now: datetime
+    ) -> None:
+        blocked = plan["blocked"]
+        if blocked == "min_interval":
+            return
+        if blocked in ("daily_limit", "budget"):
+            if room.pause_reason != blocked and room.paused_until is None:
+                room.pause_reason = blocked
+                self._log(room_id, rc, "skipped", plan["value"], blocked, {})
+            if blocked == "budget" and self.notifier is not None:
+                self.hass.async_create_task(
+                    self.notifier.async_alert("quota", "quota", {
+                        "count": self.state.writes_today, "budget": int(self.state.write_budget),
+                    }, repeat=TAKEOVER_ALERT_REPEAT),
+                    eager_start=True,
+                )
+            return
+        if room.pause_reason in ("daily_limit", "budget") and room.paused_until is None:
+            room.pause_reason = None
+        room.force_write = False
+        sp = _float(climate.attributes.get(ATTR_TEMPERATURE))
+        if plan["action"] == "off":
+            ok = await self._call(room_id, rc, "climate", "set_hvac_mode",
+                                  {"entity_id": rc.climate, "hvac_mode": "off"}, None, "room_off")
+            if ok:
+                room.off_written, room.overlay_until = True, None
+                room.last_command, room.last_command_at = None, now
+                room.verify = {"target": "off", "at": now, "retried": False, "timer": plan["timer"]}
+                self._log(room_id, rc, "set", None, "room_off", {"from": sp, "hvac_mode": "off"})
+            return
+        value = plan["value"]
+        timer = plan["timer"]
+        if timer and room.off_written and climate.state == "off":
+            # from "off": remove the endless overlay first, then our timer
+            await self._call(room_id, rc, "climate", "set_hvac_mode",
+                             {"entity_id": rc.climate, "hvac_mode": "auto"}, value, plan["why"])
+        if timer:
+            service = ("tado", "set_climate_timer")
+            data: dict[str, Any] = {
+                "entity_id": rc.climate, ATTR_TEMPERATURE: value,
+                "time_period": timer_period(self.state.overlay_min),
+            }
+        else:
+            service = ("climate", "set_temperature")
+            data = {"entity_id": rc.climate, ATTR_TEMPERATURE: value}
+            if climate.state == "off" and "heat" in (climate.attributes.get("hvac_modes") or []):
+                data["hvac_mode"] = "heat"
+        room.last_command, room.last_command_at = value, now
+        room.last_target, room.last_reason = d.setpoint, d.reason
+        if plan["why"] in ("target", "from_off"):
+            room.changes_today += 1
+            self.state.changes_today += 1
+        if not await self._call(room_id, rc, *service, data, value, plan["why"]):
+            return
+        room.off_written = False
+        room.overlay_until = now + timedelta(minutes=self.state.overlay_min) if timer else None
+        room.verify = {"target": value, "at": now, "retried": plan["why"] == "retry", "timer": timer}
+        room.foreign_overlay = False
+        if plan["why"] in ("refresh", "no_overlay"):
+            _LOGGER.debug("%s: overlay %s °C refreshed (%s)", rc.name, value, plan["why"])
+            return
+        self._log(
+            room_id, rc, "set", value, d.reason if plan["why"] != "restore_limit" else "restore_limit",
+            {"from": sp, "room_target": d.setpoint, "offset": d.offset, "compensation": d.compensation,
+             "why": plan["why"], **({"timer_min": self.state.overlay_min} if timer else {}), **d.details},
+        )
+
+    async def _call(
+        self, room_id: str, rc: RoomConfig, domain: str, service: str, data: dict[str, Any], value, reason: str
+    ) -> bool:
+        context = Context()
+        self._contexts.append(context.id)
+        self.state.writes_today += 1
+        try:
+            await self.hass.services.async_call(domain, service, data, blocking=True, context=context)
+        except Exception as err:  # noqa: BLE001 - a failing thermostat must not stop the loop
+            _LOGGER.warning("Could not set %s (%s.%s): %s", rc.climate, domain, service, err)
+            self._log(room_id, rc, "error", value, reason, {"error": str(err), "service": f"{domain}.{service}"})
+            return False
+        return True
+
+    # ------------------------------------------------------------- shadow log
+
+    def _csv_row(self, rc: RoomConfig, room: RoomControl, limit: float, plan, climate, now: datetime) -> dict[str, Any]:
+        would = None
+        if plan is not None:
+            would = "off" if plan["action"] == "off" else plan["value"]
+        return {
+            "time": dt_util.as_local(now).isoformat(timespec="seconds"),
+            "room": rc.name,
+            "mode": room.option,
+            "reason": room.decision.reason if room.decision else None,
+            "limit": limit,
+            "t_safe": room.t_safe,
+            "target": room.decision.command if room.decision else None,
+            "would_write": would,
+            "why": plan["why"] if plan else None,
+            "blocked": plan["blocked"] if plan else None,
+            "tado_state": climate.state if climate is not None else None,
+            "tado_target": _float(climate.attributes.get(ATTR_TEMPERATURE)) if climate is not None else None,
+            "paused": room.paused_until is not None,
+            "control": self.state.mode,
+        }
+
+    async def _write_csv(self, rows: list[dict[str, Any]]) -> None:
+        """Append one row per room and cycle to <config>/heating_optimizer/control_log.csv.
+
+        The basis to compare, in shadow mode, what the optimizer would write
+        with what tado really does. Rotates at 5 MB (one old file is kept).
+        """
+        path = self.hass.config.path(EXPORT_DIR, CONTROL_CSV)
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0]))
+        for row in rows:
+            writer.writerow(row)
+        header = ",".join(rows[0])
+
+        def _append() -> None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            if os.path.exists(path) and os.path.getsize(path) > CONTROL_CSV_MAX_BYTES:
+                os.replace(path, path + ".1")
+            new = not os.path.exists(path)
+            with open(path, "a", encoding="utf-8", newline="") as fh:
+                if new:
+                    fh.write(header + "\r\n")
+                fh.write(buf.getvalue())
+
+        try:
+            await self.hass.async_add_executor_job(_append)
+        except OSError as err:
+            _LOGGER.debug("Could not write the control log: %s", err)
 
     @staticmethod
     def _needs_hot_water(inp: ControlInput, d: Decision, now: datetime) -> bool:
@@ -867,64 +1478,6 @@ class ControlManager:
         except Exception as err:  # noqa: BLE001 - a failing water heater must not stop room control
             _LOGGER.warning("Could not set hot water to %s: %s", mode, err)
 
-    async def _apply(
-        self, room_id: str, rc: RoomConfig, room: RoomControl, inp: ControlInput, d: Decision, urgent: bool
-    ) -> None:
-        climate = self.hass.states.get(rc.climate)
-        if climate is None:
-            return
-        is_off = climate.state == "off"
-        current = inp.current_setpoint
-        command = d.command if d.command is not None else d.setpoint
-        if not is_off and current is not None and abs(current - command) < 0.05:
-            room.last_command = command  # already right; remember for override detection
-            room.last_target, room.last_reason = d.setpoint, d.reason
-            return
-        if (
-            not is_off
-            and current is not None
-            and d.compensation in ("applied", "clamped")
-            and room.last_target == d.setpoint
-            and room.last_reason == d.reason
-            and abs(current - command) < COMPENSATION_DEADBAND
-        ):
-            return  # only the compensation drifted a little: not worth an API call
-        now = dt_util.utcnow()
-        if (
-            room.last_command_at
-            and not urgent
-            and now - room.last_command_at < timedelta(minutes=self.state.min_interval_min)
-        ):
-            return
-        if self.state.changes_today >= self.state.max_changes_per_day:
-            if room.pause_reason != "daily_limit":
-                room.pause_reason = "daily_limit"
-                self._log(room_id, rc, "skipped", d.setpoint, "daily_limit", {})
-            return
-        data: dict[str, Any] = {"entity_id": rc.climate, ATTR_TEMPERATURE: command}
-        modes = climate.attributes.get("hvac_modes") or []
-        if is_off and "heat" in modes:
-            data["hvac_mode"] = "heat"
-        context = Context()
-        self._contexts.append(context.id)
-        room.last_command, room.last_command_at = command, now
-        room.last_target, room.last_reason = d.setpoint, d.reason
-        self.state.changes_today += 1
-        try:
-            await self.hass.services.async_call("climate", "set_temperature", data, blocking=True, context=context)
-        except Exception as err:  # noqa: BLE001 - a failing thermostat must not stop the loop
-            _LOGGER.warning("Could not set %s to %s: %s", rc.climate, d.setpoint, err)
-            self._log(room_id, rc, "error", command, d.reason, {"error": str(err)})
-            return
-        self._log(
-            room_id,
-            rc,
-            "set",
-            command,
-            d.reason,
-            {"from": current, "room_target": d.setpoint, "offset": d.offset, "compensation": d.compensation, **d.details},
-        )
-
     def _check_window_alert(self, room_id: str, rc: RoomConfig, inp: ControlInput) -> None:
         climate = self.hass.states.get(rc.climate) if rc.climate else None
         heating = climate is not None and climate.attributes.get("hvac_action") in ("heating", "preheating")
@@ -1093,6 +1646,9 @@ class ControlManager:
 
     def resume(self, room_id: str) -> None:
         room = self.state.room(room_id)
+        rc = self.rooms.get(room_id)
+        if room.paused_until is not None and rc is not None:
+            self._log(room_id, rc, "resumed", None, "resume_now", {})
         room.paused_until = room.pause_reason = None
         room.no_effect_until = room.full_since = None
-        self.hass.async_create_task(self.async_evaluate(), eager_start=True)
+        self.hass.async_create_task(self.async_evaluate(urgent_room=room_id), eager_start=True)

@@ -331,7 +331,13 @@
         "window": "Heating with a window open for more than 30 minutes",
         "control": "Automatic control paused or daily limit reached",
         "weekly": "Weekly summary (Monday morning)",
-        "airing": "Window or door open: the room has cooled to its target (you can close it again)"
+        "airing": "Window or door open: the room has cooled to its target (you can close it again)",
+        "limit_breached": "Room stays below its safety limit for 30 minutes",
+        "write_failed": "A setting was not taken over by the thermostat",
+        "quota": "80 % of the daily write budget used",
+        "override_below_limit": "Valve set below the safety limit by hand",
+        "room_off": "A room was switched off",
+        "foreign_overlay": "Another system steers a thermostat (overlay not from Heating Optimizer)"
       }
     }
   },
@@ -441,6 +447,15 @@
       },
       "score_coverage": {
         "name": "Heating score coverage"
+      },
+      "room_safety_limit": {
+        "name": "Safety limit"
+      },
+      "room_resume_at": {
+        "name": "Resume at"
+      },
+      "writes_today": {
+        "name": "Thermostat writes today"
       }
     },
     "binary_sensor": {
@@ -470,12 +485,18 @@
           "heating": "Heating season",
           "summer": "Summer"
         }
+      },
+      "room_room_mode": {
+        "name": "Mode",
+        "state": {
+          "comfort": "Comfort",
+          "eco": "Eco",
+          "monitor": "Monitor (safety limit only)",
+          "off": "Off (frost protection)"
+        }
       }
     },
     "switch": {
-      "room_control_enabled": {
-        "name": "Automatic control"
-      },
       "room_compensation": {
         "name": "Compensate with room sensor"
       },
@@ -506,7 +527,7 @@
         "name": "Minimum time between changes"
       },
       "max_changes_per_day": {
-        "name": "Maximum changes per day"
+        "name": "Maximum changes per day (per room)"
       },
       "default_preheat": {
         "name": "Default preheat time"
@@ -522,6 +543,26 @@
       },
       "room_window_delay": {
         "name": "Window/door open: heating down after"
+      },
+      "room_limit_hard_min": {
+        "name": "Safety limit hard minimum"
+      },
+      "overlay_duration": {
+        "name": "Overlay duration"
+      },
+      "resume_after": {
+        "name": "Resume after manual change"
+      },
+      "write_budget": {
+        "name": "Daily write budget"
+      },
+      "limit_drop_hour": {
+        "name": "Hour the safety limit may drop"
+      }
+    },
+    "button": {
+      "room_resume": {
+        "name": "Resume now"
       }
     }
   },

@@ -62,6 +62,10 @@ class HeatingStore:
     def save(self) -> None:
         self._store.async_delay_save(lambda: self.data, 5)
 
+    async def async_flush(self) -> None:
+        """Write now: a reload must not lose a delayed save (e.g. safety limits)."""
+        await self._store.async_save(self.data)
+
     @property
     def activated(self) -> date | None:
         value = self.data.get("activated")

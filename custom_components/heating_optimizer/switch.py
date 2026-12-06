@@ -1,4 +1,7 @@
-"""Per-room switches: control on/off, compensation, presence rules."""
+"""Per-room switches: compensation and presence rules.
+
+The former "automatic control" switch is replaced by the room mode select.
+"""
 
 from __future__ import annotations
 
@@ -24,7 +27,6 @@ async def async_setup_entry(
         if sub.subentry_type == SUBENTRY_ROOM:
             async_add_entities(
                 [
-                    RoomControlSwitch(entry, sub.subentry_id, sub.title, "control_enabled", "enabled"),
                     RoomControlSwitch(entry, sub.subentry_id, sub.title, "compensation", "compensate"),
                 ]
                 + (
@@ -40,7 +42,7 @@ async def async_setup_entry(
 
 
 class RoomControlSwitch(RoomEntity, SwitchEntity, RestoreEntity):
-    """Room control on/off, or external-sensor compensation on/off."""
+    """External-sensor compensation on/off, presence rules on/off."""
 
     _attr_entity_category = EntityCategory.CONFIG
 

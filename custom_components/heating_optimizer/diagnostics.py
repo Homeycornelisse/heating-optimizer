@@ -14,7 +14,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_AREA, CONF_CONSTRUCTION_YEAR, CONF_HOUSE_TYPE
+from .const import CONF_AREA, CONF_CONSTRUCTION_YEAR, CONF_HOUSE_TYPE, CONTROL_CSV, EXPORT_DIR
 from .coordinator import HeatingOptimizerConfigEntry, entry_settings
 
 ENTITY_RE = re.compile(r"\b([a-z_]+)\.([a-z0-9_]+)\b")
@@ -61,6 +61,15 @@ class Anonymizer:
         return obj
 
 
+def _csv_tail(path: str, lines: int = 2000) -> list[str]:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rows = fh.read().splitlines()
+    except OSError:
+        return []
+    return rows[:1] + rows[1:][-lines:]
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: HeatingOptimizerConfigEntry
 ) -> dict[str, Any]:
@@ -75,11 +84,25 @@ async def async_get_config_entry_diagnostics(
             settings[key] = "set"
     coordinator = entry.runtime_data.coordinator
     result = coordinator.data.as_dict() if coordinator.data is not None else None
+    control = entry.runtime_data.control
     payload = {
         "settings": settings,
         "rooms": [dict(sub.data) for sub in entry.subentries.values()],
         "last_update_success": coordinator.last_update_success,
         "result": result,
+        "control": {
+            "mode": control.state.mode,
+            "writes_today": control.state.writes_today,
+            "write_budget": control.state.write_budget,
+            "rooms": {
+                sub.title: {**control.state.room(sub.subentry_id).persist(),
+                            "mode": control.state.room(sub.subentry_id).option}
+                for sub in entry.subentries.values()
+            },
+            "log": list(control.state.log),
+            # what the optimizer would write next to what tado did (last rows)
+            "control_log_csv": await hass.async_add_executor_job(_csv_tail, hass.config.path(EXPORT_DIR, CONTROL_CSV)),
+        },
     }
     # round-trip through JSON so every value is serialisable before anonymising
     return anon.walk(json.loads(json.dumps(payload, default=str)))

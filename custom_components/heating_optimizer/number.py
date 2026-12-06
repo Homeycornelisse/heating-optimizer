@@ -37,6 +37,9 @@ ROOM_NUMBERS = (
                           native_step=0.1, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
     RoomNumberDescription(key="max_setback", attr="max_setback", native_min_value=0, native_max_value=6,
                           native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
+    # hard lower bound of the safety limit
+    RoomNumberDescription(key="limit_hard_min", attr="hard_min", native_min_value=5, native_max_value=18,
+                          native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
 )
 # Only for rooms with a presence sensor.
 PRESENCE_NUMBERS = (
@@ -61,6 +64,15 @@ HOME_NUMBERS = (
                           native_step=0.5, native_unit_of_measurement=UnitOfTemperature.CELSIUS),
     HomeNumberDescription(key="default_preheat", attr="default_preheat_min", native_min_value=0,
                           native_max_value=360, native_step=5, native_unit_of_measurement=UnitOfTime.MINUTES),
+    # full takeover
+    HomeNumberDescription(key="overlay_duration", attr="overlay_min", native_min_value=90,
+                          native_max_value=720, native_step=15, native_unit_of_measurement=UnitOfTime.MINUTES),
+    HomeNumberDescription(key="resume_after", attr="resume_after_min", native_min_value=15,
+                          native_max_value=720, native_step=15, native_unit_of_measurement=UnitOfTime.MINUTES),
+    HomeNumberDescription(key="write_budget", attr="write_budget", native_min_value=20,
+                          native_max_value=20000, native_step=10),
+    HomeNumberDescription(key="limit_drop_hour", attr="limit_drop_hour", native_min_value=0,
+                          native_max_value=23, native_step=1, native_unit_of_measurement=UnitOfTime.HOURS),
 )
 
 

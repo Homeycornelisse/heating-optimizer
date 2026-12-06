@@ -1,5 +1,7 @@
 """Repair issues: missing entities and another automation on the same thermostat (SYNTHETIC)."""
 
+from datetime import timedelta
+
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
@@ -57,6 +59,7 @@ async def test_change_by_automation_is_named(hass: HomeAssistant) -> None:
     hass.states.async_set("automation.leaving", "on", {"friendly_name": "Leaving home"}, context=run)
     assert automation_for_context(hass, run) == "automation.leaving"
     assert automation_for_context(hass, Context()) is None and automation_for_context(hass, None) is None
+    control.state.room(sub).last_command_at -= timedelta(minutes=3)
     hass.states.async_set("climate.bedroom", "off", climate_attrs(5.0), context=run)
     await hass.async_block_till_done()
     room = control.state.room(sub)
@@ -65,7 +68,10 @@ async def test_change_by_automation_is_named(hass: HomeAssistant) -> None:
     assert issue is not None
     assert issue.translation_placeholders["automation"] == "Leaving home"
     assert issue.translation_placeholders["room"] == "Bedroom"
-    assert control.state.log[0]["details"]["automation"] == "automation.leaving"
+    paused = next(e for e in control.state.log if e["action"] == "paused")
+    assert paused["details"]["automation"] == "automation.leaving"
+    # switched off is below the safety limit: the limit is restored at once
+    assert control.state.log[0]["reason"] == "restore_limit" and calls[-1].data["temperature"] == 12.0
 
 
 async def test_text_heat_demand_is_reported_and_ignored(hass: HomeAssistant) -> None:
